@@ -117,3 +117,9 @@ Work dir: `.git/foundry-run/pin-audit/` in the main checkout
 
 ### Parked
 - From the audit, not done here: the shared retro text pinned once per skill (48 pins) could be one identity check; about 28 banned-phrase pins live in seven tests and could be one table; the 8 fragments of report vocabulary nothing parses (three Mode lines, five file-reader labels) are R today and would be C if a report format is treated as one contract.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- none

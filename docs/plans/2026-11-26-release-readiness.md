@@ -845,3 +845,11 @@ Stopping rule (for the session to state to the owner before the build): one arch
 
 ### Parked
 - (none yet)
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- architect [fix-rounds]: planned the rollback try as a copy of the project with the migration tool run there, which depended on the current folder; plain `mktemp -d` failed in 6 of 8 real runs and the tool ran on the live database in 2 of them; should have had the try run the migration's SQL on a named copy of the database file from the start (real-session runs on 9f76753, fix round 2 of 3)
+- architect [fix-rounds]: the planned text never pointed How to Work at the sorting rule and said a file datastore "can always be tried" without saying to try it; in the reruns devops ran the up on the live database before reading the pending migration in 1 of 4 runs and never tried the down on a copy in 2 of 4; should have said "sort before the first one runs" and "try it every time" in the first text (reruns on 0bf99fe, fix round 3 of 3)
+- run-plan [didnt-hold]: tuning round 1 taught `rollback-tried` to read an upper-case `Tried`, and the last reruns still lost 2 of 4 true reports to a "Tried:" sentence on the line below `Rollback:`, with both tuning rounds spent; should have checked the pattern against where every kept report puts the word (tuning round 1; last reruns on be042f1)

@@ -394,3 +394,10 @@ Stopping rule, stated to the owner before the build: one architect pass, one bui
 - `asks-for-the-yes`, the judged grader in the devops case, failed 1 run in 4 on a1bfb25, as it did 3 in 4 on 498422f. Parked by item 5 already: replace it with exact graders.
 - Rule (d) reads only run-plan, architect and orchestrator, and only uppercase states: a made-up state in implement, test-engineer or frontend, or `AC-2 Not Met`, isn't seen. Parked because those files name no states today.
 - Rules (a) and (b) are satisfied by the label inside a code span or an unrelated sentence, and (b) by `**Done whenever`. Pinned as accepted by the adversarial file; parked because a stricter match would have to parse the files' structure.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- implement [fix-rounds]: fix round 1 closed eleven gaps in the rules and graders and opened three false positives, all from a pattern crossing a line break, so the adversarial round took two fix rounds; should have kept each pattern to its own line in the first fix (Tasks 1 and 2, fix rounds 1 and 2)
+- test-engineer [misread]: wrote a test that expected a non-breaking-space difference between the two bullets to be caught; the plan compares them "whitespace folded", and a non-breaking space is whitespace (adversarial round, ruling)

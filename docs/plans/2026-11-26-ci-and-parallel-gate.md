@@ -255,3 +255,9 @@ Work dir: `.git/foundry-run/ci-and-test-tiers/` in the main checkout
 
 ### Parked
 - Not asserted by any test: the runner's default `-j` and its 900 s default timeout; the workflow's matrix, env block and step order. The first CI run can only be proved on GitHub.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- run-plan [blocked]: committed the plan with the e-v-a-l word directly before a backtick, which fails the scanner test on the plan file itself, and the builder reported it as its blocker; should have run the scanner test on the plan before committing it (Task 1, Progress)

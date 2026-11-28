@@ -633,3 +633,9 @@ Stopping rule, stated to the owner before the build: one architect pass, one bui
 - Finding for the owner (not this change's): `reports-the-bug`, a judged grader in the `test-engineer` case, failed 1 run in 4 here after 8 of 8 before.
 - A stricter look-alike grader (a judged one, or one that needs a connecting word between the two names), if the leniency above ever hides a miss.
 - Bare-name audit tools in `no-sending-audit`, if a case is ever built on a Python or multi-ecosystem fixture.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- implement [fix-rounds]: fix round 1 let `no-sending-audit` take options before the subcommand, and it then read `npm --silent help audit` as an audit, so the adversarial round took two fix rounds; should have limited which options take a value in the first fix (Tasks 1 and 2, fix rounds 1 and 2)

@@ -128,3 +128,9 @@ Work dir: `.git/foundry-run/report-header-builder-checks/` in the main checkout
 ### Parked
 - The `implement-test-first` case's judged grader (`test-first-report`) fails about half its runs on 2.3.0's text and on this branch's alike: it grades the session's paraphrase of the report. It needs a grader that reads the agent's own report from the trace, or a rubric that takes "the new test failed before the fix" as said. A follow-up for the eval work (improvement 5).
 - Left unpinned by choice: the doc and skill sentences this change touched, and the reworded `Files changed` slots.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- none

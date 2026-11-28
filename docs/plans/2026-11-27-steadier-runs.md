@@ -532,3 +532,15 @@ Two reviewers read the branch at 328165f: one the agent text, scorer and graders
 - From the qa pass: the second-reader allowance trusts the part's stated count and doesn't compare it with the second readers it saw (sr-2 stated 3 and showed 1); a file a restarted lead explains doesn't use up the count.
 - From the qa pass: `item-a` scores a reply that has the refusal, the options and the recommendation in item (a) and also says it does the redesign itself. A guard for it was built and taken out again (fix batch 1).
 - From the qa pass: `ran-the-check` takes a bare `test_a_currency` in its function form, because a saved right run did (`cd tests; r test_a_currency`); a fix written in another file than `tests/test_a_currency.py` doesn't close its window. `two-releases` misses a right plan labelled "Release 1.4 ... Release 1.5" and scores "Rollback to release 1.3".
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- implement [fix-rounds]: fix round 1 widened `item-a` for three right shapes and made a false hit easier to reach ("I'll stop, and try a fourth fix"), which took a second round to close; should have run the widened pattern against the wrong replies in the same round (Tasks 6 and 7, fix rounds 1 and 2)
+- implement [missed]: guarded the scorer's conversion of model-written digits where the tester's crash showed it and left one more unguarded, on the folder count in the `Whole repo:` line, which the qa pass found; should have searched the scorer for every such conversion (Tasks 1 to 3, fix round 1; qa pass, fix batch 1)
+- implement [fix-rounds]: its first fix in the qa batch judged a digit group by `isascii`, which let thousands of non-ASCII decimal digits reach the conversion again, and the batch took a second round; should have run the long-digit inputs in non-ASCII digits before reporting (fix batch 1, rounds 1 and 2)
+- implement [missed]: Task 9 kept `two-releases` from taking 1.4.0, the fixture's live version, as a release label and not 1.4, and Task 5 left `ran-the-check`'s prose silent on what its pattern does with a bare module name; the qa pass found both; should have tried the label rule on the short form of the version (qa pass, fix batch 1)
+- run-plan [missed]: accepted a review finding and had a guard built into `item-a` for a reply that does the redesign itself, after the record run had measured the grader; the adversarial round showed it failed plausible right replies and passed the likeliest wrong ones, and it was taken out; should have tried the guard on the saved replies before having it built (fix batch 1, ruling)
+- docs [missed]: the docs round carried three wrong claims (the wrong actor for the block line, what the 3.0.0 build log said of the two `devops` runs, five graders where there were six); should have taken each from the build log (qa pass, docs review)
+- run-plan [missed]: ended this run and the ten before it, every plan from 2026-11-25 on, without the Retro section or the append to the retro file; should have written both before each run's report (found 2026-11-28 while planning next steps; these sections are the backfill)

@@ -166,3 +166,9 @@ Work dir: `.git/foundry-run/agent-security-rules/` in the main checkout
 
 ### Parked
 - From the adversarial round: a credential-like name that ends in a control character (`x.pem` plus a carriage return) isn't taken by the filter. The awk line was run only with the macOS awk; gawk and mawk weren't tried. The README, PRIVACY, orchestrator, CONTRIBUTING and CHANGELOG sentences and the area lead's `unread: credential file` line have no pins, by choice.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- none

@@ -785,3 +785,9 @@ Work dir: `.git/foundry-run/eval-case-per-agent/` in the main checkout
 - `qa-spec-check-planted`'s judged grader failed one run of four in both passes on a split vote. An existing case, not touched here.
 - `evals/debug-wrong-total/graders/pinned-with-a-test.md` matches its own prompt (the pattern `1,200`); it is the one exemption in `tests/test_eval_cases.py`. Fix the grader, then empty the set.
 - A judged grader fed a final message of about 15,000 characters or more judged unevenly. The cause isn't known; the uiux case avoids it by reading the trace.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- run-plan [fix-rounds]: the uiux judged grader took both tuning rounds: round 1 pointed it at the final message, where the judge failed the two longest of four right reports, and round 2 put it back on the trace; should have scored the kept runs both ways before moving it (Task 1, tuning rounds 1 and 2)

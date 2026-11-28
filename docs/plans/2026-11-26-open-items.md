@@ -406,3 +406,9 @@ Work dir: `.git/foundry-run/open-items/`
 - The directory listing hasn't been checked since 2.2.0; the owner checks it.
 - The local branch `probe/directory-rules` (7bc9414, never pushed, not for
   merging) is still there; deleting it is the owner's word.
+
+### Retro
+
+Backfilled on 2026-11-28 from this build log; the run ended without this section.
+
+- run-plan [fix-rounds]: reworked `rollback-tried` without a cold read, and after the fix round it still missed 2 of 4 true reports in the record rerun (the "Tried:" three or more lines down, or mid-line after a full stop), while `two-releases` missed a plan that says "three releases"; the batch ran a second tuning round against its own rule of one; should have built both patterns against the saved reports' shapes first (after the record rerun, ruling)
