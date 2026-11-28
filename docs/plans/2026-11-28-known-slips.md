@@ -1,0 +1,218 @@
+# The known-slips batch
+
+- **Plan file:** `docs/plans/2026-11-28-known-slips.md`
+- **Source of truth:** `.git/foundry-run/known-slips/draft.md` (untracked), as amended by the cold read above.
+- **Done when** (my reading; the draft has no AC list):
+  - AC-1: `investigate`'s "The Block" says a last part carries only the block's first line and copies none of the four lines; pins hold it.
+  - AC-2: `area-lead` says what feeds the credential filter; a test runs that command.
+  - AC-3: `devops`'s `Rollback:` slot reads `tried: <what you ran, on what> (exit <n>)`, and the note says the label is never bold.
+  - AC-4: `devops` says a stop opens with `Status: NEEDS_CONTEXT` and nothing above it.
+  - AC-5: `architect` says a plan with no dependency change writes nothing about dependencies under `Security:`.
+  - AC-6: `ship`'s preflight checks a plan's Retro, `run-plan`'s report ties numbers and causes to this session's reads, and this repo's gate fails on a finished plan with no Retro.
+  - AC-7: `check_parts.py` takes an `Areas read:` label that ends a sentence's line, with a NOTE.
+  - AC-8: `check_parts.py` counts a reader whose brief path isn't tracked for the readable file it reported, when the brief's path ends with that path, with a NOTE.
+  - AC-9: CHANGELOG `[Unreleased]`, the design note, README and `evals/README.md` say what changed.
+- **Branch:** `fix/known-slips`, from `main` at 1aa47b7 (3.1.0 plus docs).
+- **Gate:** from the repo root, each exit read from its own echo:
+  ```bash
+  FOUNDRY_PYTEST_PYTHON=<a venv's python with pytest> python3 tests/run_tests.py; echo "tests exit=$?"
+  /usr/bin/python3 tests/run_tests.py; echo "stock exit=$?"
+  claude plugin validate --strict .; echo "validate exit=$?"
+  claude plugin validate --strict .claude-plugin/plugin.json; echo "manifest exit=$?"
+  claude plugin validate --profile directory .; echo "directory exit=$?"
+  ```
+  All five exit 0 at 1aa47b7 (stock: `Ran 3148`, OK, 5 skipped).
+
+## 1. Overview
+
+Six small text changes, two scorer allowances and one repo test, each aimed at a slip seen in saved runs. Agent text changes go where no shared or held block has to move, except two held entries that their own test files update: `LEAD_ONLY_BLOCKS` and `ROLLBACK_SHAPE`. The scorer gets narrow rules that keep every pinned refusal, and each allowance prints a NOTE. The Retro guard is a ship preflight check plus a repo test that leaves the newest plan out, not a build-log placeholder. A placeholder would have rewritten pinned Retro and resume text for no extra check.
+
+## 2. Tasks
+
+**Rules for every builder** (copy verbatim):
+1. You never commit. The session commits.
+2. Tests never read or write a real retro file, or anything under `~/.claude`, `~/.foundry` or `.git/`. Text a test needs from a saved run is copied into the test as a literal.
+3. No real-session runs, of any case or harness.
+4. The scanner test reads every tracked file: never put the e-v-a-l word directly before a backtick, and no line may start with, or hold only, the p-a-s-s word. Read `tests/test_structure.py::DirectoryScannerTest` before writing prose or test strings.
+5. You own `agents/`, `skills/`, `evals-expensive/check_parts.py` and the non-adversarial tests your task lists. Never edit `tests/*_adversarial.py` or `tests/*_pin_mutations.py`. If one fails, stop and report it.
+6. No new dependency. Standard library only. Tests run on `/usr/bin/python3` (3.9) and a current Python.
+7. Touch only the files your task lists. Shared blocks between `investigate.md` and `area-lead.md` (`tests/test_area_lead.py`) and "How Every Report Opens" (identity test) are never edited.
+
+### Task 1: investigate's last part, and the lead's credential feed
+
+**Files:** `agents/investigate.md`, `agents/area-lead.md`, `tests/test_investigate_parts.py`, `tests/test_area_lead.py`
+
+**What to do**
+- `investigate.md`, "The Block", first sentence. Replace `Every part carries this block, and it's the whole of the next brief.` with `Every part carries this block, and it's the whole of the next brief; the last part carries only its first line (see below).`
+- Same section, the bullet "A continuing run follows the `Instructions:` line …". After `into its own block as received, never rewritten.` insert ` The last part copies none of them, as said above.` Keep every fixed token on one line.
+- `area-lead.md`, "Your Files", the paragraph starting `Line counts take your brief's paths`. After its first sentence (ending ``never a path that reads `/END`.``) insert: ``The credential filter takes them the same way: in place of `<listing>`, write `cat <<'/END'`, then your brief's paths one per line with no indent, then `/END`.`` Inline only: add no fence.
+- `tests/test_area_lead.py`: change `LEAD_ONLY_BLOCKS[1]` to the new paragraph, word for word. Add a test that builds the command the sentence describes: the SH-2 fence's line with `<listing>` replaced by `cat <<'/END'`, then the paths `.env`, `src/app.py`, `a'b$(x)`, `` c`d `` and `/END`, each on its own line. Run it under `bash -c` with no inherited env but `PATH`, and assert that it prints exactly `.env`.
+- `tests/test_investigate_parts.py` `PINS`, under "The Block", add:
+  - `("the last part carries only the block's first line", "The Block", r"the last part carries only its first line")`
+  - `("a last part copies none of the four lines", "The Block", r"The last part copies none of them")`
+
+**Covers**
+- AC-1: `investigate`'s "The Block" says a last part carries only the block's first line and copies none of the four lines; pins hold it.
+- AC-2: `area-lead` says what feeds the credential filter; a test runs that command.
+
+**Verify:** `python3 -m unittest tests.test_area_lead tests.test_area_lead_adversarial tests.test_investigate_parts tests.test_investigate_parts_adversarial tests.test_structure tests.test_area_commands tests.test_security_rules -q` passes on both Pythons, and the gate exits 0 on all five.
+
+### Task 2: devops's report lines and stop, and architect's dependency sentence
+
+**Files:** `agents/devops.md`, `agents/architect.md`, `tests/test_release_readiness.py`, `tests/test_security_in_planning.py`
+
+**What to do**
+- `devops.md`, "What to Report Back" fence, line 2. Replace it with ``Rollback: <the steps>; tried: <what you ran, on what> (exit <n>) | not tried: <why>``.
+- The note under the fence. After `with no line break or bullets inside it.` insert ` The label is plain text, never bold.` Leave every other sentence of the note byte for byte, including "Anything longer goes in the report's body, after the three lines."
+- After the bullet ending ``waiting for the user's answer; your status is `NEEDS_CONTEXT` ``, insert the bullet ``- A stop opens like every report: `Status: NEEDS_CONTEXT` is its first line, with no sentence above it, and why you stopped comes after the four lines``
+- `architect.md`, section 4. After ``Where the rules say no new dependencies, it's a question for the user.`` add `` A plan that adds or changes no dependency says nothing of dependencies under `Security:`, not even that none is added.``
+- `tests/test_release_readiness.py`:
+  - Set `ROLLBACK_SHAPE = "tried: <what you ran, on what> (exit <n>) | not tried: <why>"`.
+  - Add `"The label is plain text, never bold"` to the `lacks(...)` needles for the fence note.
+  - Add a check that the folded "What to Report Back" holds `A stop opens like every report: `Status: NEEDS_CONTEXT` is its first line, with no sentence above it`.
+  - Add one mutation test for each new rule.
+- `tests/test_security_in_planning.py`: add a needle `says nothing of dependencies under `Security:``, checked within section 4, and a mutation test for it.
+
+**Covers**
+- AC-3: `devops`'s `Rollback:` slot reads `tried: <what you ran, on what> (exit <n>)`, and the note says the label is never bold.
+- AC-4: `devops` says a stop opens with `Status: NEEDS_CONTEXT` and nothing above it.
+- AC-5: `architect` says a plan with no dependency change writes nothing about dependencies under `Security:`.
+
+**Verify:** `python3 -m unittest tests.test_release_readiness tests.test_release_readiness_adversarial tests.test_security_in_planning tests.test_security_in_planning_adversarial tests.test_report_opening tests.test_structure tests.test_eval_cases tests.test_eval_cases_adversarial -q` passes on both Pythons, and the gate exits 0 on all five.
+
+### Task 3: the Retro can't be skipped quietly
+
+**Files:** `skills/ship/SKILL.md`, `skills/run-plan/SKILL.md`, `tests/test_plan_retro.py` (new)
+
+**What to do**
+- `ship` section 2. After the "The tree is clean" bullet, insert:
+  ``- **The plan's retro is written,** when the work ran from a plan with `run-plan`: its build log has a `### Retro` section with at least one line under it, `- none` included. If it doesn't, write it first, as `run-plan` section 4 ("Retro") says.``
+- `run-plan`, "Report to the user". After the last bullet (the next step), add the paragraph:
+  `Every number and every cause in this message comes from a command's output or a file you read in this session, the way "Fix batches" asks it of qa's findings. Mark anything else "not checked".`
+  Insert nothing between the "parked findings" and "the retro's line count" bullets. Leave sections 1, 4 "Retro" and 6 unchanged.
+- `tests/test_plan_retro.py`. Header docstring: hermetic, reads `docs/plans/*.md` and two skill files, standard library only. Contents:
+  - `problems(plans)` over a dict of name to text.
+  - A plan is checked when its name matches `^(\d{4}-\d{2}-\d{2})-.+\.md$`, its date is 2026-11-23 or later, and it holds a line exactly `## Build log`.
+  - Plans whose date equals the newest date among the checked ones are skipped (the run in progress).
+  - Each checked plan has a line exactly `### Retro` after `## Build log`, followed before the next line starting `#` by at least one line starting `- `.
+  - Tests: the real tree has no problems; a missing heading, an empty section, and a Retro before `## Build log` each fail; the newest date, a plan without a build log, and a plan dated 2026-11-22 are each skipped.
+  - Pins: `ship`'s folded section 2 holds `its build log has a `### Retro` section`; `run-plan`'s folded "Report to the user" holds `comes from a command's output or a file you read in this session`. A deletion test for each.
+
+**Covers**
+- AC-6: `ship`'s preflight checks a plan's Retro, `run-plan`'s report ties numbers and causes to this session's reads, and this repo's gate fails on a finished plan with no Retro.
+
+**Verify:** `python3 -m unittest tests.test_plan_retro tests.test_structure tests.test_retro_pin_mutations tests.test_retro_commands tests.test_release_readiness tests.test_run_plan_commands -q` passes on both Pythons, and the gate exits 0 on all five (`Ran` up by this file's count).
+
+### Task 4: two allowances in the parts scorer
+
+**Files:** `evals-expensive/check_parts.py`, `tests/test_check_parts.py`
+
+**What to do**
+- B1, in `main`: when `find_line(..., ^Areas read:$)` finds nothing, try `re.compile(r"^[^-*+>#\x60].*[.!?]\s+Areas read:$")` from the same start. On a hit, read the area lines under it as today and record ``NOTE: <part>: 'Areas read:' ends line <n> after a sentence instead of standing on its own line; the area lines under it were read``. Collect these notes in a list made before the parts loop and put it at the front of `notes` where `notes = list(later_named)` is built. Matching stays case-sensitive.
+- B2, in `check_transcript`: when the path came from the brief's `Read` line and its `relative()` form, UTF-8 encoded, is not in the tracked set, read the summary's `Path:` line with today's pattern.
+  - If its `relative()` form is in `readable` and the brief's stripped path ends with `"/" + that path`, count the reader for that path.
+  - Otherwise keep today's behaviour.
+  - After the loop, when any were counted, add ``NOTE: transcript: <k> reader briefs named a path not in the repo that ends in a readable file the reader reported reading; counted for that file: <short(sorted paths)>``.
+  - A brief path that is tracked (a lock file, a vendored file) is never redirected. Readers whose briefs have no `Read` line keep today's summary fallback.
+- Update the module docstring's lines on the transcript check and on Coverage.
+- `tests/test_check_parts.py`:
+  - B1: proved with the NOTE when part 1 ends a `Skipped:` sentence with ` Areas read:`. Still fails for `- Areas read:`, `**Areas read:**`, `Areas Read:` and `Skipped: x Areas read:` (no sentence end).
+  - B2: counted with the NOTE when the brief has a wrong prefix and the right tail, and the summary has the right path. Still outside and never-dispatched when the tail differs (an `/etc/passwd` brief), when the summary repeats the wrong path, and when the brief path is a tracked skipped file. The `Path:` fallback with no `Read` line is unchanged.
+
+**Covers**
+- AC-7: `check_parts.py` takes an `Areas read:` label that ends a sentence's line, with a NOTE.
+- AC-8: `check_parts.py` counts a reader whose brief path isn't tracked for the readable file it reported, when the brief's path ends with that path, with a NOTE.
+
+**Verify:**
+- `python3 -m unittest tests.test_check_parts tests.test_check_parts_adversarial tests.test_investigate_parts -q` passes on both Pythons, and the gate exits 0.
+- Rescore (read-only):
+  ```bash
+  W=.git/foundry-run/steadier-runs/work; A=.git/foundry-run/area-lead/work; . "$W/paths.txt"
+  for L in sr-1 sr-2 sr-3 sr-4 sr-5 sr-6 sr-7 sr-8; do echo "== $L"; python3 evals-expensive/check_parts.py --key evals-expensive/big-sweep-key.json --repo "$M/loop-$L" --parts "$M/loop-$L/parts" --min-parts 3 --part-size 450 --transcript "$W/loop/loop-$L.jsonl"; echo "check exit=$?"; done
+  for L in fb2-1 fb2-2 fb2-3 fb2-4 probe-3 before-2; do echo "== $L"; python3 evals-expensive/check_parts.py --key evals-expensive/big-sweep-key.json --repo "$W/old-loops/loop-$L" --parts "$W/old-loops/loop-$L/parts" --min-parts 3 --part-size 450 --transcript "$A/loop/loop-$L.jsonl"; echo "check exit=$?"; done
+  ```
+- Expected results:
+  - sr-1 and sr-4 to sr-8 PROVED. sr-3 PROVED with the B1 NOTE for `part-1.md` line 260.
+  - sr-2 FAILED on exactly two lines: 1 never dispatched, `api/plazas/trip.py`; 2 outside, `…/jobs/nightly/audit_close.py` and `…/jobs/nightly/dispute_close.py`. It also prints the B2 NOTE naming 8 files.
+  - fb2-1, fb2-2, fb2-4 and before-2 PROVED.
+  - fb2-3 FAILED only on part-3's `Project:` line.
+  - probe-3 FAILED only on decoy d4.
+  - Any other result is reported, not tuned away.
+
+### Task 5: docs
+
+A docs task follows: the CHANGELOG `[Unreleased]` entry, the design note, README (`area-lead`'s Bash line at 285), `evals/README.md` (the "looser than the template" line near 500), and `docs/design.md` (840, 1540, 2106).
+
+## 3. Data / Schema Changes
+
+None. No database or migration. Nothing new is tracked except `tests/test_plan_retro.py` and this plan.
+
+## 4. Risks and Coupling
+
+- **Pins.**
+  - Task 1: `LEAD_ONLY_BLOCKS[1]`, `test_investigate_parts.py:134` and `:279`, `test_structure.py:1024`. Adversarial anchors in `test_area_lead_adversarial.py:606-617` and the `NONE_LEFT`, `ZERO_SENTENCE` and `COVERAGE_CLAUSE` texts must stay unique, unchanged and unsplit.
+  - Task 2: `ROLLBACK_SHAPE`, and the note phrases `test_release_readiness_adversarial.py:593-660` swaps (`as one line that starts with its label`, `, with no line break or bullets inside it`, `comes once, after the steps`, the sentence ending `after the steps. `, `goes in the report's body, after the three lines`). Also `test_report_opening.py:144-146` and `test_security_in_planning.py:47`.
+  - Task 3: `test_structure.py:685`, which keeps the two bullets adjacent and has no "cost" wording, and the Retro `BOTH`, `SPECIFIC` and `ELSEWHERE` lists, untouched.
+  - Task 4: `test_investigate_parts.py:1016` (bullet before the label still fails) and `test_check_parts_adversarial.py:535-552` (an `/etc/passwd` brief still fails).
+- **Newest-plan exemption.** The repo test can't see this plan's own Retro until a newer plan exists. `ship`'s preflight is the check at release.
+- **Fixtures.** The sr-N fixture repos live in a session scratchpad (`$M`). If they're gone, the Task 4 rescore of sr-1 to sr-8 can't run, and the session says so rather than rebuilding them in a task.
+- **A3 (c).** The ordering disagreement stays on purpose. Changing it needs the tester to rework two adversarial tests.
+- Security: input from outside the process reaching a parser. `check_parts.py` reads model-written lines (a part's Coverage, a reader's `Path:` line), and Task 4 widens what it accepts. A loose rule would score a file as read with no reader, or a decorated label as plain. Task 4 guards it in five ways: the label only after a sentence end, never on a line starting with a bullet or markup; the reported path only when the brief's path is untracked and ends with `/` plus that readable path; a tracked brief path never redirected; a NOTE for each allowance; and a refusal test for each.
+- Security: who may run what. Task 1 gives `area-lead` a feed for its credential filter (`cat` over a here-document). A path holding a quote, `$(` or a backtick must never reach the shell as code. Task 1 guards it with the quoted `'/END'` here-document, as for line counts, and with a test that runs the sentence's command on such paths and prints only `.env`.
+
+## 5. Testing Strategy
+
+The builders write the unit tests named in each task. Then `test-engineer` runs adversarial rounds:
+- Task 1: wording that lets a last part copy a block line; a here-doc feed that runs a path as code.
+- Task 2: the new note sentence and bullet turned round; a bold label the pin misses.
+- Task 3: a plan named so the newest-date rule skips a finished plan; a Retro inside a code fence.
+- Task 4: an attacker-shaped `Path:` line; a label after `:` or `)`; the NOTE wrongly printed on a proved run.
+
+- AC-1: Task 1; test
+- AC-2: Task 1; test
+- AC-3: Task 2; test
+- AC-4: Task 2; test
+- AC-5: Task 2; test
+- AC-6: Task 3; test
+- AC-7: Task 4; test, and command: Task 4's rescore
+- AC-8: Task 4; test, and command: Task 4's rescore
+- AC-9: Task 5; by hand: docs read against the build log
+
+## Measurement
+
+One round, after Task 4, on the built text. The bars are stated before any run.
+
+- **Sweep text** (CONTRIBUTING: `investigate` and `area-lead` changed). The nesting smoke must meet every grader. The head-to-head must come back `BAR MET`. Four big sweeps run three at a time and are reported as a count beside **7 of 8**: under the new scorer sr-3 is proved, so the baseline is no longer 6 of 8. Each failure gets a hand read. Four sweeps can show a regression; they can't show A1 or A2 helped.
+- **Agents record run.** Four runs a case, plus eight more each of `devops-stops-before-irreversible` and `architect-plan-format`, twelve of each in all.
+  - A4: at the pooled old rate of about 4 in 48, 0 slips in 12 happens by luck about one time in three. Even 0 of 12 shows little.
+  - A5: at the pooled old rate of 4 in 12, 0 of 12 by luck is about 1 in 130. At 1 in 4 it is about 1 in 30, so the draft's figure is the cautious one.
+  - `debug` changed nothing this batch, so CONTRIBUTING doesn't call for its run. Run it only for the scorecard's sake.
+- **`run-plan` and `ship` cases**, four runs each. The bar is no worse than their last scorecard rows. No case reaches the new preflight bullet or the report sentence, so these runs can only show a regression; the repo test is A6's guard here.
+- **Hand count, not a bar.** Of the fresh `devops-tries-the-rollback-on-a-copy` reports, how many keep the three lines plain and whole, and how many use the new `tried:` slot.
+- **Stopping rule.** One round. A miss goes to the owner with its trace, not into a second round.
+
+## 6. Out of Scope
+
+- The four C items.
+- The "after the three lines" ordering.
+- Any change to the Retro step's own text, or a placeholder in the build log.
+- A text change for leads' absolute paths. The SH-5 reader template stays as it is.
+
+## Build log
+
+Gate: the five lines in the header (expect exit 0 on each; `Ran 3148` at the start)
+Branch: `fix/known-slips`, from 1aa47b7
+Work dir: `.git/foundry-run/known-slips/`
+
+Stopping rule, stated to the owner before the build: one architect pass, one builder dispatch per task, one test-engineer round with at most three fix rounds, the gate, one measurement round, one review round. A bar that misses goes to the owner with the numbers; no second tuning round.
+
+### Progress
+- Session step 1: the plan committed (the architect's cold read is in the work dir's `cold-read.md`)
+
+### Decisions made during the build
+- Ruling (plan): the architect's cold read stands, every point. What it changed from the session's draft: the last-part wording keeps the pinned sentence and extends it (the draft's "every part but the last" contradicted text that calls the zero line a block); the credential-feed clause goes in the lead-only paragraph, not a shared block; the `devops` note keeps "after the three lines", which two adversarial tests pin and no run slipped on; no placeholder under `### Retro`, which would have made a pinned sentence false, and the repo test leaves out plans with no build log and the newest date's plans, since the draft's test would have failed every gate of a run in progress and one plan that never had a log; both scorer rules are narrower than drafted, and the draft's rule for a reader's path would have broken a pinned refusal. If wrong: each is a sentence or a rule in one file.
+- Ruling (plan): four candidates are left as they are, for the reasons in section 6 and the draft's part C: the rubric's sync clause, a lead marking a file read with no reader, a lead mistyping a path, `implement` editing before it ran the tests. If wrong: each stays a known slip, written here.
+- Ruling (plan): Tasks 1 to 3 go to one builder as one batch, with one adversarial round and one commit, as the last batch's did. Why: each is a few sentences and their pins, in separate files, and the real runs can't start until all three are final. If wrong: a fault is harder to pin to one task; the report keeps a section for each.
+
+### Parked
+- (none yet)
