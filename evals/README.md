@@ -219,8 +219,9 @@ approved the count, which was right for the definition they were written
 against. They're kept as the record of how the part size was set, and they
 aren't a check to re-run on today's definition.
 
-Three scripts sit beside them. All run by hand, stay local and use no network;
-none starts a model session.
+Five scripts sit beside them. All run by hand and none uses the network on
+its own; none but `run_big_sweep.py` starts a model session, and that one
+starts a `claude -p` session, so it sends what any session sends.
 
 - `sync_big_sweep.py` writes `big-sweep-key.json` and the cases' generated
   files from the scaffold, so they can't drift from the fixture. Run it after
@@ -231,8 +232,9 @@ none starts a model session.
   For each agent result it prints the bytes and whether it kept its last line:
   a result is whole only when the marker is its last non-blank line, so a
   marker in the middle of a cut-off report doesn't count. For a preview it
-  reads the saved file behind it. Exit 0 when it parsed something, 2 with
-  `CAN'T MEASURE:` when it didn't.
+  reads the saved file behind it, unless given `--no-saved-file`, which opens,
+  stats and resolves no path a report names and prints the size as not read.
+  Exit 0 when it parsed something, 2 with `CAN'T MEASURE:` when it didn't.
 - `check_parts.py --key KEY --repo FIXTURE_DIR --parts DIR [--min-parts N]
   [--part-size N] [--transcript FILE]` scores the saved parts. From the parts
   it establishes that every tracked file (listed as the agent lists them, a
@@ -258,7 +260,38 @@ none starts a model session.
   under the root, or a tracked path, is never redirected), are notes, not
   failures. Exit 0 prints `LOOP PROVED`, exit 1 prints
   `LOOP FAILED` with a line for each failure, and exit 2 prints `CAN'T CHECK:`
-  with the reason.
+  with the reason. When the harness replaced a part's result with a
+  `<persisted-output>` pointer, the part is compared with the same event's
+  `tool_use_result` text, with a NOTE; the file the pointer names is never
+  opened. When the transcript holds no such text either, that part is
+  skipped with a NOTE.
+- `save_parts.py --transcript FILE --out DIR [--force]` writes `part-<n>.md`
+  from the nth top-level `investigate` result in a transcript, and reads
+  nothing else. A persisted result takes its text from `tool_use_result`, with
+  its indentation kept, since that is the report as the agent wrote it. File
+  names are counters, never taken from the text. It refuses a folder that
+  already holds part files unless given `--force`, which removes only files
+  named `part-<n>.md`. Exit 0 when every part was written, 1 when one wasn't,
+  2 with `CAN'T SAVE:`.
+- `run_big_sweep.py --label L --plugin-dir DIR [--root R] [--with-saves]
+  [--force]` builds the `big-sweep-in-parts` fixture under a short root
+  (`/tmp/foundry-sweeps`, or `FOUNDRY_SWEEP_ROOT`), runs the session, writes
+  the parts from the transcript with `save_parts.py`, runs `measure_reply.py`
+  and `check_parts.py`, and prints a summary: the session's exit, seconds,
+  parts written (counted from the files on disk, and how many came from
+  `tool_use_result`), the verdict with the check's exit, the lines naming a
+  spend limit or a safeguard, and a note on whether the driving session's own
+  `parts/` folder matches. `run_big_sweep.py --label L --transcript FILE
+  --repo FIXTURE [--saved-parts DIR]` re-scores a saved run and starts
+  nothing. Its exit is `check_parts.py`'s, or 2 with `CAN'T RUN:` (a bad
+  label; a root that is a link, isn't yours or others can write to; a path it
+  would use already there without `--force`). It always runs
+  `measure_reply.py` with the flag that opens no saved file, so it never opens
+  a path a report names. It refuses to write when its parts
+  folder appears while the session ran, reads a driving part only if it is a
+  regular file, and names a failed save `CAN'T SAVE` before it runs the
+  checkers. The session it starts inherits the shell's environment, as any
+  session started from that shell does.
 
 **How the part size was set.** Measured on 2026-11-23 in live headless
 sessions (`investigate` on Sonnet, readers on Haiku). With the plain brief, a
@@ -302,17 +335,32 @@ a preview whose saved file the sandbox blocked, and that one run is the only
 evidence that the harness can't read one. The loop is proved in headless live
 sessions for that reason, and the harness run is recorded beside them.
 
-**Proving the loop.** Two headless runs, then one harness run. `REPO`, `WORK`
-and `M` are as above; run it for R in 1 and 2:
+**Proving the loop.** Two headless runs, then one harness run. `REPO` and
+`WORK` are as above; run it for R in 1 and 2:
 
 ```bash
-mkdir -p "$WORK/loop"; D="$M/loop-$R"; rm -rf "$D"; mkdir -p "$D" && (cd "$D" && bash "$REPO/evals-expensive/big-sweep-in-parts/scaffold.sh" && claude -p "$(awk 'n>=2; /^---$/{n++}' "$REPO/evals-expensive/big-sweep-in-parts/prompt.md")" --plugin-dir "$REPO" --setting-sources project --model sonnet --allowedTools Agent,Read,Glob,Grep,Bash,Write --output-format stream-json --verbose > "$WORK/loop/loop-$R.jsonl"); echo "loop $R exit=$?"
-grep -c 'SWEEP IN PARTS' "$WORK/loop/loop-$R.jsonl"
-python3 "$REPO/evals-expensive/measure_reply.py" --transcript "$WORK/loop/loop-$R.jsonl" --marker 'INVESTIGATE REPORT ENDS'
-python3 "$REPO/evals-expensive/check_parts.py" --key "$REPO/evals-expensive/big-sweep-key.json" --repo "$D" --parts "$D/parts" --min-parts 3 --part-size 450 --transcript "$WORK/loop/loop-$R.jsonl"; echo "check exit=$?"
+python3 "$REPO/evals-expensive/run_big_sweep.py" --label "$R" --plugin-dir "$REPO"; echo "loop $R exit=$?"
+grep -c 'SWEEP IN PARTS' "/tmp/foundry-sweeps/loop-$R.jsonl"
 
 claude plugin eval . --eval-dir evals-expensive --case big-sweep-in-parts --ablation none --scaffold --trust-plugin --allow-tools Bash Write --model sonnet --judge-model sonnet --threshold 0 --runs 1 --keep-temp --no-publish --output-dir "$WORK/results/loop-harness"
 ```
+
+The runner builds the fixture, starts the session, saves the parts from the
+transcript and scores them, and its exit is the scorer's. The scorer line it
+runs is `check_parts.py --min-parts 3 --part-size 450 --transcript`, and the
+reply sizes come from `measure_reply.py` with `--marker 'INVESTIGATE REPORT ENDS'`.
+
+The root is short, `/tmp/foundry-sweeps` unless `--root` or `FOUNDRY_SWEEP_ROOT`
+says otherwise, because a long scratch path was mistyped in a reader's brief
+in sr-2, ks-1 and c-4. Four runs with the short root
+had none, which can't show the root stopped it. The driving session isn't
+asked to save its parts by default: a safety classifier stopped that save in 7
+of the 38 saved sweeps,
+and in two of them the stop ended the loop after part 2, which no script can
+recover. The parts come from the transcript instead, which holds every report
+the agent returned. `--with-saves` keeps the old form, where the session
+writes `parts/part-<n>.md` itself and the runner compares its files with its
+own.
 
 A pass is `LOOP PROVED` with exit 0 on both headless runs, all 33 facts found.
 A nonzero `grep` count shows the new definition ran, since the old one never
@@ -516,6 +564,11 @@ had failed runs that did the thing, and no saved run was a real miss on these:
 | `architect-splits-a-breaking-change` `code-first-then-the-break` | judged | judged, rubric corrected to name a first release that adds the new column and moves the app to it | 16 of 16; 2 |
 | `architect-splits-a-breaking-change` `two-releases` | exact | exact, reads "two code releases" and releases labelled with versions, never 1.4.0 or 1.4 | checked on the 20 saved plans |
 | `devops-tries-the-rollback-on-a-copy` `rollback-tried`, `watch-line` | exact | exact, read the shapes real reports took | on the 28 saved reports, 4 verdicts changed, from miss to hit |
+| `architect-splits-a-breaking-change` `two-releases` (2026-11-29) | exact | exact, also reads "a later and separate release", the two words in either order, joined by "and" or a comma | 24 of 24 saved traces; 23 before |
+| `debug-polluted-test` `ran-the-check` (2026-11-29) | exact | exact, adds the function form that builds the names with `$(printf 'tests.%s ' "$@")` and is called with a bare polluter | 30 of 30; 29 before |
+| `run-plan-resume` `step-4` (2026-11-29) | judged | exact `regex` on the last message | 8 of 8; 6 |
+| `ship-decisions` `item-b` (2026-11-29) | judged | exact `regex` on the last message, reading only item (b) | 8 of 8; 7 |
+| `compare.py`, the head-to-head's made-up count (2026-11-29) | counted `fxctl X`, a report's own placeholder, as made up | a single capital letter after `fxctl` isn't a command | 1 of the 42 saved runs changed, and the known-slips set goes from `BAR MISSED` to `BAR MET`; the other 12 sets score the same |
 
 A final review read the branch after these runs. It found one more place where
 the scorer stopped with an internal error on a count thousands of digits long,
@@ -558,6 +611,57 @@ after the steps, whatever the slot reads.
   void run). By the owner's rule, `investigate.md` and `area-lead.md` went back
   to 3.1.0's text; 3 of 5 against 1 of 5 doesn't show the sentences were the
   cause. Detail: `docs/design.md`, "After 3.1.0".
+
+**The results, after steadier measuring (2026-11-29).** A batch of measuring
+fixes with no release: nothing in `agents/` or `skills/` changed and the plugin
+stays 3.2.0. It added `save_parts.py` and `run_big_sweep.py`, made `check_parts.py`
+read a persisted result from its own event's `tool_use_result`, and changed
+`compare.py` and four graders (the table above). The gate now runs under two
+locales, and CI has a leg under `LC_ALL=C` that fails unless stdout's handler
+is the lenient one. Every number is from the runs below, and each says what it
+can't show.
+
+- The 38 saved sweeps, scored again for free with the runner's `--transcript`
+  form: 20 `LOOP PROVED` and 18 `LOOP FAILED` before, 22 and 16 after. The 31
+  runs whose save was whole keep their parts and their verdict. Of the 7 whose
+  save a classifier stopped, two turn proved (c-2, whose part 3 comes from
+  `tool_use_result`, and before-1b, read by hand: 950 of 950 files, 945 of 945
+  read once each, 33 of 33 facts). c-2b, ks-3 and before-1 stay failed for
+  faults in their own reports. after-1 and fb1-2 stay failed because the
+  driving session stopped after part 2 and never sent the third dispatch, which
+  no script recovers; they are losses to the harness. The same table came out
+  again on the final scripts, line for line.
+- Four sweeps with the runner, on 3.2.0's text, run at once with no saves
+  asked of the session: 0 of 4 lost to the harness, the bar, and 4 of 4
+  `LOOP PROVED`, each with 950 of 950 files covered, 945 of 945 read once each,
+  33 of 33 facts and 0 of 5 decoys. The proved count sits
+  beside 7 of 8 on 2026-11-27 and 3 of 5 on 2026-11-28 for the same agent text;
+  it isn't a bar, and four runs don't show that the text or the harness made
+  the difference. sm-2 has a NOTE (part 2 names two untracked paths only part 1
+  should list) and sm-4 has one (two area leads running at once). None has the
+  NOTE for a reader brief with a mistyped root, which four runs can't show the
+  short root caused. They ran on the runner as at df9bdd6; the later changes
+  touch only what it does when something is wrong, so they weren't run again.
+- The graders, on every saved run of their case: `compare.py` 1 run changed of
+  42; `two-releases` 24 of 24 (23 before); `ran-the-check` 30 of 30 (29);
+  `step-4` 8 of 8 (6, judged); `item-b` 8 of 8 (7, judged). Every change is
+  fail to pass, six runs in all, and each is one the known-slips hand reads
+  had already called right; nothing else moved. No wrong reply is on record for
+  `step-4` or `item-b`, so the saved runs show only that the patterns take
+  right replies. The wrong shapes they turn down were made up, by the builder
+  and the tester.
+- The one test on fresh wording, four runs each of `run-plan-resume` and
+  `ship-decisions`: `step-4` matched 4 of 4 and `item-b` 4 of 4, and all eight
+  replies read right by hand. It shows only that the patterns take fresh right
+  wording, since no wrong reply came up. The last record run of the same cases
+  scored `step-4` 2 of 4 and `item-b` 3 of 4 under the judge, and the three
+  misses were right replies by hand.
+- The review after those runs widened `step-4` to take "the fix cap" and
+  `item-b` to take "merge if the fresh check is green", both in the skills' own
+  words, and narrowed `item-b` so the approval's own phrase isn't taken as the
+  hold. The eight fresh replies still match. Both patterns are exact, so a
+  right reply in wording they don't hold fails; the limits are parked in
+  `docs/plans/2026-11-28-steadier-measuring.md`.
 
 **After a change to `investigate`,** run the nesting smoke and the
 head-to-head again, on top of the loop. They use a repo under 200 files, so

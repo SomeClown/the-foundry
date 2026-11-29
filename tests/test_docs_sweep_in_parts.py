@@ -309,19 +309,19 @@ def scripts_called(text, commands_only=False):
     for line in text.splitlines():
         if commands_only and "python3 " not in line:
             continue
-        for m in re.finditer(r"(measure_reply|check_parts|sync_big_sweep|compare)\.py\b", line):
+        for m in re.finditer(r"(measure_reply|check_parts|sync_big_sweep|save_parts|run_big_sweep|compare)\.py\b", line):
             out.append((m.group(1) + ".py", set(re.findall(r"(?<![\w-])(--[a-z][\w-]*)", line[m.end():]))))
     return out
 
 
 class EvalsReadmeTest(unittest.TestCase):
-    SCRIPTS = ["measure_reply.py", "check_parts.py", "sync_big_sweep.py"]
+    SCRIPTS = ["measure_reply.py", "check_parts.py", "sync_big_sweep.py", "save_parts.py", "run_big_sweep.py"]
 
     def section(self):
         t = raw("evals/README.md")
         return t[t.index("### A big repo read in parts"): t.index("## How a case is built")]
 
-    def test_it_names_the_loop_case_the_reply_size_cases_and_the_three_scripts(self):
+    def test_it_names_the_loop_case_the_reply_size_cases_and_the_five_scripts(self):
         text = self.section()
         self.assertIn("`big-sweep-in-parts`", text)
         sizes = sorted(p.name[len("reply-size-"):] for p in EXPENSIVE.glob("reply-size-*") if p.is_dir())
@@ -353,8 +353,8 @@ class EvalsReadmeTest(unittest.TestCase):
                 self.assertLessEqual(required, used)
 
     def test_the_prose_bullets_name_real_flags_too(self):
-        bullets = re.findall(r"(?ms)^- `(sync_big_sweep|measure_reply|check_parts)\.py(.*?)(?=^- `|^\*\*|\Z)", self.section())
-        self.assertEqual(len(bullets), 3)
+        bullets = re.findall(r"(?ms)^- `(sync_big_sweep|measure_reply|check_parts|save_parts|run_big_sweep)\.py(.*?)(?=^- `|^\*\*|\Z)", self.section())
+        self.assertEqual(len(bullets), 5)
         for name, body in bullets:
             used = set(re.findall(r"(?<![\w-])(--[a-z][\w-]*)", body))
             with self.subTest(script=name, used=sorted(used)):

@@ -195,7 +195,7 @@ class LiveCommandsTest(unittest.TestCase):
     def test_each_command_that_redirects_into_work_makes_the_folder_first(self):
         section = evals_section()
         self.assertEqual(self.unmade_dirs(section), [])
-        self.assertGreaterEqual(len(re.findall(r'> "\$WORK/(?:measure|loop)/', section)), 2)
+        self.assertGreaterEqual(len(re.findall(r'> "\$WORK/(?:measure|loop)/', section)), 1)
 
     def test_the_live_measuring_command_makes_measure_before_its_redirect_on_the_same_line(self):
         line = [l for l in evals_section().splitlines() if '> "$WORK/measure/live-$N.jsonl"' in l][0]
@@ -215,11 +215,19 @@ class TranscriptFlagTest(unittest.TestCase):
         src = (EXPENSIVE / script).read_text(encoding="utf-8")
         return set(re.findall(r"add_argument\(\s*\"(--[\w-]+)\"", src))
 
-    def test_the_scoring_command_passes_the_transcript_the_loop_command_writes(self):
+    def test_the_loop_command_is_the_runner_and_it_scores_the_transcript_it_writes(self):
+        # the headless loop lines run run_big_sweep.py, which writes the transcript, saves the parts and scores them itself
         section = evals_section()
-        written = re.search(r'--verbose > "(\$WORK/loop/loop-\$R\.jsonl)"', section).group(1)
-        check = [l for l in section.splitlines() if "check_parts.py" in l and "python3" in l][0]
-        self.assertIn('--transcript "%s"' % written, check)
+        command = 'python3 "$REPO/evals-expensive/run_big_sweep.py" --label "$R" --plugin-dir "$REPO"'
+        self.assertIn(command, section)
+        self.assertLessEqual({"--label", "--plugin-dir"}, self.flags("run_big_sweep.py"))
+        src = (EXPENSIVE / "run_big_sweep.py").read_text(encoding="utf-8")
+        root = re.search(r'"FOUNDRY_SWEEP_ROOT", "([^"]+)"', src).group(1)
+        written = "%s/loop-$R.jsonl" % root
+        self.assertIn('fixture = os.path.join(root, "loop-" + label)', src)
+        self.assertIn('jsonl, stderr = fixture + ".jsonl"', src)
+        self.assertIn('grep -c \'SWEEP IN PARTS\' "%s"' % written, section)
+        self.assertIn('"--transcript", str(transcript)', src)
         self.assertIn("--transcript", self.flags("check_parts.py"))
         self.assertIn("--transcript", self.flags("measure_reply.py"))
 
