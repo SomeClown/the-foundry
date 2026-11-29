@@ -45,7 +45,8 @@ covers that part.
 The skills ship no scripts: `run-plan` and `debug` give your session commands
 that run through its own Bash. On the `main` branch, `evals-expensive/compare.py`,
 `evals-expensive/sync_case.py`, `evals-expensive/sync_big_sweep.py`,
-`evals-expensive/measure_reply.py` and `evals-expensive/check_parts.py` run
+`evals-expensive/measure_reply.py`, `evals-expensive/check_parts.py` and
+`evals-expensive/save_parts.py` run
 only when you run them by hand, stay local, use no network, and read result
 JSON, transcripts or saved reports. `sync_big_sweep.py` also runs a scaffold
 and writes generated files under `evals-expensive/`, and `check_parts.py`

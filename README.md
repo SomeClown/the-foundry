@@ -367,7 +367,8 @@ version, so you don't have to take my word for it:
   big-sweep scaffold with `--emit-key` and writes generated files under
   `evals-expensive/`; `check_parts.py` runs the fixture's `bin/git ls-files`
   and reads the saved part files and, when given one, a transcript; and
-  `measure_reply.py` reads transcripts and result JSON. Each of the
+  `measure_reply.py` reads transcripts and result JSON; `save_parts.py` reads a
+  transcript and writes part files under the folder it's given. Each of the
   `evals-expensive/` scaffolds that builds a repo writes a `bin/git` wrapper
   into its scratch fixture. None of them touches the network, and none
   starts a model session. Installing from this GitHub

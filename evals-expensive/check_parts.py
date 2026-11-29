@@ -364,13 +364,68 @@ def first_difference(sent, saved):
 
 def report_lines(text):
     """A tool result's report as non-blank, right-trimmed lines: the wrapper off, from the SWEEP IN PARTS line, the two-space indent off."""
+    return [line for line in cut_report(text, True) if line.strip()]
+
+
+def is_top_level_investigate(event):
+    """True for the task_started event of an investigate dispatched by the session itself: not an area lead run as investigate."""
+    if event.get("type") != "system" or event.get("subtype") != "task_started" or event.get("subagent_type") != INVESTIGATE:
+        return False
+    prompt, depth = event.get("prompt") if isinstance(event.get("prompt"), str) else "", event.get("spawn_depth")
+    return not (prompt.startswith(AREA_LEAD) or (isinstance(depth, int) and depth > 1))
+
+
+def cut_report(text, indent):
+    """A returned report's lines: the wrapper off, from the SWEEP IN PARTS line, right-trimmed, blank lines kept; one two-space indent off when indent."""
     cut = re.search(r"^agentId:", text, re.M)
     if cut:
         text = text[:cut.start()]
     text = re.sub(r"<tools-used-before-summary>.*?</tools-used-before-summary>", "", text, flags=re.S)
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     start = next((i for i, line in enumerate(lines) if line.strip().startswith("SWEEP IN PARTS:")), 0)
-    return [(line[2:] if line.startswith("  ") else line).rstrip() for line in lines[start:] if line.strip()]
+    return [(line[2:] if indent and line.startswith("  ") else line).rstrip() for line in lines[start:]]
+
+
+def block_text(block):
+    """The text of a tool_result block, as a string."""
+    body = block.get("content")
+    if isinstance(body, list):
+        body = "\n".join(b.get("text", "") for b in body if isinstance(b, dict))
+    return body if isinstance(body, str) else ""
+
+
+def returned_report(event, block):
+    """(lines, source) of what a top-level investigate returned: from the block, or, when the harness replaced the block with a
+    <persisted-output> pointer, from the event's tool_use_result text; (None, "none") when neither holds it. A path the pointer names is never opened."""
+    text = block_text(block)
+    if not text.lstrip().startswith("<persisted-output>"):
+        return cut_report(text, True), "block"
+    found = event.get("tool_use_result")
+    body = found.get("content") if isinstance(found, dict) else None
+    if isinstance(body, list):
+        body = "\n".join(b.get("text") if isinstance(b.get("text"), str) else "" for b in body if isinstance(b, dict) and b.get("type") == "text")
+    if isinstance(body, str) and body:
+        return cut_report(body, False), "tool_use_result"
+    return None, "none"
+
+
+def top_level_reports(events):
+    """[{"tool_use_id", "prompt", "lines", "source"}] for each top-level investigate dispatch that has a result, in dispatch order."""
+    tops, results = [], {}
+    for _number, e in events:
+        if is_top_level_investigate(e):
+            tops.append((e.get("tool_use_id"), e.get("prompt") if isinstance(e.get("prompt"), str) else ""))
+        elif e.get("type") == "user" and e.get("parent_tool_use_id") is None:
+            content = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get("type") == "tool_result":
+                    results[block.get("tool_use_id")] = returned_report(e, block)
+    out = []
+    for tool_use_id, prompt in tops:
+        if tool_use_id in results:
+            lines, source = results[tool_use_id]
+            out.append({"tool_use_id": tool_use_id, "prompt": prompt, "lines": lines, "source": source})
+    return out
 
 
 def restarted_files(leads, relative):
@@ -416,10 +471,7 @@ def check_transcript(events, repo, tracked, layout, infos, fails, notes):
             content = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
             for block in content if isinstance(content, list) else []:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
-                    body = block.get("content")
-                    if isinstance(body, list):
-                        body = "\n".join(b.get("text", "") for b in body if isinstance(b, dict))
-                    results[block.get("tool_use_id")] = body if isinstance(body, str) else ""
+                    results[block.get("tool_use_id")] = returned_report(e, block)
         if e.get("type") != "system":
             continue
         if e.get("subtype") == "task_started":
@@ -428,12 +480,11 @@ def check_transcript(events, repo, tracked, layout, infos, fails, notes):
             if kind == AREA_LEAD_AGENT:
                 leads.append((number, e.get("task_id"), prompt))
             elif kind == INVESTIGATE:
-                depth = e.get("spawn_depth")
-                if prompt.startswith(AREA_LEAD) or (isinstance(depth, int) and depth > 1):
+                if is_top_level_investigate(e):
+                    tops.append((prompt, e.get("tool_use_id")))
+                else:
                     leads.append((number, e.get("task_id"), prompt))
                     old_leads += 1
-                else:
-                    tops.append((prompt, e.get("tool_use_id")))
         elif e.get("subtype") == "task_notification":
             done[e.get("task_id")] = (number, e)
 
@@ -529,8 +580,14 @@ def check_transcript(events, repo, tracked, layout, infos, fails, notes):
     returned = [results[tid] for _p, tid in tops if tid in results]
     if len(returned) != len(infos):
         fails.append("transcript: %d top-level investigate results, %d part files" % (len(returned), len(infos)))
-    for text, info in zip(returned, infos):
-        got = report_lines(text)
+    for (got, source), info in zip(returned, infos):
+        if got is None:
+            notes.append("NOTE: transcript: %s: the returned report is a <persisted-output> pointer and the transcript holds no tool_use_result text, "
+                         "so it isn't compared with the saved part" % info["name"])
+            continue
+        if source == "tool_use_result":
+            notes.append("NOTE: transcript: %s: the returned report was a <persisted-output> pointer; compared with the event's tool_use_result text" % info["name"])
+        got = [line for line in got if line.strip()]
         saved_lines = [line.rstrip() for line in info["lines"] if line.strip()]
         if got != saved_lines:
             i = next((j for j in range(min(len(got), len(saved_lines))) if got[j] != saved_lines[j]), min(len(got), len(saved_lines)))
