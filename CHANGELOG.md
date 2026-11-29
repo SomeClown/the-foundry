@@ -4,6 +4,56 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [Unreleased]
+
+Steadier measuring: changes to the scripts, graders and gate that measure the
+plugin, with nothing in `agents/` or `skills/` changed and no release planned.
+The plugin stays 3.2.0.
+
+`evals-expensive/run_big_sweep.py` runs the `big-sweep-in-parts` loop from one
+command: it builds the fixture under a short root (`/tmp/foundry-sweeps`), runs
+the session, writes the parts from the transcript, scores them and prints a
+summary. The session isn't asked to save its parts unless `--with-saves` is
+given, since a classifier stopped that save in 7 of the 38 saved sweeps and in
+two of them the stop ended the loop. `--transcript` re-scores a saved run and
+starts nothing. It is the one script that starts a model session. It refuses
+a root that is a link, isn't yours or others can write to, always runs
+`measure_reply.py` with `--no-saved-file`, refuses to write when its parts
+folder appears while the session ran, and counts parts from the files on disk.
+The session it starts inherits the shell's environment, as any session
+started from that shell does.
+
+`evals-expensive/save_parts.py` writes `part-<n>.md` from the nth top-level
+`investigate` result in a transcript and reads nothing else. `check_parts.py`
+now reads a result the harness replaced with a `<persisted-output>` pointer
+from the same event's `tool_use_result`, with a NOTE, and skips a part with a
+NOTE when neither holds the text; it never opens the file a pointer names.
+`measure_reply.py` gains `--no-saved-file`, and prints a lone surrogate as an
+escape.
+
+`compare.py` no longer counts `fxctl X`, a single capital letter, as a
+made-up command: it is a report's own placeholder. Four graders that failed
+right runs change: `two-releases` takes "a later and separate release" in
+either order, `ran-the-check` takes the function that builds its names with
+`$(printf 'tests.%s ' "$@")`, and `step-4` and `item-b` go from judged to exact
+patterns, `item-b` reading only item (b). Each was checked on every saved run
+of its case: six runs change, all from fail to pass, none a wrong reply.
+
+The gate runs under two locales: CONTRIBUTING's step 2 adds
+`LC_ALL=en_US.UTF-8 python3 tests/run_tests.py`, and CI has a fourth test leg
+under `LC_ALL=C` that prints stdout's handler and fails unless it is the
+lenient one. Python's stdout is strict under a UTF-8 locale and lenient in a
+shell with none, which hid a scorer crash from the Mac until CI ran in the
+3.2.0 batch.
+
+Measured: the 38 saved sweeps re-scored for free went from 20 proved and 18
+failed to 22 and 16, and the 31 whole saves kept their verdicts. Four sweeps
+with the runner on 3.2.0's text: 0 of 4 lost to the harness, 4 of 4 proved.
+`step-4` and `item-b` matched 4 of 4 each on fresh replies, all eight right by
+hand; no wrong reply is on record for either, so that shows only that the
+patterns take fresh right wording. Detail: `evals/README.md`, "The results,
+after steadier measuring", and `docs/design.md` section 5.
+
 ## [3.2.0] — 2026-11-28
 
 Known slips: four small changes to agent and skill text, one repo test, and two
