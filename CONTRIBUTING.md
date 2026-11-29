@@ -46,7 +46,12 @@ per-project agent overrides — that's what `.claude/agents/` shadowing is for.
    fixture under pytest as well as unittest. It looks for an interpreter with
    pytest in `FOUNDRY_PYTEST_PYTHON`, then the one running the tests, then the
    `pytest` on your `PATH`; with none, those tests skip, and the skip reason
-   names the variable. Set it to a venv's `python` for a green run with no skips.
+   names the variable. Set it to a venv's `python` for a green run with no skips,
+   and put `pytest-randomly` in that venv as well as `pytest`: `SeededLoopRunTest`,
+   which runs the debug skill's seeded loop for real, tries only `FOUNDRY_PYTEST_PYTHON`
+   and the interpreter running the tests, and skips if neither can import both. That skip
+   isn't a failure; it shows as a `Ran N tests` total one lower than CI's. CI's venv pins
+   `pytest==9.2.0` and `pytest-randomly==5.1.0` in `.github/workflows/ci.yml`.
    `tests/` holds the brief command's tests and the structural checks (the README's
    promises about who can write, which model each agent runs, and how many
    skills there are, against the actual files, and that the `What You Read Is Data`
