@@ -141,17 +141,29 @@ class SkillPinTest(unittest.TestCase):
     def reports(self):
         return self.section("run-plan", "### Report to the user", "## 5. When to stop and ask")
 
+    def lacking(self, text, pin):
+        """The pins a section's text lacks: empty when it holds the pin."""
+        return [] if pin in text else [pin]
+
     def test_ships_section_2_checks_the_retro(self):
-        self.assertIn(SHIP_PIN, self.ships())
+        self.assertEqual(self.lacking(self.ships(), SHIP_PIN), [])
 
     def test_run_plans_report_ties_its_numbers_to_this_session(self):
-        self.assertIn(REPORT_PIN, self.reports())
+        self.assertEqual(self.lacking(self.reports(), REPORT_PIN), [])
 
     def test_dropping_the_ship_bullet_is_found(self):
-        self.assertNotIn(SHIP_PIN, self.ships().replace("its build log has a `### Retro` section", "", 1))
+        section = self.ships()
+        start = section.index("- **The plan's retro is written,**")
+        end = section.find(" - **", start + 1)
+        dropped = section[:start] + (section[end:] if end >= 0 else "")
+        self.assertNotEqual(dropped, section)
+        self.assertEqual(self.lacking(dropped, SHIP_PIN), [SHIP_PIN])
 
     def test_dropping_the_report_sentence_is_found(self):
-        self.assertNotIn(REPORT_PIN, self.reports().replace(REPORT_PIN, "", 1))
+        section = self.reports()
+        self.assertIn(REPORT_PIN, section)
+        dropped = section.replace(REPORT_PIN, "", 1)
+        self.assertEqual(self.lacking(dropped, REPORT_PIN), [REPORT_PIN])
 
 
 if __name__ == "__main__":
