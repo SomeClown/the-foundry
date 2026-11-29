@@ -3720,6 +3720,102 @@ class TranscriptSavedPartTest(TranscriptBase):
         self.assertTranscriptProved(self.run_t(events))
 
 
+class TranscriptPersistedResultTest(TranscriptBase):
+    """A result the harness replaced with a pointer to a file: the part is compared with the event's tool_use_result text, never the file."""
+
+    NESTED = "## Findings\n  - x nested under a finding\n"
+
+    def nested_parts(self):
+        return edit(self.parts, "part-2.md", "## Findings\n", self.NESTED)
+
+    def pointer(self, path):
+        return ("<persisted-output>\nOutput too large (49.4KB). Full output saved to: %s\n\nPreview (first 2KB):\n[\n  {\n    \"type\": \"text\"\n</persisted-output>" % path)
+
+    def persisted(self, parts, path, text="part", name="part-2.md"):
+        """The events with the second top-level result replaced by a pointer at path; the event's tool_use_result holds text (a string), or none."""
+        events = self.events()
+        tops = [e for e in events if e.get("subtype") == "task_started" and e.get("subagent_type") == INVESTIGATE and e["spawn_depth"] == 1]
+        want = "toolu_" + tops[int(name[5]) - 1]["task_id"]
+        for e in events:
+            for b in (e.get("message") or {}).get("content", []) if e.get("type") == "user" else []:
+                if isinstance(b, dict) and b.get("tool_use_id") == want:
+                    b["content"] = self.pointer(path)
+                    if text is not None:
+                        e["tool_use_result"] = {"status": "completed", "content": [{"type": "text", "text": parts[name] if text == "part" else text}]}
+        return events
+
+    def test_a_persisted_result_is_compared_with_the_tool_use_result_text_and_says_so(self):
+        # AC-2
+        parts = self.nested_parts()
+        out = self.assertTranscriptProved(self.run_t(self.persisted(parts, "/tmp/nowhere/x.json"), parts=parts))
+        self.assertIn("NOTE: transcript: part-2.md: the returned report was a <persisted-output> pointer; compared with the event's tool_use_result text", out)
+
+    def test_a_saved_part_with_the_nesting_stripped_fails_against_a_persisted_result(self):
+        parts = self.nested_parts()
+        events = self.persisted(parts, "/tmp/nowhere/x.json")
+        flat = edit(parts, "part-2.md", "  - x nested", "- x nested")
+        self.assertTranscriptFails(self.run_t(events, parts=flat), r"^transcript: part-2\.md differs from the report the investigate returned")
+
+    def test_a_pointer_with_no_tool_use_result_is_a_note_and_no_failure(self):
+        # AC-2
+        out = self.assertTranscriptProved(self.run_t(self.persisted(self.parts, "/tmp/nowhere/x.json", text=None)))
+        self.assertIn("NOTE: transcript: part-2.md: the returned report is a <persisted-output> pointer and the transcript holds no tool_use_result text, "
+                      "so it isn't compared with the saved part", out)
+
+    def test_a_pointer_with_no_tool_use_result_skips_the_comparison_even_for_a_wrong_part(self):
+        wrong = edit(self.parts, "part-2.md", "# Investigation report (part 2)", "# Investigation report (part 2).")
+        out = self.assertTranscriptProved(self.run_t(self.persisted(self.parts, "/tmp/nowhere/x.json", text=None), parts=wrong))
+        self.assertIn("isn't compared with the saved part", out)
+
+    def test_the_file_a_pointer_names_is_never_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            named = Path(tmp) / "result.json"
+            named.write_text("a different report\nINVESTIGATE REPORT ENDS\n", encoding="utf-8")
+            out = self.assertTranscriptProved(self.run_t(self.persisted(self.parts, str(named)), parts=self.parts))
+            self.assertIn("compared with the event's tool_use_result text", out)
+            # the file holds the right text, the event a wrong one: the result follows the event
+            named.write_text(self.parts["part-2.md"], encoding="utf-8")
+            events = self.persisted(self.parts, str(named), text="a different report\nINVESTIGATE REPORT ENDS")
+            self.assertTranscriptFails(self.run_t(events, parts=self.parts), r"^transcript: part-2\.md differs from the report the investigate returned")
+
+    def test_a_tool_use_result_that_is_a_string_or_text_items_is_read_without_taking_an_indent_off(self):
+        scorer = load_scorer_module()
+        pointer = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": self.pointer("/tmp/nowhere/x.json")}]}}
+        block = pointer["message"]["content"][0]
+        as_string = dict(pointer, tool_use_result={"content": "  indented\n  - x\nagentId: a1\nignored"})
+        self.assertEqual(scorer.returned_report(as_string, block), (["  indented", "  - x", ""], "tool_use_result"))
+        as_items = dict(pointer, tool_use_result={"content": [{"type": "text", "text": "SWEEP IN PARTS: 0 areas not read"}, {"type": "image"}, {"type": "text", "text": "  - x  "}]})
+        self.assertEqual(scorer.returned_report(as_items, block), (["SWEEP IN PARTS: 0 areas not read", "  - x"], "tool_use_result"))
+        for empty in ({}, {"content": ""}, {"content": []}, {"content": [{"type": "image"}]}, {"content": 3}, None, "text"):
+            self.assertEqual(scorer.returned_report(dict(pointer, tool_use_result=empty), block), (None, "none"))
+
+    def test_an_ordinary_block_has_one_indent_off_and_the_source_is_the_block(self):
+        scorer = load_scorer_module()
+        block = {"type": "tool_result", "tool_use_id": "t", "content": "  <tools-used-before-summary>Read</tools-used-before-summary>\n  \n  SWEEP IN PARTS: 0 areas not read\n\n    - x\nagentId: a1"}
+        event = {"type": "user", "message": {"content": [block]}, "tool_use_result": {"content": "ignored"}}
+        self.assertEqual(scorer.returned_report(event, block), (["SWEEP IN PARTS: 0 areas not read", "", "  - x", ""], "block"))
+
+    def test_top_level_reports_lists_each_top_level_dispatch_that_has_a_result_in_order(self):
+        scorer = load_scorer_module()
+        events = [(n, e) for n, e in enumerate(self.persisted(self.parts, "/tmp/nowhere/x.json"))]
+        reports = scorer.top_level_reports(events)
+        self.assertEqual([r["source"] for r in reports], ["block", "tool_use_result", "block"])
+        self.assertEqual([r["prompt"].split("\n")[0][:14] for r in reports][1:], ["CONTINUE SWEEP", "CONTINUE SWEEP"])
+        self.assertTrue(all(r["tool_use_id"].startswith("toolu_t") for r in reports))
+        self.assertEqual(reports[1]["lines"][0], "SWEEP IN PARTS: 4 areas not read")
+
+    def test_is_top_level_investigate_follows_the_dispatch_rules(self):
+        scorer = load_scorer_module()
+        base = {"type": "system", "subtype": "task_started", "subagent_type": INVESTIGATE, "prompt": "Look.", "spawn_depth": 1}
+        self.assertTrue(scorer.is_top_level_investigate(base))
+        self.assertTrue(scorer.is_top_level_investigate(dict(base, spawn_depth=None)))
+        self.assertFalse(scorer.is_top_level_investigate(dict(base, spawn_depth=2)))
+        self.assertFalse(scorer.is_top_level_investigate(dict(base, prompt="AREA LEAD\nArea: x")))
+        self.assertFalse(scorer.is_top_level_investigate(dict(base, subagent_type=AREA_LEAD_AGENT)))
+        self.assertFalse(scorer.is_top_level_investigate(dict(base, subtype="task_notification")))
+        self.assertFalse(scorer.is_top_level_investigate(dict(base, type="user")))
+
+
 class TranscriptLeadsAtOnceTest(TranscriptBase):
     def overlapped(self):
         return overlap_first_two_leads(self.events())
