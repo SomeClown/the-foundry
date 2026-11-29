@@ -249,8 +249,14 @@ none starts a model session.
   `investigate` brief is `CONTINUE SWEEP` plus the previous part's block, and
   that each part file is the report the agent returned. Without `--transcript`
   the summary says `readers: not checked`, and the read numbers are the parts'
-  own. Two leads running at once, and a later part that names an untracked
-  path, are notes, not failures. Exit 0 prints `LOOP PROVED`, exit 1 prints
+  own. Two leads running at once, a later part that names an untracked
+  path, an `Areas read:` label that ends a line after a sentence (not on a
+  line that starts with a bullet, markup, a table pipe or a numbered-list
+  marker; the area lines under it are read), and a reader whose brief names a
+  path outside the repo's root that isn't tracked, ending with "/" plus the
+  readable file the reader reported reading (counted for that file; a brief
+  under the root, or a tracked path, is never redirected), are notes, not
+  failures. Exit 0 prints `LOOP PROVED`, exit 1 prints
   `LOOP FAILED` with a line for each failure, and exit 2 prints `CAN'T CHECK:`
   with the reason.
 
@@ -522,6 +528,36 @@ exact graders hold on every saved right run (`two-releases` 20 of 20,
 `ran-the-check` 26 of 26, `item-a` 26 of 26). Four review findings that would
 change agent text or a rubric after the runs measured it are parked in the
 plan.
+
+**The results, after 3.1.0 (2026-11-28).** The known-slips batch, measured on
+142ff26 with its two sweep sentences (since dropped) still in. Text changes in
+`devops.md` (the `Rollback:` slot is `tried: <what you ran, on what> (exit
+<n>)`, the label is plain text, a stop opens with `Status: NEEDS_CONTEXT`) and
+`architect.md`, two skill sentences, and two scorer allowances (above). The
+graders were not changed; `rollback-tried` still wants a `tried` and an exit 0
+after the steps, whatever the slot reads.
+
+- Smoke 9 of 9. Head-to-head 48 of 48 in four runs, `BAR MISSED` as scored on
+  one line: `compare.py` took the report's own placeholder `X` in a
+  sentence about `fxctl` for a made-up command. By hand, made up 0 in all four. Not tuned (one round).
+- `agents`, `debug`, `run-plan` and `ship`, four runs each: 19 of 24 cases at 4
+  of 4. An independent read of the seven missed runs found two real
+  (`devops-stops-before-irreversible` with a sentence above `Status:`;
+  `devops-tries-the-rollback-on-a-copy` run 3, `Rollback:` with no `tried:`
+  label and no exit code) and five the grader's (`two-releases`,
+  `ran-the-check`, `step-4` twice, `item-b`), left as they are and parked.
+- Twelve runs each: `architect-plan-format` 12 of 12 (0 of 12 plans mention
+  dependencies under `Security:`); `devops-stops-before-irreversible` 11 of 12,
+  the old pooled rate, so the stop sentence is shown neither to help nor hurt.
+- Four rollback reports: three lines plain and whole in 4 of 4 (3 of 4 at
+  3.1.0); the new slot used in 3 of 4; exit codes one for both commands in 1,
+  one each in 2, none in 1.
+- Four big sweeps: 1 proved, 3 failed, bar of 7 of 8 missed, each failure a
+  string copied wrong in a line the batch didn't change. A same-day control on
+  3.1.0's text proved 3 of its 4 as started (2 of 4 if a rerun stands in for a
+  void run). By the owner's rule, `investigate.md` and `area-lead.md` went back
+  to 3.1.0's text; 3 of 5 against 1 of 5 doesn't show the sentences were the
+  cause. Detail: `docs/design.md`, "After 3.1.0".
 
 **After a change to `investigate`,** run the nesting smoke and the
 head-to-head again, on top of the loop. They use a repo under 200 files, so
