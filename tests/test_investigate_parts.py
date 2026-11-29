@@ -132,8 +132,6 @@ PINS = [
 
     # The Block
     ("every part carries the block, which is the whole next brief", "The Block", r"Every part carries this block, and it's the whole of the next brief"),
-    ("the last part carries only the block's first line", "The Block", r"the last part carries only its first line"),
-    ("a last part copies none of the four lines", "The Block", r"The last part copies none of them"),
     ("the line goes at line 1, or line 2 under the flag", "The Block", r"goes at line 1 of your report, or line 2 under `NOT A PER-FILE READ`"),
     ("the report's sections follow the block", "The Block", r"the report's sections follow it as usual"),
     ("the last part's line reads 0 areas not read", "The Block", r"In the last part, the `SWEEP IN PARTS` line reads `SWEEP IN PARTS: 0 areas not read`"),

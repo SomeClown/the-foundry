@@ -82,7 +82,7 @@ section: lines 1-800, 751-1550, 1501-2300, and so on, ending at the last line. A
 file counts as read only when every one of its sections has reported.
 
 Line counts take your brief's paths in a here-document as shown above, never a
-path that reads `/END`. The credential filter takes them the same way: in place of `<listing>`, write `cat <<'/END'`, then your brief's paths one per line with no indent, then `/END`. A credential file in your brief gets no reader: mark it
+path that reads `/END`. A credential file in your brief gets no reader: mark it
 `unread: credential file`. Don't open one yourself either, even when you can't start
 readers.
 
