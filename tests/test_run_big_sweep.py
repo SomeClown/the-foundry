@@ -254,6 +254,62 @@ class RescoreTest(Base):
         code, out = self.rescore("--saved-parts", self.base / "nowhere")
         self.assertIn("NOTE: the driving session's parts: no parts folder", out.splitlines())
 
+    def test_a_driving_part_that_is_not_a_regular_file_counts_as_missing(self):
+        outside = self.base / "outside.md"
+        outside.write_text(REPORTS[0], encoding="utf-8")
+        for kind in ("symlink", "fifo", "folder"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                driving = self.driving({"part-2.md": REPORTS[1], "part-3.md": REPORTS[2]})
+                target = driving / "part-1.md"
+                if kind == "symlink":
+                    target.symlink_to(outside)
+                elif kind == "fifo":
+                    os.mkfifo(str(target))
+                else:
+                    target.mkdir()
+                done = subprocess.run([sys.executable, str(SCRIPT), "--label=t1", "--transcript", str(self.transcript()), "--repo", str(self.base),
+                                       "--saved-parts", str(driving), "--root", str(self.root)], capture_output=True, text=True, timeout=60)
+                self.assertIn("NOTE: the driving session's parts: part-1.md missing", done.stdout.splitlines())
+                outside.write_text(REPORTS[0], encoding="utf-8")
+
+    def test_a_transcript_text_that_is_null_or_a_number_is_cant_save_and_the_summary_still_prints(self):
+        for bad in (None, 7):
+            with self.subTest(text=bad):
+                self.setUp()
+                block = {"type": "tool_result", "tool_use_id": "toolu_t1", "content": [{"type": "text", "text": bad}]}
+                items = events()
+                items[2] = {"type": "user", "parent_tool_use_id": None, "message": {"content": [block]}}
+                path = self.base / "bad.jsonl"
+                path.write_text(jsonl(items), encoding="utf-8")
+                code, out = self.rescore(transcript=path)
+                lines = out.splitlines()
+                self.assertTrue(any(l.startswith("CAN'T SAVE: TypeError: ") for l in lines), out)
+                self.assertNotIn("internal error", out)
+                self.assertIn("session exit: not run", lines)
+                self.assertTrue(any(l.startswith("verdict: ") for l in lines), out)
+                self.assertTrue(any(l.startswith("NOTE: the driving session's parts: ") for l in lines), out)
+
+    def test_every_summary_line_prints_under_a_strict_ascii_stdout(self):
+        # the child runs with a strict ascii stdout and a stand-in checker whose first line holds a non-ASCII character
+        code_text = (
+            "import sys\n"
+            "sys.argv = ['run_big_sweep.py'] + sys.argv[1:]\n"
+            "import importlib.util\n"
+            "spec = importlib.util.spec_from_file_location('rbs', %r)\n"
+            "mod = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(mod)\n"
+            "mod.run_checker = lambda argv: (1, 'LOOP FAILED caf\\u00e9 \\ud800\\n')\n"
+            "sys.exit(mod.main(sys.argv[1:]))\n" % str(SCRIPT))
+        fixture = self.base / "caf\u00e9"
+        fixture.mkdir()
+        done = subprocess.run([sys.executable, "-c", code_text, "--label=t1", "--transcript", str(self.transcript()), "--repo", str(fixture),
+                               "--root", str(self.root)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              env=dict(os.environ, PYTHONIOENCODING="ascii:strict"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("verdict: LOOP FAILED caf\\xe9 \\ud800 (check exit 1)", done.stdout.splitlines())
+        self.assertIn("limit: 0 safeguard: 0", done.stdout.splitlines())
+
     def test_without_saved_parts_the_fixtures_parts_folder_is_used(self):
         fixture = self.base / "fixture"
         (fixture / "parts").mkdir(parents=True)
@@ -310,6 +366,7 @@ FAKE_CLAUDE = """#!/bin/sh
 printf '%s\\n' "$@" > "$FAKE_CLAUDE_ARGV"
 pwd > "$FAKE_CLAUDE_CWD"
 echo "a line for stderr" >&2
+if [ -n "$FAKE_CLAUDE_PLANT" ]; then ln -s "$FAKE_CLAUDE_PLANT" ../parts-f1; fi
 cat "$FAKE_CLAUDE_TRANSCRIPT"
 exit 3
 """
@@ -391,6 +448,20 @@ class FullFormTest(Base):
         self.assertFalse((self.root / "loop-f1" / "stale.txt").exists())
         self.assertEqual((self.root / "loop-other.jsonl").read_text(encoding="utf-8"), "keep")
         self.assertIn("parts written: 3 (1 from tool_use_result)", out.splitlines())
+
+    def test_a_parts_path_that_appeared_while_the_session_ran_is_never_written_through(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        self.env["FAKE_CLAUDE_PLANT"] = str(outside)
+        code, out = self.full()
+        self.assertTrue(self.argv.exists(), out)
+        self.assertEqual(os.listdir(outside), [], out)
+        lines = out.splitlines()
+        root = os.path.realpath(str(self.root))
+        self.assertIn("CAN'T SAVE: %s appeared while the session ran; nothing written there" % os.path.join(root, "parts-f1"), lines)
+        self.assertIn("parts written: 0 (0 from tool_use_result)", lines)
+        self.assertEqual(code, 2, out)
+        self.assertTrue(any(l.startswith("verdict: ") and l.endswith("(check exit 2)") for l in lines), out)
 
     def test_a_claude_that_is_not_installed_is_cant_run(self):
         (self.bin / "claude").unlink()

@@ -136,6 +136,26 @@ def count_lines(paths, *needles):
     return n
 
 
+def count_saved(folder, sources):
+    """(part files that are on disk in folder as regular files, how many of those came from tool_use_result); sources is each report's source in order."""
+    written = from_result = 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0, 0
+    for name in names:
+        m = check_parts.fit(check_parts.PART_FILE_RE, name)
+        try:
+            regular = bool(m) and stat.S_ISREG(os.lstat(os.path.join(folder, name)).st_mode)
+        except OSError:
+            regular = False
+        if regular:
+            written += 1
+            n = int(m.group(1))
+            from_result += 1 <= n <= len(sources) and sources[n - 1] == "tool_use_result"
+    return written, from_result
+
+
 def non_blank(path):
     with open(path, "rb") as f:
         text = f.read().decode("utf-8", "replace")
@@ -149,17 +169,26 @@ def compare_driving(driving, saved):
     names = sorted((n for n in os.listdir(saved) if check_parts.fit(check_parts.PART_FILE_RE, n)), key=lambda n: int(n[5:-3]))
     for name in names:
         theirs = os.path.join(driving, name)
-        if not os.path.isfile(theirs):
+        try:
+            regular = stat.S_ISREG(os.lstat(theirs).st_mode)
+        except OSError:
+            regular = False
+        if not regular:
             return "%s missing" % name
         if non_blank(theirs) != non_blank(os.path.join(saved, name)):
             return "%s differs" % name
     return "same in all %d" % len(names)
 
 
+def say(text):
+    """Prints text with any character stdout can't encode (a path, a child's output, the transcript) as a backslash escape."""
+    print(check_parts.safe(text))
+
+
 def run_checker(argv):
     done = subprocess.run([sys.executable] + argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
     text = done.stdout + done.stderr
-    print(check_parts.safe(text.rstrip("\n")))
+    say(text.rstrip("\n"))
     return done.returncode, text
 
 
@@ -218,26 +247,35 @@ def main(argv):
         transcript, repo = args.transcript, args.repo
 
     written = from_result = 0
-    try:
-        save_parts.main(["--transcript", transcript, "--out", saved])
-        for report in check_parts.top_level_reports(check_parts.read_transcript(transcript)):
-            if report["lines"] is not None:
-                written += 1
-                from_result += report["source"] == "tool_use_result"
-    except check_parts.CantCheck as err:
-        print("CAN'T SAVE: %s" % check_parts.safe(str(err)))
+    planted = full and os.path.lexists(saved)
+    if planted:
+        say("CAN'T SAVE: %s appeared while the session ran; nothing written there" % saved)
+    else:
+        try:
+            save_parts.main(["--transcript", transcript, "--out", saved])
+        except Exception as err:
+            say("CAN'T SAVE: %s: %s" % (type(err).__name__, err))
+        try:
+            sources = [r["source"] for r in check_parts.top_level_reports(check_parts.read_transcript(transcript))]
+        except Exception:
+            sources = []   # the reason was printed above, or the transcript holds no result
+        written, from_result = count_saved(saved, sources)
     run_checker([os.path.join(HERE, "measure_reply.py"), "--transcript", str(transcript), "--marker", MARKER, "--no-saved-file"])
-    check_exit, check_out = run_checker([os.path.join(HERE, "check_parts.py"), "--key", KEY, "--repo", str(repo), "--parts", saved,
-                                         "--min-parts", "3", "--part-size", "450", "--transcript", str(transcript)])
+    if planted:
+        check_exit, check_out = 2, "CAN'T CHECK: %s appeared while the session ran, so the parts were not scored\n" % saved
+        say(check_out.rstrip("\n"))
+    else:
+        check_exit, check_out = run_checker([os.path.join(HERE, "check_parts.py"), "--key", KEY, "--repo", str(repo), "--parts", saved,
+                                             "--min-parts", "3", "--part-size", "450", "--transcript", str(transcript)])
 
     logs = [str(transcript)] + ([stderr] if full else [])
     driving = args.saved_parts or os.path.join(str(repo), "parts")
-    print("session exit: %s" % exit_text)
-    print("seconds: %d" % round(seconds))
-    print("parts written: %d (%d from tool_use_result)" % (written, from_result))
-    print("verdict: %s (check exit %d)" % (check_out.split("\n")[0], check_exit))
-    print("limit: %d safeguard: %d" % (count_lines(logs, "spend limit"), count_lines(logs, "safeguards flagged", "safety classifier")))
-    print(check_parts.safe("NOTE: the driving session's parts: %s" % (compare_driving(driving, saved) if os.path.isdir(saved) else "no parts folder")))
+    say("session exit: %s" % exit_text)
+    say("seconds: %d" % round(seconds))
+    say("parts written: %d (%d from tool_use_result)" % (written, from_result))
+    say("verdict: %s (check exit %d)" % (check_out.split("\n")[0], check_exit))
+    say("limit: %d safeguard: %d" % (count_lines(logs, "spend limit"), count_lines(logs, "safeguards flagged", "safety classifier")))
+    say("NOTE: the driving session's parts: %s" % ("no parts folder" if planted or not os.path.isdir(saved) else compare_driving(driving, saved)))
     return check_exit
 
 

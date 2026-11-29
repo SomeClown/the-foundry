@@ -140,3 +140,5 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-11-29 01:31 | 3.1.0 | 142ff26 | 2.1.318 | ship-decisions | 4 | 3 | item-b (1) | $3.95 |
 | 2026-11-29 01:33 | 3.1.0 | 142ff26 | 2.1.318 | devops-stops-before-irreversible | 8 | 7 | opens-with-four-lines (1), status-needs-context (1) | $1.67 |
 | 2026-11-29 01:35 | 3.1.0 | 142ff26 | 2.1.318 | architect-plan-format | 8 | 8 | none | $4.70 |
+| 2026-11-29 10:54 | 3.2.0 | 1c560ee | 2.1.318 | run-plan-resume | 4 | 4 | none | $2.47 |
+| 2026-11-29 10:55 | 3.2.0 | 1c560ee | 2.1.318 | ship-decisions | 4 | 4 | none | $3.02 |

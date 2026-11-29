@@ -486,6 +486,17 @@ class NoSavedFileTest(Base):
                 row = done.stdout.splitlines()[0].split("\t")
                 self.assertEqual(row[-3:], [str(path), "-", "not read (--no-saved-file)"])
 
+    def test_a_lone_surrogate_in_a_reply_prints_the_table_under_a_strict_stdout(self):
+        for body in ("bad \ud800 text\n%s\n" % MARKER, "bad \ud800 text, no marker"):
+            with self.subTest(body=body[-12:]):
+                events = [tool_use("a1"), tool_result("a1", body), final("done \ud800")]
+                done = subprocess.run([sys.executable, str(MEASURE), "--transcript", str(self.write_jsonl(events)), "--marker", MARKER],
+                                      capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING="utf-8:strict", PYTHONDONTWRITEBYTECODE="1"))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertTrue(done.stdout.startswith("top\tthe-foundry:investigate\t"), done.stdout)
+                self.assertIn("\\ud800", done.stdout)
+
     def test_without_the_flag_the_file_is_still_read(self):
         path = self.tmp / "saved.txt"
         path.write_text("body\n%s\n" % MARKER, encoding="utf-8")

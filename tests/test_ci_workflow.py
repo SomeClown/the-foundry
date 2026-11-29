@@ -229,19 +229,37 @@ def check_the_validate_commands_match_contributing(text):
 
 
 def check_one_leg_runs_under_the_c_locale(text):
-    """Exactly one matrix entry sets locale: C, the job env passes it on, and the run step exports LC_ALL from it."""
-    lines = code_lines(text)
+    """Exactly one matrix entry of the tests job sets locale: C, that job's env passes it on, and the run step
+    exports LC_ALL from it before its first "$PY" line, sets neither LC_ALL nor LANG afterwards, has no if:, and
+    carries the self-check line that fails the leg when its stdout handler isn't surrogateescape."""
+    job = [l for l in jobs_of(text).get("tests", []) if l.strip() and not l.lstrip().startswith("#")]
     problems = []
-    legs = [l for l in lines if re.fullmatch(r"\s+(?:-\s+)?locale:\s*[\"']?C[\"']?\s*", l)]
+    if not job:
+        return ["no tests job"]
+    legs = [l for l in job if re.fullmatch(r"            (?:-\s+)?locale:\s*[\"']?C[\"']?\s*", l)]
     if len(legs) != 1:
-        problems.append("%d matrix entries have locale: C, want exactly one" % len(legs))
-    if "      LOCALE: ${{ matrix.locale }}" not in lines:
-        problems.append("the job env does not pass LOCALE: ${{ matrix.locale }}")
-    steps = [s for s in steps_of(jobs_of(text).get("tests", [])) if s[0].strip() == "- name: Run the tests"]
+        problems.append("%d matrix entries in the tests job have locale: C, want exactly one" % len(legs))
+    if "      LOCALE: ${{ matrix.locale }}" not in job:
+        problems.append("the tests job env does not pass LOCALE: ${{ matrix.locale }}")
+    steps = [s for s in steps_of(job) if s[0].strip() == "- name: Run the tests"]
     if len(steps) != 1:
-        problems.append("%d steps named Run the tests, want one" % len(steps))
-    elif not any(l.strip() == 'if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi' for l in steps[0]):
-        problems.append("the run step does not export LC_ALL from LOCALE")
+        return problems + ["%d steps named Run the tests, want one" % len(steps)]
+    step = steps[0]
+    export = 'if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi'
+    at = [i for i, l in enumerate(step) if l.strip() == export]
+    first_py = [i for i, l in enumerate(step) if '"$PY"' in l]
+    if len(at) != 1:
+        problems.append("the run step has %d LC_ALL export lines from LOCALE, want one" % len(at))
+    elif not first_py or at[0] > first_py[0]:
+        problems.append("the LC_ALL export does not come before the first \"$PY\" line")
+    else:
+        for l in step[at[0] + 1:]:
+            if re.search(r"\bunset\s+(?:-\w+\s+)?(?:LC_ALL|LANG)\b|\b(?:LC_ALL|LANG)=", l):
+                problems.append("the run step sets or unsets LC_ALL or LANG after the export: %s" % l.strip())
+    if not any("the C leg is not under the C locale" in l and 'os.environ.get("LOCALE")' in l for l in step):
+        problems.append("the run step lacks the self-check line for the C leg")
+    if any(re.match(r"^        if:", l) for l in step):
+        problems.append("the run step has an if:")
     return problems
 
 
@@ -535,6 +553,38 @@ class MutationTest(unittest.TestCase):
 
     def test_dropping_locale_from_the_job_env_is_rejected(self):
         self.rejects("c locale leg", replace_once(self.text, "      LOCALE: ${{ matrix.locale }}\n", ""))
+
+    # fix batch 3: each mutation below quietly loses the C leg; the check must catch it, and the
+    # self-check line in the run step (exits 1 when LOCALE is set and stdout is not surrogateescape)
+    # is what covers anything a text check can't see, in CI itself.
+    def test_the_export_moved_after_the_test_commands_is_rejected(self):
+        export = '          if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi\n'
+        tail = '            "$PY" tests/run_tests.py\n          fi\n'
+        self.rejects("c locale leg", replace_once(replace_once(self.text, export, ""), tail, tail + export))
+
+    def test_an_unset_or_a_utf8_export_after_the_export_is_rejected(self):
+        export = '          if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi\n'
+        for extra in ("          unset LC_ALL\n", "          export LC_ALL=en_US.UTF-8\n", "          LANG=en_US.UTF-8\n"):
+            with self.subTest(extra=extra.strip()):
+                self.rejects("c locale leg", replace_once(self.text, export, export + extra))
+
+    def test_the_locale_env_line_moved_to_the_validate_job_is_rejected(self):
+        line = "      LOCALE: ${{ matrix.locale }}\n"
+        mutated = replace_once(self.text, line, "")
+        self.rejects("c locale leg", replace_once(mutated, '      DISABLE_UPDATES: "1"\n', '      DISABLE_UPDATES: "1"\n' + line))
+
+    def test_locale_c_moved_out_of_the_matrix_into_another_jobs_env_is_rejected(self):
+        mutated = replace_once(self.text, "            locale: C\n", "")
+        self.rejects("c locale leg", replace_once(mutated, '      DISABLE_UPDATES: "1"\n', '      DISABLE_UPDATES: "1"\n      locale: C\n'))
+
+    def test_an_if_on_the_run_step_is_rejected(self):
+        self.rejects("c locale leg", replace_once(self.text, "      - name: Run the tests\n", "      - name: Run the tests\n        if: matrix.locale != 'C'\n"))
+
+    def test_dropping_the_self_check_line_is_rejected(self):
+        lines = self.text.splitlines(keepends=True)
+        kept = [l for l in lines if "the C leg is not under the C locale" not in l]
+        self.assertEqual(len(kept), len(lines) - 1)
+        self.rejects("c locale leg", "".join(kept))
 
     def test_the_stdout_handler_is_printed_in_the_run_step(self):
         self.assertIn("""\"$PY" -c 'import sys; print("stdout errors:", sys.stdout.errors)'""", self.text)

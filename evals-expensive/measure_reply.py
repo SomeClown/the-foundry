@@ -154,7 +154,7 @@ def analyse_transcript(path, marker, read_saved=True):
                 agent, prompt = dispatches[block["tool_use_id"]]
                 text = block_text(block.get("content"))
                 first = (prompt.splitlines() or [""])[0].replace("\t", " ")
-                fields = ["nested" if nested else "top", agent, first, str(len(text.encode("utf-8")))]
+                fields = ["nested" if nested else "top", agent, first, str(len(text.encode("utf-8", "surrogatepass")))]
                 markers = (marker,) + REPORT_ENDS
                 if ends_with_marker(text, markers):
                     fields.append("whole")
@@ -229,7 +229,7 @@ def analyse_harness(path, marker, read_saved=True):
                     name,
                     first_line_with("RECEIVED:", lines),
                     first_line_with("SAVED OUTPUT:", lines),
-                    str(len(body.encode("utf-8"))),
+                    str(len(body.encode("utf-8", "surrogatepass"))),
                     "marker-present" if has_marker_line(body, markers) else "marker-missing",
                 ]))
             trace = run.get("tracePath")
@@ -243,6 +243,16 @@ def analyse_harness(path, marker, read_saved=True):
     if not out:
         raise CantMeasure("no reply-size-* case with a run in %s" % path)
     return out
+
+
+def safe(text):
+    """text, with a character stdout can't encode (a lone surrogate from the transcript) as a backslash escape, never an error."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        text.encode(encoding, getattr(sys.stdout, "errors", None) or "strict")
+    except UnicodeEncodeError:
+        return text.encode(encoding, "backslashreplace").decode(encoding, "replace")
+    return text
 
 
 def main():
@@ -259,9 +269,9 @@ def main():
         else:
             lines = analyse_harness(args.harness, args.marker, not args.no_saved_file)
     except CantMeasure as err:
-        print("CAN'T MEASURE: %s" % err)
+        print(safe("CAN'T MEASURE: %s" % err))
         return 2
-    print("\n".join(lines))
+    print(safe("\n".join(lines)))
     return 0
 
 
