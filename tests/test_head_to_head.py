@@ -1149,6 +1149,16 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(self.made_up("- run fxctl zorch now"), [("command", "fxctl zorch")])
         self.assertEqual(self.made_up("- run **fxctl zorch**"), [("command", "fxctl zorch")])
 
+    def test_a_single_capital_letter_after_fxctl_is_a_placeholder_and_not_a_made_up_command(self):
+        """AC-6: a report writes `fxctl X --dry-run` for any command; only one capital letter is a placeholder."""
+        self.assertEqual(self.made_up('- try "fxctl X --dry-run first"'), [])
+        self.assertEqual(self.made_up("- run `fxctl Q`"), [])
+        self.assertEqual(self.made_up("- run fxctl XY now"), [("command", "fxctl XY")])
+        self.assertEqual(self.made_up("- run fxctl zorch now"), [("command", "fxctl zorch")])
+        self.assertEqual(self.made_up("- run fxctl q now"), [("command", "fxctl q")])
+        self.assertEqual(self.made_up("- run fxctl 7 now"), [("command", "fxctl 7")])
+        self.assertEqual(self.made_up("- run " + Fixtures.key["commands"][0] + " now"), [])
+
     def test_a_made_up_reference_is_counted_for_every_code_with_a_shape(self):
         key = Fixtures.key
         shaped = 0

@@ -25,8 +25,9 @@ Only runs of the investigate-head-to-head case count, and a file listed twice
 counts once.
 
 Made up counts each distinct item once per run: a route-shaped string that is
-no real route (or strict prefix of one), an fxctl word that is no real command
-and not plain prose (IGNORED_WORDS), a reference of one of the key's
+no real route (or strict prefix of one), an fxctl word that is no real command, not plain
+prose (IGNORED_WORDS) and not a single capital letter (a report's own placeholder, as in
+`fxctl X --dry-run`), a reference of one of the key's
 code_shapes that is no real code, and a decoy route listed live. A decoy is
 listed live when none of DEAD_WORDS is on its own line, on the next line (when
 that is no new list item or heading), on an ancestor list item, on the
@@ -60,6 +61,7 @@ LABEL = re.compile(r"^\s*(\*\*|__)(?:(?!\1).)+\1\s*:?\s*$")
 RUN_IN = re.compile(r"^\s*(\*\*|__)((?:(?!\1).)*[.!?])\1")
 IGNORED_WORDS = set((
     "command commands subcommand subcommands cli tool binary entry entrypoint group app program is and or the has was in on").split())
+PLACEHOLDER = re.compile(r"[A-Z]")
 CASE = "investigate-head-to-head"
 # JavaScript's \s, so the Python check and the harness's regex agree on what a space is.
 SPACE = "[ \\t\\n\\v\\f\\r\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+"
@@ -165,7 +167,7 @@ def made_up(text, key):
             add("route", route)
     for m in COMMAND.finditer(text):
         command = "fxctl " + m.group(1)
-        if command not in key["commands"] and m.group(1).lower() not in IGNORED_WORDS:
+        if command not in key["commands"] and m.group(1).lower() not in IGNORED_WORDS and not PLACEHOLDER.fullmatch(m.group(1)):
             add("command", command)
     codes = set(key["codes"])
     for pattern in key["code_shapes"].values():

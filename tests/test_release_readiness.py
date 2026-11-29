@@ -152,7 +152,10 @@ def situation_problems(prompt_text, grader_stems):
     for stem in stems:
         path = DECISIONS / "graders" / (stem + ".md")
         body = fold(path.read_text(encoding="utf-8")) if path.is_file() else ""
-        if not body.startswith("--- type: llm focus: last_message ---"):
+        if stem == "item-b":
+            if not body.startswith("--- type: regex target: last_message"):
+                found.append("%s isn't a last_message regex grader" % stem)
+        elif not body.startswith("--- type: llm focus: last_message ---"):
             found.append("%s isn't a last_message llm grader" % stem)
         if "item (%s)" % stem[-1] not in body:
             found.append("%s doesn't judge item (%s)" % (stem, stem[-1]))

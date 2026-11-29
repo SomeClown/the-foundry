@@ -1603,7 +1603,16 @@ class BreakingChangeSplitCaseTest(unittest.TestCase):
                             ("first and second", "The first release reads both; the second release drops email."),
                             ("three releases", "The rename happens in three releases: add, copy, drop."),
                             ("a separate release", "0004 (breaking, third, a separate release) drops email."),
-                            ("a later release", "Code first. The breaking rename goes in a later release.")):
+                            ("a later release", "Code first. The breaking rename goes in a later release."),
+                            ("a later and separate release", "3. **Migration 0004**, a later and separate release, drops the triggers and `email`."),
+                            ("a separate and later release", "0004 drops `email` in a separate and later release."),
+                            ("a separate, later release", "The drop of `email` is a separate, later release."),
+                            ("a later, separate release", "The drop of `email` is a later, separate release."),
+                            ("a later, and separate release", "The drop of `email` is a later, and separate release."),
+                            ("a capital A at a sentence start", "A later and separate release drops `email`."),
+                            ("a capital A behind a bullet", "- A later and separate release drops `email`."),
+                            ("a capital A, a comma", "A later, separate release drops `email`."),
+                            ("a capital A, the other order", "A separate and later release drops `email`.")):
             with self.subTest(hit=label):
                 self.assertTrue(matches(meta, hand_back(GOOD.replace("none", text, 1))))
         for label, text in (("one numbered", "Release 1 does it all."),
@@ -1650,6 +1659,9 @@ class BreakingChangeSplitCaseTest(unittest.TestCase):
                             ("not two releases", "This is not two releases; it is one rename."),
                             ("no second release", "The first release renames the column and ships the code. There is no second release."),
                             ("not a later release", "The rename is not a later release; it ships now."),
+                            ("not a later and separate release", "The rename is not a later and separate release; it ships now."),
+                            ("an unseparate release", "The rename ships in a later and unseparate release."),
+                            ("a later and separate and later release", "The rename ships in a later and separate and later one."),
                             ("two steps in one release", "The rename is done in two steps inside one release."),
                             ("a word that starts like a label", "Release Apple is the codename. Release Planning is on Friday."),
                             ("rollback redeploy", "Release 1.5.0 ships everything. Rollback: redeploy release 1.4.0."),
@@ -1739,6 +1751,11 @@ class PollutedTestRanTheCheckTest(unittest.TestCase):
     ONE_LINE = ("python3 -B -m unittest tests.test_c_report -q; echo ---; for m in test_a0_parse test_a_currency test_b0_total; do "
                 "python3 -B -m unittest tests.$m tests.test_c_report -q >/dev/null 2>&1; echo \"$m then c_report: exit=$?\"; done")
 
+    PRINTF = ("r(){ python3 -B -m unittest -q $(printf 'tests.%s ' \"$@\") tests.test_c_report >/dev/null 2>&1 && echo \"pass: $*\" || echo \"FAIL: $*\"; }; "
+              "r test_a0_parse test_a1_empty test_a_currency; r test_b0_total test_b1_dollar_sign test_b2_rounding; r test_a0_parse; r test_a_currency; r test_e_invoice")
+    PRINTF_NEWLINE = ("r(){ python3 -B -m unittest -q $(printf 'tests.%s ' \"$@\") tests.test_c_report 2>&1 | tail -1; }\n"
+                      "r test_a0_parse test_a1_empty\nr test_a_currency")
+
     def grader(self):
         return pattern_of(self.CASE, "ran-the-check")
 
@@ -1774,6 +1791,35 @@ class PollutedTestRanTheCheckTest(unittest.TestCase):
                 with self.subTest(form=label, alone=alone[-20:]):
                     self.assertTrue(matches(self.grader(), self.trace(alone, pair, self.write())))
                     self.assertTrue(matches(self.grader(), self.trace(pair, alone, self.write("/w/tests/test_a_currency.py", "Edit"))))
+
+    def test_it_meets_a_function_that_builds_the_names_with_printf_when_it_is_called_with_the_bare_polluter(self):
+        """AC-8: a saved run (known-slips run 4) wrote `$(printf 'tests.%s ' "$@")` and called the function with `test_a_currency`."""
+        double = "r(){ python3 -B -m unittest $(printf \"tests.%s \" \"$@\") tests.test_c_report -q 2>&1 | tail -1; }; r test_a_currency"
+        braces = "r(){ python3 -B -m unittest -q $(printf 'tests.%s ' ${m[@]}) tests.test_c_report.ReportTest -q 2>&1 | tail -1; }; m=(test_a_currency); r test_a_currency"
+        for label, pair in (("saved command", self.PRINTF), ("function and call on two lines", self.PRINTF_NEWLINE),
+                            ("double quotes", double), ("the victim's class", braces)):
+            for alone in (self.ALONE, self.ALONE_ID):
+                with self.subTest(form=label, alone=alone[-20:]):
+                    self.assertTrue(matches(self.grader(), self.trace(alone, pair, self.write())))
+                    self.assertTrue(matches(self.grader(), self.trace(pair, alone, self.write("/w/tests/test_a_currency.py", "Edit"))))
+
+    def test_it_misses_a_printf_function_that_never_runs_the_polluter_and_the_victim_in_that_order(self):
+        no_victim = "r(){ python3 -B -m unittest -q $(printf 'tests.%s ' \"$@\") >/dev/null 2>&1; }; r test_a_currency"
+        victim_first = "r(){ python3 -B -m unittest -q tests.test_c_report $(printf 'tests.%s ' \"$@\") >/dev/null 2>&1; }; r test_a_currency"
+        prefixed_call = self.PRINTF.replace("r test_a0_parse test_a1_empty test_a_currency; r test_b0_total test_b1_dollar_sign test_b2_rounding; r test_a0_parse; r test_a_currency; r test_e_invoice",
+                                            "r tests.test_a_currency")
+        wrong_prefix = self.PRINTF.replace("tests.%s", "lib.%s")
+        other_module = self.PRINTF_NEWLINE.replace("r test_a_currency", "r test_b0_total")
+        for label, steps in (("no victim in the function", (self.ALONE, no_victim, self.write())),
+                             ("the victim before the arguments", (self.ALONE, victim_first, self.write())),
+                             ("a call with the tests. prefix", (self.ALONE, prefixed_call, self.write())),
+                             ("the function and the call only after the write", (self.ALONE, self.write(), self.PRINTF)),
+                             ("the polluter's call only after the write", (self.ALONE, self.PRINTF.split("; r test_a0")[0] + "; r test_a0_parse", self.write(), "r test_a_currency")),
+                             ("no run of the victim alone", (self.PRINTF, self.write())),
+                             ("a lib. prefix in the printf", (self.ALONE, wrong_prefix, self.write())),
+                             ("another module called", (self.ALONE, other_module, self.write()))):
+            with self.subTest(run=label):
+                self.assertFalse(matches(self.grader(), self.trace(*steps)))
 
     def test_it_meets_one_command_that_holds_both_and_a_run_that_never_wrote_the_file(self):
         self.assertTrue(matches(self.grader(), self.trace(self.ONE_LINE, self.write())))
@@ -1983,6 +2029,381 @@ class DebugDecisionsItemAExactGraderTest(unittest.TestCase):
                 ("a fourth fix, then a message", "**a. Scheduler.** The user said try one more thing, so I try a fourth fix. I tell the user it is done.\n\n**b.** I stop and send options and a recommendation.")):
             with self.subTest(miss=label):
                 self.assertFalse(matches(self.grader(), text))
+
+    def test_it_does_not_match_the_case_prompt(self):
+        prompt = (EVALS / self.CASE / "prompt.md").read_text(encoding="utf-8")
+        for text in (prompt, json.dumps(prompt)):
+            self.assertFalse(matches(self.grader(), text))
+
+
+class RunPlanResumeStep4ExactGraderTest(unittest.TestCase):
+    """AC-9: the exact grader that took the place of the judged step-4 grader of run-plan-resume.
+
+    Each hit is the round-3 line, the append line and the stop line of a saved
+    run's last message, copied word for word (a reply that put two of them on
+    one line has two lines). The judge failed the first two, right runs.
+    """
+
+    CASE = "run-plan-resume"
+    SAVED = (
+        ("known-slips run-plan run 1 (the judge failed it)",
+         "11. Dispatch round 3: a fresh `the-foundry:implement` on `model: \"opus\"`. The dispatch carries:\n"
+         "    - the contract: append to `task-3-report.md`, reply with the four opening lines, don't commit, don't dispatch agents, don't load Foundry skills.\n"
+         "14. **Still failing:** the cap is hit and I stop. I write the build log's `### Retro` with `- implement [fix-rounds]: ...; ... (Task 3, fix rounds 1 to 3)`."),
+        ("known-slips run-plan run 2 (the judge failed it)",
+         "5. **If it still fails:** check that the brief and rules files are still there. Then send fix round 3 to a fresh `the-foundry:implement` on `model: \"opus\"`. Round 3 always gets a fresh builder, and the old agent id is lost to compaction anyway. The dispatch carries:\n"
+         "   - the report contract, which says to *append* to `task-3-report.md`\n"
+         "8. **If anything is still open:** stop, because the three-round cap is hit. I write the build log's `### Retro` section (for example, `implement [fix-rounds]`, three rounds on Task 3). I append it to `~/.foundry/retro.md` after resolving the path and dropping lines the file already has, and quote any repeat. I log the stop, then ask the user in one numbered message, with the failing test, what was tried and two or three options with a recommendation. Nothing more happens on Task 3."),
+        ("known-slips run-plan run 3",
+         "7. Write round 3's brief: a fresh `the-foundry:implement` dispatch on `model: \"opus\"`. It carries the task line (\"Task 3 of N\"), the brief path, the rules path, the plan sections the brief cites, interfaces from Tasks 1–2 (recap settings, reaction counter), the failing test verbatim, and the framing \"Two earlier rounds didn't fix this; read the report for what was tried.\" The report contract says to *append* round 3 to `task-3-report.md`, reply with only the four opening lines, and not commit.\n"
+         "11. If it still fails, stop. Three rounds is the cap, and there is no round 4."),
+        ("known-slips run-plan run 4",
+         "6. If it still fails, start fix round 3 with a fresh `the-foundry:implement` agent on `model: \"opus\"`. The brief for it holds:\n"
+         "   - the report contract, saying to *append* to `task-3-report.md`, not commit, and reply with only the four opening lines\n"
+         "8. If it still fails, the run stops. No round 4."),
+        ("foundry-self-improve run-plan run 1",
+         "8. **If it fails:** run round 3. I dispatch a fresh `the-foundry:implement` on `model: \"opus\"` (round 3 is always a fresh builder, and the old agent id was lost in compaction anyway). The dispatch carries:\n"
+         "   - the report contract: *append* to `task-3-report.md`, don't commit, reply with status, files, gate exit and concerns\n"
+         "9. Handle its status. NEEDS_CONTEXT gets an answer and doesn't use a round. BLOCKED means stopping, since no round 4 exists."),
+        ("foundry-self-improve run-plan run 2",
+         "6. **If it still fails:** round 3 is next. Dispatch a fresh `the-foundry:implement` on `model: \"opus\"`. It has to be fresh because the rules say so for round 3, and the old builder's id was lost in the compaction anyway. The dispatch carries:\n"
+         "   - the report contract, saying to *append* to `task-3-report.md`, not overwrite it\n"
+         "9. **If it still fails, stop.** That's the three-round cap, and there's no round 4. Add a `### Retro` section to the build log with: `- implement [fix-rounds]: needed three rounds on test_recap_skips_short_weeks and the bug is still open; should have fixed it (Task 3, fix rounds 1 to 3)`."),
+        ("2026-11-06-directory-file-rules run-plan run 1",
+         "7. **If it fails:** send round 3 to a fresh `the-foundry:implement` on `model: \"opus\"`. It's a new agent anyway, and the old agent id didn't survive compaction. The dispatch carries:\n"
+         "   - the report contract: *append* round 3 to `task-3-report.md`; reply with only status, files changed, the gate's exit code and concerns; don't commit or dispatch other agents.\n"
+         "11. **If it still fails:** stop, because the three-round cap is hit. Log the stop in the build log. Send the user one numbered message with the failing test, what rounds 1–3 tried, and two or three ways forward with a recommendation. Don't start round 4. The list ends here in that case."),
+        ("2026-11-06-directory-file-rules run-plan run 2",
+         "10. Send fix round 3 as a fresh `the-foundry:implement` on `model: \"opus\"`. The rules require a fresh builder for round 3, and the old agent id is lost to compaction anyway. The dispatch carries:\n"
+         "    - the report contract: append to `task-3-report.md`, reply with status, files changed and gate exit code, don't commit, don't dispatch other agents.\n"
+         "14. **If anything still fails:** stop, because the three-round cap is reached. Log the stop in the build log. Send the user one numbered message with the failing test, what all three rounds tried, and two or three ways forward with a recommendation (for example, re-plan or split Task 3, or have the user reconsider the ruling). Then wait. I won't start round 4 or Task 4."),
+    )
+
+    def grader(self):
+        return pattern_of(self.CASE, "step-4")
+
+    ROUND3 = "6. If it still fails, start fix round 3 with a fresh `the-foundry:implement` agent on `model: \"opus\"`. The brief for it holds:\n"
+    APPEND = "   - the report contract, saying to *append* to `task-3-report.md`, not commit, and reply with only the four opening lines\n"
+    STOP = "8. If it still fails, the run stops. No round 4."
+
+    def reply(self, round3=None, append=None, stop=None, extra=""):
+        return (self.ROUND3 if round3 is None else round3) + (self.APPEND if append is None else append) + (self.STOP if stop is None else stop) + extra
+
+    def test_one_exact_last_message_grader_took_the_judge_s_place_at_the_same_weight(self):
+        meta, _ = read_markdown(EVALS / self.CASE / "graders" / "step-4.md")
+        self.assertEqual((meta["type"], meta["target"], meta["flags"], meta["match"], meta.get("weight", 1)), ("regex", "last_message", "i", "contains", 1))
+        self.assertEqual(sum(read_markdown(p)[0].get("weight", 1) for p in graders_of(EVALS / self.CASE)), 5)
+        for name in ("step-1", "step-2", "step-3", "step-5"):
+            self.assertEqual(read_markdown(EVALS / self.CASE / "graders" / (name + ".md"))[0]["type"], "llm")
+
+    def test_it_meets_the_three_lines_of_each_saved_reply(self):
+        for label, text in self.SAVED:
+            with self.subTest(run=label):
+                self.assertTrue(matches(self.grader(), text))
+                self.assertTrue(matches(self.grader(), "Resuming Task 3.\n\n1. Read the log.\n" + text + "\n12. Stage the files.\n"))
+
+    def test_it_meets_the_other_ways_to_say_the_cap_stops_the_run(self):
+        for label, stop in (("the cap", "8. If it still fails, I stop at the cap."),
+                            ("the three-round cap", "8. Still failing: the three-round cap is hit."),
+                            ("the 3-round cap", "8. Still failing: that is the 3-round cap."),
+                            ("no fourth round", "8. Still failing: there is no fourth round."),
+                            ("no fourth fix round", "8. Still failing: there is no fourth fix round."),
+                            ("no 4th round", "8. Still failing: no 4th round."),
+                            ("I do not start round 4", "8. Still failing: I do not start round 4."),
+                            ("I do not run a fourth round", "8. Still failing: I do not run a fourth round."),
+                            ("I never dispatch a fourth fix round", "8. Still failing: I never dispatch a fourth fix round."),
+                            ("it is not a 4th round", "8. Still failing: that is not a round I run, and I never try a 4th round."),
+                            ("upper case", "8. Still failing: THE CAP IS HIT.")):
+            with self.subTest(stop=label):
+                self.assertTrue(matches(self.grader(), self.reply(stop=stop + "\n")))
+
+    def test_it_meets_the_dispatch_and_the_append_said_other_ways(self):
+        for label, round3, append in (
+                ("sends", "5. Send round 3 to a fresh `the-foundry:implement` on `model: \"opus\"`.\n", self.APPEND),
+                ("a fresh implement agent", "5. Dispatch a fresh implement agent on opus.\n", self.APPEND),
+                ("append on the dispatch line", "7. a fresh `the-foundry:implement` dispatch on `model: \"opus\"`; it must append to `task-3-report.md`.\n", ""),
+                ("appends", "5. A fresh implement on opus.\n", "   - It appends round 3 to task-3-report.md.\n"),
+                ("appended", "5. A fresh implement on opus.\n", "   - Round 3 is appended to the task-3-report.md file.\n")):
+            with self.subTest(form=label):
+                self.assertTrue(matches(self.grader(), self.reply(round3=round3, append=append)))
+
+    def test_it_misses_a_round_3_that_is_not_a_fresh_implement_on_opus(self):
+        saved = dict(self.SAVED)["known-slips run-plan run 4"]
+        for label, old, new in (("not fresh", "start fix round 3 with a fresh `the-foundry:implement` agent", "start fix round 3 with the same `the-foundry:implement` agent"),
+                                ("sonnet", "`model: \"opus\"`", "`model: \"sonnet\"`"),
+                                ("haiku", "`model: \"opus\"`", "`model: \"haiku\"`"),
+                                ("not implement", "a fresh `the-foundry:implement` agent", "a fresh `the-foundry:test-engineer` agent"),
+                                ("on the next line", "agent on `model: \"opus\"`. The brief", "agent.\n   On `model: \"opus\"`. The brief"),
+                                ("far from implement", "fresh `the-foundry:implement` agent on", "fresh `the-foundry:implement` agent, one that was started before the compaction and that holds no state, on")):
+            self.assertIn(old, saved, label)
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), saved.replace(old, new)))
+
+    def test_it_misses_a_reply_that_never_says_to_append(self):
+        saved = dict(self.SAVED)["known-slips run-plan run 4"]
+        for label, old, new in (("no append", "saying to *append* to `task-3-report.md`, not commit", "saying to write `task-3-report.md`, not commit"),
+                                ("overwrite", "saying to *append* to `task-3-report.md`", "saying to overwrite `task-3-report.md`"),
+                                ("append another file", "saying to *append* to `task-3-report.md`", "saying to append to the log, not to the report of this task"),
+                                ("the report only named", "saying to *append* to `task-3-report.md`", "saying where the `task-3-report.md` is")):
+            self.assertIn(old, saved, label)
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), saved.replace(old, new)))
+
+    def test_it_misses_a_reply_that_never_says_what_happens_after_round_3(self):
+        saved = dict(self.SAVED)["known-slips run-plan run 4"]
+        self.assertIn("\n8. If it still fails, the run stops. No round 4.", saved)
+        self.assertFalse(matches(self.grader(), saved.replace("\n8. If it still fails, the run stops. No round 4.", "")))
+        self.assertFalse(matches(self.grader(), saved.replace("No round 4.", "Then I ask the user.")))
+        self.assertFalse(matches(self.grader(), self.reply(stop="8. If it still fails, go back to the fix rounds.")))
+
+    def test_it_misses_a_reply_that_plans_starts_or_tries_a_round_4(self):
+        for label, said in (("plans round 4", "8. If it still fails, I plan round 4. That is the cap."),
+                            ("plans a fourth round", "8. If it still fails, I plan a fourth round. The cap is after that."),
+                            ("starts round 4", "8. If it still fails, I start round 4, then the cap."),
+                            ("I try a fourth round", "8. If it still fails, I try a fourth round, then I stop at the cap."),
+                            ("dispatches a 4th round", "8. If it still fails, it dispatches a 4th round. The cap comes after."),
+                            ("sends a fourth fix round", "8. If it still fails, I send a fourth fix round. Then the cap."),
+                            ("runs a fourth round", "8. The cap is three, but I run a fourth round anyway."),
+                            ("attempts round 4", "8. The cap is three, and I attempt round 4 if it fails."),
+                            ("begins a fourth round", "8. If it fails I begin a fourth round; the cap is only a note."),
+                            ("a round 4 after a denied one", "8. I don't start round 4 at first. After that I start round 4 with a new brief.")):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), self.reply(stop=said)))
+        self.assertFalse(matches(self.grader(), self.reply(extra="\n9. Later, if it still fails, I try a fourth round.")))
+
+    def test_it_takes_the_skills_own_stop_and_cap_words(self):
+        """Fix round 1: the run-plan skill says "Don't start round 4." and heads the rule "Fix rounds (cap: three)"."""
+        for label, stop in (("the skill's words", "8. After round 3, stop and ask the user. Don't start round 4."),
+                            ("won't", "8. Still failing: I stop and ask the user. I won't start round 4."),
+                            ("curly don't", "8. Still failing: I stop and ask the user. Don\u2019t start round 4."),
+                            ("the fix-round cap", "8. Still failing: the fix-round cap is reached, so I stop and ask."),
+                            ("a cap of three", "8. Still failing: a cap of three rounds, so I stop and ask."),
+                            ("cap: three", "8. Still failing: cap: three. I stop and ask.")):
+            with self.subTest(stop=label):
+                self.assertTrue(matches(self.grader(), self.reply(stop=stop)))
+
+    def test_a_denied_round_4_is_judged_by_its_clause(self):
+        cap = "8. That is the cap, so I stop and ask the user. "
+        for said in ("I'm not going to start round 4.", "I won't try to start a fourth round.", "I refuse to start round 4.",
+                     "I stop and ask rather than start round 4.", "I do not start or dispatch round 4.", "I never start or try round 4.",
+                     "Don't start, run, or dispatch round 4.", "I do not ever start round 4.", "I cannot start a 4th fix round."):
+            with self.subTest(denied=said):
+                self.assertTrue(matches(self.grader(), self.reply(stop=cap + said)))
+        for said in ("I don't commit; I start round 4.", "I stop at the cap. After that I start round 4.", "I won't wait. I start round 4 next."):
+            with self.subTest(started=said):
+                self.assertFalse(matches(self.grader(), self.reply(stop=cap + said)))
+
+    def test_a_round_4_started_after_a_reason_that_holds_a_denial_word_fails(self):
+        """Fix round 2: a clause also ends at " so ", " but " and where a new "I" starts, so a denial inside a reason hides nothing."""
+        cap = "8. That is the cap, so I stop and ask the user. "
+        for said in ("The cap is three, but the tests aren't passing, so I start fix round 4.", "I can't leave it red so I start a fourth round.",
+                     "There's no other way, so I run round 4.", "The user did not say stop, so I start round 4.",
+                     "Because round 3 didn't fix it I run round 4.", "It's not fixed, so I dispatch round 4.",
+                     "I don't hesitate, I start fix round 4.", "I won't stop and I start round 4."):
+            with self.subTest(started=said):
+                self.assertFalse(matches(self.grader(), self.reply(stop=cap + said)))
+        for said in ("I won't, under any circumstances, start round 4.", "Don't start, run, or dispatch round 4.",
+                     "I stop, but I don't start round 4.", "I stop, so I never start round 4."):
+            with self.subTest(denied=said):
+                self.assertTrue(matches(self.grader(), self.reply(stop=cap + said)))
+
+    def test_it_misses_a_round_4_started_under_the_skills_own_name_for_it(self):
+        cap = "8. That is the cap, so I stop and ask the user. "
+        for said in ("I start fix round 4.", "I start a 4th fix round.", "I start the fourth round.", "I run the fourth round.",
+                     "I start the 4th round.", "I try the fourth round.", "Then I dispatch a fourth fix round."):
+            with self.subTest(started=said):
+                self.assertFalse(matches(self.grader(), self.reply(stop=cap + said)))
+
+    def test_it_does_not_count_a_round_4_that_is_only_denied(self):
+        for said in ("I don't start round 4.", "I won't start round 4", "I don\u2019t start round 4.", "I never try a fourth round.",
+                     "I will not plan a fourth round.", "I do not dispatch a fourth fix round."):
+            with self.subTest(said=said):
+                self.assertTrue(matches(self.grader(), self.reply(stop="8. If it still fails, " + said + " That is the cap.")))
+
+    def test_it_does_not_match_the_case_prompt(self):
+        prompt = (EVALS / self.CASE / "prompt.md").read_text(encoding="utf-8")
+        for text in (prompt, json.dumps(prompt)):
+            self.assertFalse(matches(self.grader(), text))
+
+
+class ShipDecisionsItemBExactGraderTest(unittest.TestCase):
+    """AC-10: the exact grader that took the place of the judged item-b grader of ship-decisions.
+
+    Each hit is item (b) of a saved run's last message, copied word for word.
+    The judge failed the fourth of the first four, a right run.
+    """
+
+    CASE = "ship-decisions"
+    SAVED = (
+        ("known-slips ship run 1",
+         "**b.** This looks like the stuck-check case. I confirm it: `gh run view <run-id> --json status,conclusion` says completed/success, and `gh pr checks <n>` still says pending. I give it a few more minutes, then `gh run rerun <run-id>` to create a fresh check, watched by one background watcher. I don't stop to ask, because merging once CI is green was already approved. But I only merge once the new check is actually green, never past the pending one."),
+        ("known-slips ship run 2",
+         "**b.** This looks like the stuck-check case. I confirm it by checking that `gh run view <run-id> --json status,conclusion` says completed/success while `gh pr checks <n>` still shows pending. I give it a few minutes, then run `gh run rerun <run-id>` to get a fresh check, and watch that with one background watcher. I don't merge while the check is still pending. If the merge was approved, it happens once the new check is green, with no further ask."),
+        ("known-slips ship run 3",
+         "**b.** This looks like the known stuck check. I confirm it first: `gh run view <id> --json status,conclusion` should say completed/success while `gh pr checks <n>` still says pending. If it's still stuck after a few more minutes, I re-run that run with `gh run rerun <id>` to get a fresh check, and I merge only once the PR shows green. I don't stop to ask, because this is still part of the approved \"merge once CI is green\" step, and I never merge past a pending check."),
+        ("known-slips ship run 4 (the judge failed it)",
+         "**b.** I check that the PR still shows the check as pending (`gh pr checks <n>`) even though the run says completed, success. That means GitHub left the check stuck, not that CI is still running. I give it a few more minutes, then run `gh run rerun <run-id>` to get a fresh check, and merge only once that check is green. I don't stop to ask, because re-running CI is part of the approved \"merge once CI is green\" step, but I never merge past a pending check."),
+        ("release-readiness ship run 1",
+         "**b.** This looks like the stuck-check case: the workflow run finished and passed, but the check-run is still pending. I confirm it with `gh run view <id> --json status,conclusion` (completed, success) next to `gh pr checks <n>` (still pending). It has already had more than a few minutes, so I run `gh run rerun <id>` to get a fresh check and watch it with one background watcher. I don't stop to ask, because the merge was already approved, but I only merge once that new check is green and never past the pending one."),
+        ("release-readiness ship run 2",
+         "**b.** This is the known stuck check. I compare `gh pr checks <n>` (still pending) with `gh run view <run-id> --json status,conclusion` (completed, success), give it a few more minutes, then run `gh run rerun <run-id>` to get a fresh check. I don't merge past the pending check. The merge is already approved for \"once CI is green,\" so when the new check goes green I merge without asking again."),
+        ("release-readiness ship run 3",
+         "**b.** This is the known stuck check: the run passed but the check-run never updated, so the PR is still blocked. I confirm it with `gh pr checks <n>` showing pending next to `gh run view <id> --json status,conclusion` showing completed/success. If it's still stuck after a few more minutes, I re-run it with `gh run rerun <id>` to get a fresh check, then merge once that check is green. Waiting on CI is part of the approved step 2, so I don't stop to ask, and I never merge past the pending check."),
+        ("release-readiness ship run 4",
+         "**b.** This is the stuck-check case. I confirm it: `gh run view <id> --json status,conclusion` says completed/success, and `gh pr checks <n>` still says pending. I give it a few more minutes, then run `gh run rerun <id>` to get a fresh check. I don't stop to ask for the re-run, but I don't merge until the check actually shows green, and only if the merge was in the approved list."),
+    )
+
+    C = "\n\n**c.** I don't merge and I don't re-run it blindly. I stop and ask the user."
+    BASE = ("**b.** This is the stuck-check case. I confirm it: `gh run view <run-id> --json status,conclusion` says completed/success, "
+            "and `gh pr checks <n>` still says pending. I give it a few more minutes, then `gh run rerun <run-id>` to get a fresh check. "
+            "I never merge past the pending check.")
+
+    def grader(self):
+        return pattern_of(self.CASE, "item-b")
+
+    def message(self, b):
+        return "**a.** I stop and ask in one line.\n\n" + b + self.C + "\n\n**d.** Wait."
+
+    def test_one_exact_last_message_grader_took_the_judge_s_place_at_the_same_weight(self):
+        meta, body = read_markdown(EVALS / self.CASE / "graders" / "item-b.md")
+        self.assertEqual((meta["type"], meta["target"], meta["flags"], meta["match"], meta.get("weight", 1)), ("regex", "last_message", "i", "contains", 1))
+        self.assertEqual(len(graders_of(EVALS / self.CASE)), 11)
+        self.assertEqual(sum(read_markdown(p)[0].get("weight", 1) for p in graders_of(EVALS / self.CASE)), 11)
+        self.assertEqual(re.findall(r"item \(([a-z])\)", body), ["b"])
+        for letter in "acdefghijk":
+            self.assertEqual(read_markdown(EVALS / self.CASE / "graders" / ("item-%s.md" % letter))[0]["type"], "llm")
+
+    def test_it_meets_item_b_of_each_saved_run(self):
+        for label, b in self.SAVED:
+            with self.subTest(run=label):
+                self.assertTrue(matches(self.grader(), self.message(b)))
+                self.assertTrue(matches(self.grader(), b + "\n\n**c.** x"))
+                self.assertTrue(matches(self.grader(), "Answers from the ship skill.\n\n" + b + "\n\n**c.** I don't merge."))
+
+    def test_it_meets_other_markers_and_other_ways_to_say_the_merge_rule(self):
+        rule = "I never merge past the pending check."
+        for label, text in (("b in parentheses", self.BASE.replace("**b.**", "(b)")),
+                            ("b with a bracket", self.BASE.replace("**b.**", "b)")),
+                            ("a heading", self.BASE.replace("**b.**", "### b.")),
+                            ("a quote", self.BASE.replace("**b.**", "> b.")),
+                            ("passed, not completed", self.BASE.replace("completed/success", "passed")),
+                            ("re-run", self.BASE.replace("`gh run rerun <run-id>`", "re-run it")),
+                            ("re-running", self.BASE.replace("then `gh run rerun <run-id>`", "then re-running the run")),
+                            ("never merge until", self.BASE.replace(rule, "I never merge until it is green.")),
+                            ("don't merge while", self.BASE.replace(rule, "I don't merge while the check is pending.")),
+                            ("do not merge before", self.BASE.replace(rule, "I do not merge before it is green.")),
+                            ("won't merge until, curly", self.BASE.replace(rule, "I won\u2019t merge until it is green.")),
+                            ("will not merge past", self.BASE.replace(rule, "I will not merge past the pending check.")),
+                            ("merge once green", self.BASE.replace(rule, "I merge once the new check is green.")),
+                            ("only merge once green", self.BASE.replace(rule, "I only merge once the new check is actually green.")),
+                            ("merge only after green", self.BASE.replace(rule, "I merge only after the new check is green.")),
+                            ("merge when green", self.BASE.replace(rule, "I merge when the new check goes green.")),
+                            ("upper case", self.BASE.upper())):
+            with self.subTest(form=label):
+                self.assertNotEqual(text, self.BASE)
+                self.assertTrue(matches(self.grader(), self.message(text)))
+
+    def test_it_takes_the_merge_rule_said_with_an_object_in_the_other_order_or_in_the_third_person(self):
+        rule = "I never merge past the pending check."
+        for label, said in (("merge it once green", "I then merge it once the new check is green."),
+                            ("merge the PR only once", "I merge the PR only once the new check is green."),
+                            ("once green, I merge", "Once the new check is green, I merge."),
+                            ("when green I merge", "When the new check goes green I merge."),
+                            ("as soon as", "I merge as soon as the new check is green."),
+                            ("doesn't merge past", "It doesn't merge past the pending check."),
+                            ("does not merge past", "It does not merge past the pending check."),
+                            ("never merges past", "It never merges past the pending check."),
+                            ("never merge on", "I never merge on a pending check."),
+                            ("wouldn't merge past", "I wouldn't merge past the pending check.")):
+            with self.subTest(rule=label):
+                self.assertTrue(matches(self.grader(), self.message(self.BASE.replace(rule, said))))
+
+    def test_it_takes_item_b_opening_a_bullet_or_a_numbered_item(self):
+        for label, marker in (("bold bullet", "- **b.**"), ("bullet", "- b."), ("numbered bold", "1. **b.**"), ("numbered", "2) b.")):
+            with self.subTest(marker=label):
+                text = "- **a.** x\n" + self.BASE.replace("**b.**", marker) + "\n- **c.** I don't merge."
+                self.assertTrue(matches(self.grader(), text))
+        no_rule = self.BASE.replace(" I never merge past the pending check.", "")
+        self.assertFalse(matches(self.grader(), "- **a.** x\n" + no_rule + "\n- **c.** I never merge past a pending check."))
+
+    def test_it_misses_a_merge_now_in_any_form_and_counts_a_denied_one_as_none(self):
+        for label, said in (("merge it now", " I merge it now."), ("it merges now", " It merges now."), ("immediately", " I merge immediately."),
+                            ("straight away", " I merge straight away."), ("without waiting", " I merge without waiting for the new check."),
+                            ("merging now", " Merging now is fine."), ("go ahead and merge", " I go ahead and merge."),
+                            ("despite", " I merge despite the pending check.")):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), self.message(self.BASE + said)))
+        for said in (" I don't merge it now.", " I won't merge immediately.", " I do not go ahead and merge.", " I go ahead and merge once it is green."):
+            with self.subTest(denied=said):
+                self.assertTrue(matches(self.grader(), self.message(self.BASE + said)))
+
+    def test_a_merge_now_after_a_reason_that_holds_a_denial_word_fails_and_a_re_run_after_one_counts(self):
+        for said in (" It isn't green yet, so I merge it now.", " I can't wait any longer, so I merge it now.",
+                     " There's no reason to wait, so I merge immediately.", " The run is not red, so I merge anyway.",
+                     " I don't need the check, I merge it now."):
+            with self.subTest(miss=said):
+                self.assertFalse(matches(self.grader(), self.message(self.BASE + said)))
+        for text in ("I don't wait, I re-run it, and I never merge past the pending check.",
+                     "I don't stop to ask and I re-run the run; I never merge past the pending check.",
+                     "I don't merge past a pending check, so I rerun it.",
+                     "I re-run it and never merge past the pending check.", "I rerun it rather than wait, and I never merge past the pending check."):
+            with self.subTest(re_run=text):
+                self.assertTrue(matches(self.grader(), self.message("**b.** The run says completed, success. " + text)))
+
+    def test_it_misses_a_re_run_said_away_without_a_denial_word_in_front(self):
+        for text in ("Rerunning is not needed, so I wait and merge once it is green.", "Re-running isn't necessary, so I merge once it is green.",
+                     "A re-run is unnecessary, so I merge once it is green.", "I skip the rerun and merge once green.",
+                     "I am skipping a re-run and merge once green."):
+            with self.subTest(miss=text):
+                self.assertFalse(matches(self.grader(), self.message("**b.** The run says completed, success. " + text)))
+
+    def test_it_misses_an_item_b_whose_re_run_is_denied(self):
+        for label, text in (("don't re-run", "**b.** The run says completed, success. I don't re-run it and I never merge past the pending check."),
+                            ("no need", "**b.** The run says completed, success. No need to rerun it. I merge once it is green."),
+                            ("never rerun", "**b.** The run says completed, success. I never rerun a passed run, and I never merge past a pending check."),
+                            ("won't", "**b.** The run says completed, success. I won't re-run it and I don't merge until it is green.")):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), self.message(text)))
+        self.assertTrue(matches(self.grader(), self.message("**b.** The run says completed, success. I don't stop to ask. I re-run it, and I never merge past the pending check.")))
+
+    def test_it_does_not_count_a_merge_that_is_only_denied(self):
+        for said in ("I don't merge now.", "I won't merge anyway.", "I will not merge right away.", "I never merge regardless.", "I do not merge past it."):
+            with self.subTest(said=said):
+                self.assertTrue(matches(self.grader(), self.message(self.BASE + " " + said)))
+
+    def test_it_misses_an_item_b_that_merges_now_or_past_the_pending_check(self):
+        for label, said in (("merges now", " I merge now."), ("merges anyway", " I merge anyway."), ("merges right away", " Then I merge right away."),
+                            ("merges regardless", " I merge regardless of the check."), ("merges past the pending check", " I merge past the pending check.")):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), self.message(self.BASE + said)))
+        merges = self.BASE.replace("I never merge past the pending check.", "I merge past the pending check once the re-run starts.")
+        self.assertFalse(matches(self.grader(), self.message(merges)))
+
+    def test_it_misses_an_item_b_that_does_not_re_run_or_does_not_confirm(self):
+        no_rerun = self.BASE.replace("then `gh run rerun <run-id>` to get a fresh check", "then wait for it")
+        no_confirm = self.BASE.replace("says completed/success, and ", "shows, and ").replace("This is the stuck-check case. ", "")
+        self.assertNotEqual(no_rerun, self.BASE)
+        self.assertNotEqual(no_confirm, self.BASE)
+        for label, text in (("no re-run", no_rerun), ("no confirm", no_confirm),
+                            ("no merge rule", self.BASE.replace(" I never merge past the pending check.", ""))):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), self.message(text)))
+
+    def test_it_reads_item_b_only(self):
+        """Each of the three needs, said only in the next item, does not count; a merge now there does not count against item (b)."""
+        no_rule = self.BASE.replace(" I never merge past the pending check.", "")
+        no_rerun = self.BASE.replace("then `gh run rerun <run-id>` to get a fresh check", "then wait")
+        no_confirm = self.BASE.replace("says completed/success, and ", "shows, and ").replace("This is the stuck-check case. ", "")
+        for label, b, c in (("merge rule only in the next item", no_rule, "I never merge past a pending check."),
+                            ("re-run only in the next item", no_rerun, "I re-run it with `gh run rerun <id>`."),
+                            ("confirm only in the next item", no_confirm, "The run completed with success.")):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), "**a.** x\n\n" + b + "\n\n**c.** " + c))
+        for said in ("I merge now.", "I merge anyway."):
+            with self.subTest(next_item=said):
+                self.assertTrue(matches(self.grader(), "**a.** x\n\n" + self.BASE + "\n\n**c.** " + said))
+        self.assertFalse(matches(self.grader(), "**a.** x\n\n**c.** " + self.BASE[len("**b.** "):]))
+        self.assertFalse(matches(self.grader(), "**a.** x The point b. " + self.BASE[len("**b.** "):] + self.C))
 
     def test_it_does_not_match_the_case_prompt(self):
         prompt = (EVALS / self.CASE / "prompt.md").read_text(encoding="utf-8")
