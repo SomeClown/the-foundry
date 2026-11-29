@@ -228,6 +228,23 @@ def check_the_validate_commands_match_contributing(text):
     return problems
 
 
+def check_one_leg_runs_under_the_c_locale(text):
+    """Exactly one matrix entry sets locale: C, the job env passes it on, and the run step exports LC_ALL from it."""
+    lines = code_lines(text)
+    problems = []
+    legs = [l for l in lines if re.fullmatch(r"\s+(?:-\s+)?locale:\s*[\"']?C[\"']?\s*", l)]
+    if len(legs) != 1:
+        problems.append("%d matrix entries have locale: C, want exactly one" % len(legs))
+    if "      LOCALE: ${{ matrix.locale }}" not in lines:
+        problems.append("the job env does not pass LOCALE: ${{ matrix.locale }}")
+    steps = [s for s in steps_of(jobs_of(text).get("tests", [])) if s[0].strip() == "- name: Run the tests"]
+    if len(steps) != 1:
+        problems.append("%d steps named Run the tests, want one" % len(steps))
+    elif not any(l.strip() == 'if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi' for l in steps[0]):
+        problems.append("the run step does not export LC_ALL from LOCALE")
+    return problems
+
+
 CHECKS = {
     "no tabs": check_no_tabs,
     "top-level keys": check_top_level_keys,
@@ -242,6 +259,7 @@ CHECKS = {
     "gate commands": check_the_gate_commands_are_all_run,
     "pinned cli install": check_the_cli_install_is_pinned,
     "validate lines": check_the_validate_commands_match_contributing,
+    "c locale leg": check_one_leg_runs_under_the_c_locale,
 }
 
 
@@ -502,6 +520,24 @@ class MutationTest(unittest.TestCase):
     def test_a_validate_line_that_only_appears_in_a_comment_is_rejected(self):
         mutated = replace_once(self.text, "          claude plugin validate --profile directory . || status=1\n", "          # claude plugin validate --profile directory .\n")
         self.rejects("validate lines", mutated)
+
+    # the C locale leg
+    def test_removing_the_c_locale_entry_is_rejected(self):
+        self.rejects("c locale leg", replace_once(self.text, "            locale: C\n", ""))
+
+    def test_a_second_c_locale_entry_is_rejected(self):
+        old = "            python: current\n            how: discover\n"
+        self.rejects("c locale leg", replace_once(self.text, old, old + "            locale: C\n"))
+
+    def test_removing_the_lc_all_export_is_rejected(self):
+        old = '          if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi\n'
+        self.rejects("c locale leg", replace_once(self.text, old, ""))
+
+    def test_dropping_locale_from_the_job_env_is_rejected(self):
+        self.rejects("c locale leg", replace_once(self.text, "      LOCALE: ${{ matrix.locale }}\n", ""))
+
+    def test_the_stdout_handler_is_printed_in_the_run_step(self):
+        self.assertIn("""\"$PY" -c 'import sys; print("stdout errors:", sys.stdout.errors)'""", self.text)
 
 
 class ContributingLinesTest(unittest.TestCase):

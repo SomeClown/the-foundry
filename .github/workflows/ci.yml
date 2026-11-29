@@ -1,6 +1,6 @@
 # The Foundry's own gate, on GitHub's macOS machines: the tests side by side
 # on the stock /usr/bin/python3 and on a current Python, once in one process,
-# and the plugin validates. Read-only: no secrets, no model sessions.
+# and once under the C locale, as a shell with no locale has, and the plugin validates. Read-only: no secrets, no model sessions.
 name: CI
 
 on:
@@ -37,10 +37,15 @@ jobs:
           - label: current python, one process
             python: current
             how: discover
+          - label: current python, side by side, C locale
+            python: current
+            how: runner
+            locale: C
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       WHICH_PYTHON: ${{ matrix.python }}
       HOW: ${{ matrix.how }}
+      LOCALE: ${{ matrix.locale }}
     steps:
       - name: Check out the repo with its whole history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,6 +89,8 @@ jobs:
 
       - name: Run the tests
         run: |
+          if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi
+          "$PY" -c 'import sys; print("stdout errors:", sys.stdout.errors)'
           if [ "$HOW" = discover ]; then
             "$PY" -m unittest discover -s tests -q
           else
