@@ -665,5 +665,93 @@ class OneLineNoteWeakeningTest(TextBase):
         self.assertEqual(R.problems(texts), [])
 
 
+# --- Known-slips batch, Task 2 (AC-3, AC-4): devops's report lines and stop, attacked ----------------------------
+
+class KnownSlipsDevopsMutationTest(unittest.TestCase):
+    LABEL = "The label is plain text, never bold."
+    STOP = ("- A stop opens like every report: `Status: NEEDS_CONTEXT` is its first line, with no\n"
+            "  sentence above it, and why you stopped comes after the four lines\n")
+    SLOT_TAIL = "; your status is `NEEDS_CONTEXT`"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = R.all_texts()
+        assert R.problems(cls.base) == []
+
+    def caught(self, fn, name="devops"):
+        texts = dict(self.base)
+        new = fn(texts[name])
+        self.assertNotEqual(new, texts[name], "the mutation changed nothing")
+        texts[name] = new
+        return R.problems(texts)
+
+    def test_the_label_sentence_turned_round_or_softened_is_found(self):
+        """AC-3."""
+        for label, new in (("may be bold", "The label may be bold."), ("always bold", "The label is bold."),
+                           ("not plain", "The label is not plain text, never bold."),
+                           ("dropped", "")):
+            with self.subTest(change=label):
+                self.assertTrue(self.caught(lambda t: t.replace(self.LABEL, new, 1)))
+
+    def test_the_label_sentence_moved_out_of_the_note_is_found(self):
+        """AC-3: before the fence, and after the no-service line, both leave the note without it."""
+        self.assertTrue(self.caught(lambda t: t.replace(self.LABEL + " ", "", 1).replace(
+            "## What to Report Back\n", "## What to Report Back\n\n" + self.LABEL + "\n", 1)))
+        self.assertTrue(self.caught(lambda t: t.replace(self.LABEL + " ", "", 1).replace(
+            "With no running service and no data change, one line instead:",
+            "With no running service and no data change, one line instead: " + self.LABEL, 1)))
+
+    def test_a_bold_label_in_the_fence_is_found(self):
+        """AC-3: every one of the three labels."""
+        for label in ("Data change:", "Rollback:", "Watch:"):
+            with self.subTest(label=label):
+                self.assertTrue(self.caught(lambda t: t.replace("\n" + label + " <", "\n**" + label + "** <", 1)))
+
+    def test_the_old_command_slot_back_is_found(self):
+        """AC-3."""
+        self.assertTrue(self.caught(lambda t: t.replace("tried: <what you ran, on what> (exit <n>)", "tried: `<command>` (exit <n>)", 1)))
+        self.assertTrue(self.caught(lambda t: t.replace("(exit <n>) | not tried: <why>", "| not tried: <why>", 1)))
+        self.assertTrue(self.caught(lambda t: t.replace("<what you ran, on what>", "<command>", 1)))
+
+    def test_the_stop_bullet_turned_round_or_softened_is_found(self):
+        """AC-4."""
+        for label, old, new in (("last line", "is its first line", "is its last line"),
+                                ("sentence above", "with no\n  sentence above it", "with a\n  sentence above it"),
+                                ("need not", "A stop opens like every report", "A stop needs no opening"),
+                                ("other status", "`Status: NEEDS_CONTEXT` is its first line", "`Status: DONE` is its first line"),
+                                ("why before", "why you stopped comes after the four lines", "why you stopped comes before the four lines")):
+            with self.subTest(change=label):
+                self.assertTrue(self.caught(lambda t: t.replace(old, new, 1)))
+
+    def test_the_stop_bullet_moved_out_of_what_to_report_back_is_found(self):
+        """AC-4: into How to Work, and into How Every Report Opens."""
+        for anchor in ("## How to Work\n", "## How Every Report Opens\n"):
+            with self.subTest(anchor=anchor.strip()):
+                self.assertTrue(self.caught(lambda t: t.replace(self.STOP, "", 1).replace(anchor, anchor + "\n" + self.STOP, 1)))
+
+    def test_losing_needs_context_from_the_original_stop_bullet_is_found(self):
+        """AC-4 and AC-2 of release readiness: the original slot says the status is NEEDS_CONTEXT. The new bullet
+        names NEEDS_CONTEXT too, and sits within 300 characters of the slot, so the old check can't tell."""
+        self.assertIn(self.SLOT_TAIL, self.base["devops"])
+        self.assertTrue(self.caught(lambda t: t.replace(self.SLOT_TAIL, "", 1)))
+
+    def test_dropping_the_steps_from_the_rollback_line_is_found(self):
+        """AC-3: the line is the steps, then tried or not tried; a line with no steps isn't that."""
+        self.assertTrue(self.caught(lambda t: t.replace("Rollback: <the steps>; tried:", "Rollback: tried:", 1)))
+
+    # Accepted limits, today's behaviour: a needle is a phrase searched for in a section, so a word added before or
+    # after it, or the bullet put elsewhere in the same section, is compared with nothing.
+    def test_today_a_clause_that_takes_the_label_sentence_back_goes_unseen(self):
+        self.assertEqual(self.caught(lambda t: t.replace(self.LABEL, "The label is plain text, never bold, unless it reads better.", 1)), [])
+
+    def test_today_the_stop_bullet_may_sit_anywhere_in_what_to_report_back(self):
+        moved = lambda t: t.replace(self.STOP, "", 1).replace("- Any drift", self.STOP + "- Any drift", 1)
+        self.assertEqual(self.caught(moved), [])
+
+    def test_a_doubled_tried_label_in_the_rollback_line_is_found(self):
+        """AC-3: the fix round made the whole fence line the pin, so a doubled label is caught."""
+        self.assertTrue(self.caught(lambda t: t.replace("; tried: <what you ran", "; tried: tried: <what you ran", 1)))
+
+
 if __name__ == "__main__":
     unittest.main()

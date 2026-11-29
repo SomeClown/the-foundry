@@ -331,7 +331,7 @@ part is the last, and its block is only the line `SWEEP IN PARTS: 0 areas not re
 
 ### The Block
 
-Every part carries this block, and it's the whole of the next brief. Its first line,
+Every part carries this block, and it's the whole of the next brief; the last part carries only its first line (see below). Its first line,
 `SWEEP IN PARTS: <n> areas not read`, goes at line 1 of your report, or line 2 under
 `NOT A PER-FILE READ`, and the report's sections follow it as usual.
 
@@ -371,7 +371,7 @@ that fits in one report never carries the block.
   with the brief as its reason.
 - A continuing run follows the `Instructions:` line as part of its brief. It copies
   `Project:`, `Focus:`, `Environment:` and `Instructions:` into its own block as
-  received, never rewritten. Copy them from the brief you were given, character for
+  received, never rewritten. The last part copies none of them, as said above. Copy them from the brief you were given, character for
   character, not from a brief you wrote for a lead. A brief without the line is carried on as
   `Instructions: none`. One without `Project:`, `Focus:` or `Environment:` carries that
   line on as `none` the same way, with a note that goes with the mode line (see

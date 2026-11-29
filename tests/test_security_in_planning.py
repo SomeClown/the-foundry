@@ -44,7 +44,8 @@ def problems(texts):
     """Every way the texts break a rule; an empty list means they hold."""
     found = []
     arch = folded_between(texts.get("architect", ""), "### 4. Risks and Coupling", "### 5. Testing Strategy")
-    for needle in ("`Security:`", "`Security: none`", "Don't write a line that only says a kind isn't touched."):
+    for needle in ("`Security:`", "`Security: none`", "Don't write a line that only says a kind isn't touched.",
+                   "A plan that adds or changes no dependency says nothing of dependencies under `Security:`"):
         if needle not in arch:
             found.append("architect's section 4 doesn't hold %s" % needle)
     if "since frontend adds none" not in fold(texts.get("architect", "")):
@@ -101,6 +102,11 @@ class MutationTest(unittest.TestCase):
     def test_architects_none_line_broken_fails(self):
         """AC-1: a plan that touches nothing writes `Security: none`."""
         texts = self.mutated("architect", lambda t: t.replace("`Security: none`", "`Security:` none", 1))
+        self.caught(texts, "architect's section 4")
+
+    def test_architects_dependency_sentence_dropped_fails(self):
+        """AC-5: a plan with no dependency change says nothing of dependencies under Security."""
+        texts = self.mutated("architect", lambda t: t.replace("says nothing of", "says a word of", 1))
         self.caught(texts, "architect's section 4")
 
     def test_frontend_allowed_dependencies_fails(self):

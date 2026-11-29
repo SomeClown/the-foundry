@@ -27,7 +27,8 @@ NO_SERVICE = "nothing to watch: no running service"
 NO_TOOL_FOR_A_TRY = "Never run the project's migration tool for a try"
 PATH_IN_COMMAND = "with the copy's path written in each command"
 DOWN_DIR_CHECK = '[ -d "$T" ]'
-ROLLBACK_SHAPE = "tried: `<command>` (exit <n>) | not tried: <why>"
+ROLLBACK_SHAPE = "Rollback: <the steps>; tried: <what you ran, on what> (exit <n>) | not tried: <why>"
+STOP_OPENS = "A stop opens like every report: `Status: NEEDS_CONTEXT` is its first line, with no sentence above it, and why you stopped comes after the four lines"
 WATCH_SHAPE = "; for <how long>; roll back if <condition>"
 BOTH_FIRST = "first the code that works with both"
 PLAIN = ("expand and contract", "canary", "blast radius")
@@ -77,14 +78,17 @@ def problems(texts):
         if WATCH_SHAPE not in lines[2]:
             found.append("devops's Watch line doesn't hold %r" % WATCH_SHAPE)
     one_line = fold(report[fence.end():].split("With no running service", 1)[0]) if fence else ""
-    found += lacks("devops's report fence note", one_line, ("one line that starts with its label", "`tried:` or `not tried:` comes once"))
+    found += lacks("devops's report fence note", one_line, ("one line that starts with its label", "`tried:` or `not tried:` comes once", "The label is plain text, never bold"))
     if "before the steps" in one_line:
         found.append("devops's report fence note puts tried: before the steps")
     slot = "If you stopped before a change that breaks the code running now"
     folded = fold(report)
     found += lacks("devops's What to Report Back", folded, ("`Data change: none; %s`" % NO_SERVICE, slot))
-    if "NEEDS_CONTEXT" not in folded[folded.find(slot) + len(slot):][:300]:
-        found.append("devops's stop slot isn't followed by NEEDS_CONTEXT")
+    for stop in ("If you stopped before a command you can't undo", slot):
+        bullet = folded[folded.find(stop):].split(" - ")[0] if stop in folded else ""
+        if "NEEDS_CONTEXT" not in bullet:
+            found.append("devops's stop slot isn't followed by NEEDS_CONTEXT: %s" % stop)
+    found += lacks("devops's What to Report Back", folded, (STOP_OPENS,))
     verify = folded_between(devops, "4. **Verify after.**", "5. **Leave an audit trail.**")
     found += lacks("devops's step 4", verify, ("the thing the change touched", "only reads"))
     state = folded_between(devops, "2. **Check state before changing it.**", "3. **Stage the risky steps.**")
@@ -208,6 +212,24 @@ class MutationTest(unittest.TestCase):
             j = t.index("With no running service and no data change")
             return t[:i] + t[j:]
         self.caught(self.mutated("devops", drop), "report fence note")
+
+    def test_the_bold_label_sentence_dropped_fails(self):
+        """AC-3: the note says the label is plain text, never bold."""
+        texts = self.mutated("devops", lambda t: t.replace(" The label is plain text, never bold.", "", 1))
+        self.caught(texts, "report fence note")
+
+    def test_the_stop_opening_bullet_dropped_fails(self):
+        """AC-4: a stop opens with Status: NEEDS_CONTEXT and nothing above it."""
+        def drop(t):
+            i = t.index("- A stop opens like every report")
+            j = t.index("- ", i + 2)
+            return t[:i] + t[j:]
+        self.caught(self.mutated("devops", drop), "What to Report Back")
+
+    def test_the_old_rollback_slot_fails(self):
+        """AC-3: the Rollback slot reads tried: <what you ran, on what> (exit <n>)."""
+        texts = self.mutated("devops", lambda t: t.replace("tried: <what you ran, on what> (exit <n>)", "tried: `<command>` (exit <n>)", 1))
+        self.caught(texts, "Rollback line")
 
     def test_the_stop_slot_removed_fails(self):
         """AC-2, AC-12: the report names the stop before a breaking change."""

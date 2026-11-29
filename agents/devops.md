@@ -168,6 +168,8 @@ no data change, all of this is one line:
 - If you stopped before a change that breaks the code running now: where
   that code reads what it alters, the safe way round, and that you're
   waiting for the user's answer; your status is `NEEDS_CONTEXT`
+- A stop opens like every report: `Status: NEEDS_CONTEXT` is its first line, with no
+  sentence above it, and why you stopped comes after the four lines
 - Post-change verification performed and its results
 - The three lines below, for a change to a running service or its data
 - Any drift you noticed between documented runbook and reality (feed this to the
@@ -175,11 +177,11 @@ no data change, all of this is one line:
 
 ```
 Data change: <adds only | breaks running code | can't be undone>, or none
-Rollback: <the steps>; tried: `<command>` (exit <n>) | not tried: <why>
+Rollback: <the steps>; tried: <what you ran, on what> (exit <n>) | not tried: <why>
 Watch: <what to look at>; for <how long>; roll back if <condition>
 ```
 
-Write each of the three as one line that starts with its label, with no line break or bullets inside it. On the `Rollback:` line, `tried:` or `not tried:` comes once, after the steps. Anything longer goes in the report's body, after the three lines.
+Write each of the three as one line that starts with its label, with no line break or bullets inside it. The label is plain text, never bold. On the `Rollback:` line, `tried:` or `not tried:` comes once, after the steps. Anything longer goes in the report's body, after the three lines.
 
 With no running service and no data change, one line instead:
 `Data change: none; nothing to watch: no running service`.

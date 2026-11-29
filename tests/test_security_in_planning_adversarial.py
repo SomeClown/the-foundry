@@ -674,6 +674,56 @@ class JavaScriptParityTest(unittest.TestCase):
                 self.assertEqual(have, want)
 
 
+# --- Known-slips batch, Task 2 (AC-5): the architect's dependency sentence, attacked -----------------------------
+
+class KnownSlipsDependencySentenceTest(unittest.TestCase):
+    SENTENCE = "A plan that adds or changes no dependency says nothing of dependencies under `Security:`, not even that none is added."
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = S.all_texts()
+        assert S.problems(cls.base) == []
+
+    def caught(self, fn):
+        texts = dict(self.base)
+        flat = " ".join(texts["architect"].split())
+        new = fn(flat)
+        self.assertNotEqual(new, flat, "the mutation changed nothing")
+        texts["architect"] = new
+        return S.problems(texts)
+
+    def test_the_sentence_is_in_section_4_once(self):
+        """AC-5."""
+        arch = S.folded_between(self.base["architect"], "### 4. Risks and Coupling", "### 5. Testing Strategy")
+        self.assertEqual(arch.count(self.SENTENCE), 1)
+        self.assertEqual(" ".join(self.base["architect"].split()).count("says nothing of dependencies"), 1)
+
+    def test_the_sentence_negated_or_softened_is_found(self):
+        """AC-5."""
+        for label, new in (("something", "says something of dependencies under `Security:`"),
+                           ("may say", "may say something of dependencies under `Security:`"),
+                           ("may say nothing", "may say nothing of dependencies under `Security:`"),
+                           ("always", "always says that no dependency is added under `Security:`"),
+                           ("elsewhere", "says nothing of dependencies under `Risks:`")):
+            with self.subTest(change=label):
+                self.assertTrue(self.caught(lambda t: t.replace("says nothing of dependencies under `Security:`", new, 1)))
+
+    def test_the_sentence_moved_out_of_section_4_is_found(self):
+        """AC-5: into section 5, and into section 3."""
+        for anchor in ("### 5. Testing Strategy", "### 3. Data / Schema Changes"):
+            with self.subTest(anchor=anchor):
+                self.assertTrue(self.caught(lambda t: t.replace(" " + self.SENTENCE, "", 1).replace(anchor, anchor + " " + self.SENTENCE, 1)))
+
+    def test_the_sentence_with_its_condition_turned_round_is_found(self):
+        """AC-5: 'a plan that adds or changes a dependency says nothing of dependencies' keeps the needle and says the opposite."""
+        self.assertTrue(self.caught(lambda t: t.replace("A plan that adds or changes no dependency says nothing", "A plan that adds or changes a dependency says nothing", 1)))
+
+    # Accepted limit, today's behaviour: the clause after the needle ("not even that none is added") is held by
+    # nothing, so a plan could be told to write `Security: dependencies none` and the gate wouldn't notice.
+    def test_today_dropping_the_not_even_that_none_is_added_clause_goes_unseen(self):
+        self.assertEqual(self.caught(lambda t: t.replace(", not even that none is added", "", 1)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

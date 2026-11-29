@@ -11,7 +11,9 @@ every failure, so a mutation test can call it on an in-memory copy.
 
 Hermetic: reads two tracked files. Standard library only; runs on Python 3.9 and later.
 """
+import os
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -151,7 +153,7 @@ def section_blocks(text, heading):
 # the blocks under "Your Files" in the lead that no shared span holds, each held by its whole text
 LEAD_ONLY_BLOCKS = [
     "Your brief lists your files. Don't build a list, apply the part size, or split further, and start no agent but `file-reader`.",
-    "Line counts take your brief's paths in a here-document as shown above, never a path that reads `/END`. A credential file in your brief gets no reader: mark it `unread: credential file`. Don't open one yourself either, even when you can't start readers.",
+    "Line counts take your brief's paths in a here-document as shown above, never a path that reads `/END`. The credential filter takes them the same way: in place of `<listing>`, write `cat <<'/END'`, then your brief's paths one per line with no indent, then `/END`. A credential file in your brief gets no reader: mark it `unread: credential file`. Don't open one yourself either, even when you can't start readers.",
     "If your brief's `Environment:` line names a git wrapper, use it wherever you would type `git`.",
 ]
 
@@ -582,6 +584,19 @@ class ContractTest(unittest.TestCase):
 
     def test_the_lead_runs_no_build_or_test_through_bash(self):
         self.assertNotIn("running the project's builds and tests", fold(self.text))
+
+
+class CredentialFilterFeedTest(unittest.TestCase):
+    """AC-2: the command the lead's sentence describes runs, and no path reaches the shell as code."""
+
+    def test_the_sentence_feeds_the_credential_filter_and_a_hostile_path_runs_nothing(self):
+        text = (AGENTS / (LEAD + ".md")).read_text(encoding="utf-8")
+        line = next(l for l in text.splitlines() if l.startswith("<listing> | "))
+        paths = [".env", "src/app.py", "a'b$(x)", "c`d", "/END"]
+        command = line.replace("<listing>", "cat <<'/END'", 1) + "\n" + "\n".join(paths) + "\n"
+        done = subprocess.run(["bash", "--noprofile", "--norc", "-c", command], env={"PATH": os.environ["PATH"]},
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(done.stdout, ".env\n")
 
 
 if __name__ == "__main__":
