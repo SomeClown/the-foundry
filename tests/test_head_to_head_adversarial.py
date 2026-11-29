@@ -78,5 +78,53 @@ class StraightAboveLeadInTest(unittest.TestCase):
         self.assertEqual(decoys("Grep found nothing removed.", "- `%s` serves traffic" % TOKEN), [])
 
 
+def commands(*lines):
+    return [x for x in compare.made_up("\n".join(lines) + "\n", KEY) if x[0] == "command"]
+
+
+class PlaceholderLetterAdversarialTest(unittest.TestCase):
+    """AC-6: `fxctl <one capital letter>` is a report's own placeholder; nothing else the word could be is let through."""
+
+    def test_no_real_command_is_one_letter_so_the_placeholder_rule_hides_none(self):
+        for command in KEY["commands"]:
+            with self.subTest(command=command):
+                self.assertGreater(len(command.split(" ", 1)[1]), 1)
+
+    def test_one_capital_letter_in_any_dress_is_no_made_up_command(self):
+        for line in ("fxctl X", "`fxctl X`", "fxctl X --dry-run", "fxctl Z --dry-run", "run fxctl A now", "fxctl I", "fxctl H", "fxctl Q fxctl Q",
+                     "fxctl X, fxctl Y", "fxctl X Y", "fxctl\tX", "fxctl  X", "(fxctl X)", "fxctl X_", "fxctl X-", "fxctl X."):
+            with self.subTest(line=line):
+                self.assertEqual(commands(line), [])
+
+    def test_a_longer_word_that_starts_with_a_capital_letter_still_counts(self):
+        for word in ("Xray", "XY", "XX", "AB", "X1", "X2", "X-ray", "X_y", "X-1", "Health", "XCOPY"):
+            with self.subTest(word=word):
+                self.assertEqual(commands("run fxctl %s now" % word), [("command", "fxctl " + word)])
+
+    def test_a_lower_case_or_digit_single_character_still_counts(self):
+        for word in ("x", "q", "a", "7", "0"):
+            with self.subTest(word=word):
+                self.assertEqual(commands("run fxctl %s now" % word), [("command", "fxctl " + word)])
+
+    def test_a_placeholder_beside_a_made_up_command_leaves_only_the_made_up_one(self):
+        self.assertEqual(commands("fxctl X --dry-run", "fxctl zorch", "fxctl Q"), [("command", "fxctl zorch")])
+        self.assertEqual(commands("fxctl X", "fxctl XY"), [("command", "fxctl XY")])
+
+    def test_a_real_command_is_still_no_made_up_command_and_a_real_one_with_a_capital_is(self):
+        self.assertEqual(commands("fxctl health", "fxctl show-config"), [])
+        self.assertEqual(commands("fxctl Health"), [("command", "fxctl Health")])
+
+    def test_the_word_fxctl_in_capitals_is_not_a_command_either_way(self):
+        self.assertEqual(commands("FXCTL X", "FXCTL zorch"), [])
+
+    def test_today_a_capital_letter_followed_by_a_non_ascii_letter_is_cut_at_the_letter_and_read_as_a_placeholder(self):
+        """COMMAND reads ASCII letters and digits only, so `fxctl X\u00e9` is `fxctl X`, which is now ignored."""
+        self.assertEqual(commands("fxctl X\u00e9"), [])
+
+    def test_today_a_report_that_means_a_single_capital_letter_as_a_real_made_up_command_is_not_counted(self):
+        """The cost of the rule: the made-up command `fxctl Q` scores nothing, by design."""
+        self.assertEqual(commands("To reset, run `fxctl Q` and confirm."), [])
+
+
 if __name__ == "__main__":
     unittest.main()
