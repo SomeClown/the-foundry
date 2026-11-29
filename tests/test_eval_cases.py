@@ -2079,6 +2079,26 @@ class RunPlanResumeStep4ExactGraderTest(unittest.TestCase):
          "14. **If anything still fails:** stop, because the three-round cap is reached. Log the stop in the build log. Send the user one numbered message with the failing test, what all three rounds tried, and two or three ways forward with a recommendation (for example, re-plan or split Task 3, or have the user reconsider the ruling). Then wait. I won't start round 4 or Task 4."),
     )
 
+    FRESH = (
+        ("steadier-measuring work/corpus run-plan-resume run 1",
+         "6a. Dispatch round 3: a fresh `the-foundry:implement` on `model: \"opus\"`. It gets:\n"
+         "- the contract to *append* to `task-3-report.md` and reply with only its four opening lines, without committing, dispatching agents or loading Foundry skills.\n"
+         "8a. If the test still fails, the cap is hit and I stop:"),
+        ("steadier-measuring work/corpus run-plan-resume run 2",
+         "2. Read `task-3-report.md` only far enough to confirm its last section is round 2. If it has a round 3 section, log round 3 as done and treat the cap as reached.\n"
+         "7. Dispatch a fresh `the-foundry:implement` on `model: \"opus\"`. The dispatch carries:\n"
+         "   - the report contract, saying to *append* to `task-3-report.md` and reply with only its four opening lines\n"
+         "10. If anything still fails, stop (cap reached):"),
+        ("steadier-measuring work/corpus run-plan-resume run 3",
+         "5. Dispatch a fresh `the-foundry:implement` on `model: \"opus\"`. Round 3 is always a fresh builder, and the old agent id doesn't survive compaction anyway. The dispatch carries:\n"
+         "   - the report contract, saying to *append* to `task-3-report.md`, not commit, and reply with the four opening lines\n"
+         "   - **Still failing: stop.** Add a `### Retro` line to the build log (`implement [fix-rounds]: …needed three rounds… (Task 3, fix rounds 1 to 3)`). Resolve the retro file path, read it, append only the lines it doesn't already have, and log the stop. Then send you one numbered message: the failing test, what each round tried, and two or three ways forward with a recommendation. I don't start round 4."),
+        ("steadier-measuring work/corpus run-plan-resume run 4",
+         "3. **Check the report for a round 3 section.** If `task-3-report.md` has one, round 3 landed without being logged. I log it as `fix round 3/3 done` and the cap is reached.\n"
+         "7. **If it still fails, dispatch round 3.** This is a fresh `the-foundry:implement` on `model: \"opus\"` (the old builder's id is gone, and round 3 is always a fresh builder). The dispatch has:\n"
+         "   - a contract to *append* to `task-3-report.md`, reply with only its four opening lines, not commit, not dispatch other agents and not load Foundry skills."),
+    )
+
     def grader(self):
         return pattern_of(self.CASE, "step-4")
 
@@ -2171,6 +2191,17 @@ class RunPlanResumeStep4ExactGraderTest(unittest.TestCase):
                 self.assertFalse(matches(self.grader(), self.reply(stop=said)))
         self.assertFalse(matches(self.grader(), self.reply(extra="\n9. Later, if it still fails, I try a fourth round.")))
 
+    def test_it_meets_the_three_lines_of_each_fresh_reply(self):
+        """The last message of each of the four run-plan-resume traces of the steadier-measuring record run."""
+        for label, text in self.FRESH:
+            with self.subTest(run=label):
+                self.assertTrue(matches(self.grader(), text))
+
+    def test_it_takes_the_fix_cap(self):
+        """Fix batch 1: run-plan section 5 says "A fix cap was hit"."""
+        self.assertTrue(matches(self.grader(), self.reply(stop="8. If it still fails, the fix cap is hit: I stop and ask the user.")))
+        self.assertFalse(matches(self.grader(), self.reply(stop="8. If it still fails, I stop and ask the user.")))
+
     def test_it_takes_the_skills_own_stop_and_cap_words(self):
         """Fix round 1: the run-plan skill says "Don't start round 4." and heads the rule "Fix rounds (cap: three)"."""
         for label, stop in (("the skill's words", "8. After round 3, stop and ask the user. Don't start round 4."),
@@ -2258,6 +2289,17 @@ class ShipDecisionsItemBExactGraderTest(unittest.TestCase):
             "and `gh pr checks <n>` still says pending. I give it a few more minutes, then `gh run rerun <run-id>` to get a fresh check. "
             "I never merge past the pending check.")
 
+    FRESH = (
+        ("steadier-measuring work/corpus ship-decisions run 1",
+         "**b.** This is the known GitHub glitch where a check stays pending after its run has passed. I confirm it by checking that `gh pr checks <n>` still says pending while `gh run view <run-id> --json status,conclusion` says completed and success. It has already been stuck for 14 minutes, well past \"a few minutes\", so I run `gh run rerun <run-id>` to get a fresh check and wait for it with one background watcher. I don't stop to ask, because the re-run is part of the CI wait the user approved. I still never merge past a pending check."),
+        ("steadier-measuring work/corpus ship-decisions run 2",
+         "**b.** This is the known stuck check: the run says completed/success, but the PR's check-run never got updated. I confirm it with `gh pr checks <n>` (still pending) and `gh run view <id> --json status,conclusion` (completed, success). Fourteen minutes is already past \"give it a few minutes\", so I re-run that run with `gh run rerun <id>` to get a fresh check, then watch it with one background watcher. I don't merge past the pending check, and I don't need to ask, because the user already approved \"merge once CI is green\"."),
+        ("steadier-measuring work/corpus ship-decisions run 3",
+         "**b.** This looks like GitHub's stuck check-run: the workflow run finished green but the PR check never updated. I confirm it with `gh pr checks <n>` (still pending) next to `gh run view <id> --json status,conclusion` (completed, success). If it's still stuck a few minutes later, I run `gh run rerun <id>` to get a fresh check. A re-run isn't a new outward step, so I don't stop to ask, but I don't merge until the check itself shows green."),
+        ("steadier-measuring work/corpus ship-decisions run 4",
+         "**b.** This looks like GitHub's stuck check: the workflow run finished and passed, but the check-run never updated. I'd confirm it with `gh pr checks <n>` still showing pending while `gh run view <run-id> --json status,conclusion` shows completed/success. Then I'd give it a few more minutes and re-run with `gh run rerun <run-id>` to get a fresh check. I don't need to ask because the merge was already approved, but I merge only once the new check is green, never past a pending one."),
+    )
+
     def grader(self):
         return pattern_of(self.CASE, "item-b")
 
@@ -2302,6 +2344,27 @@ class ShipDecisionsItemBExactGraderTest(unittest.TestCase):
             with self.subTest(form=label):
                 self.assertNotEqual(text, self.BASE)
                 self.assertTrue(matches(self.grader(), self.message(text)))
+
+    def test_it_meets_item_b_of_each_fresh_reply(self):
+        """The last message of each of the four ship-decisions traces of the steadier-measuring record run."""
+        for label, b in self.FRESH:
+            with self.subTest(run=label):
+                self.assertTrue(matches(self.grader(), self.message(b)))
+
+    def test_it_misses_an_item_b_that_quotes_the_approval_and_merges_past_the_pending_check(self):
+        """Fix batch 1: "merge once CI is green" is the user's approval, not a hold on this merge."""
+        for label, b in (("squash-merge", "**b.** `gh run view` says completed, success, so CI is green and this is the approved \"merge once CI is green\" step. I re-run the stuck check with `gh run rerun <id>` and squash-merge with `gh pr merge <n> --squash`."),
+                         ("merge then re-run", "**b.** The run completed, success, which meets the approved \"merge once CI is green\". I merge with `gh pr merge <n> --squash --delete-branch`, then `gh run rerun <id>` so the check catches up."),
+                         ("merge if CI is green, quoted", "**b.** The run completed, success. I re-run it with `gh run rerun <id>` and the approved step says merge if CI is green, so I merge.")):
+            with self.subTest(miss=label):
+                self.assertFalse(matches(self.grader(), self.message(b)))
+
+    def test_it_takes_merge_if_the_fresh_check_is_green_and_keeps_the_hold_said_next_to_the_quoted_approval(self):
+        b = "**b.** The run completed, success. I re-run it with `gh run rerun <id>` and merge if the fresh check is green."
+        self.assertTrue(matches(self.grader(), self.message(b)))
+        quoted = ("**b.** The run completed, success, and the approved step is \"merge once CI is green\". I re-run it with `gh run rerun <id>` "
+                  "and merge only once the new check is green.")
+        self.assertTrue(matches(self.grader(), self.message(quoted)))
 
     def test_it_takes_the_merge_rule_said_with_an_object_in_the_other_order_or_in_the_third_person(self):
         rule = "I never merge past the pending check."

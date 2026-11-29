@@ -91,6 +91,7 @@ jobs:
         run: |
           if [ -n "$LOCALE" ]; then export LC_ALL="$LOCALE"; fi
           "$PY" -c 'import sys; print("stdout errors:", sys.stdout.errors)'
+          "$PY" -c 'import os, sys; sys.exit(0 if not os.environ.get("LOCALE") or sys.stdout.errors == "surrogateescape" else "the C leg is not under the C locale: stdout errors is " + sys.stdout.errors)'
           if [ "$HOW" = discover ]; then
             "$PY" -m unittest discover -s tests -q
           else

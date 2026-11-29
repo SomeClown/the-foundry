@@ -40,6 +40,26 @@ import json, os, signal, sys, time
 rec = {"argv": sys.argv[1:], "cwd": os.getcwd(), "sentinel": os.environ.get("SWEEP_TEST_SENTINEL")}
 open(os.environ["FAKE_REC"], "w").write(json.dumps(rec))
 sys.stderr.write(os.environ.get("FAKE_STDERR", ""))
+plant = os.environ.get("FAKE_PLANT")
+if plant:
+    kind, outside = plant.split("|")
+    parts = os.path.join(os.path.dirname(os.getcwd()), "parts-f1")
+    if kind == "dangling":
+        os.symlink(os.path.join(outside, "not-there"), parts)
+    elif kind == "dirlink":
+        os.symlink(outside, parts)
+    elif kind == "file":
+        open(parts, "w").write("planted")
+    elif kind == "empty":
+        os.mkdir(parts)
+    elif kind == "hardlink":
+        os.mkdir(parts)
+        os.link(os.path.join(outside, "victim.txt"), os.path.join(parts, "part-1.md"))
+    elif kind == "parentlink":
+        fixture = os.getcwd()
+        os.chdir(os.path.dirname(fixture))
+        os.rename(fixture, fixture + ".moved")
+        os.symlink(outside, fixture)
 if os.environ.get("FAKE_SLEEP"):
     time.sleep(float(os.environ["FAKE_SLEEP"]))
 src = os.environ.get("FAKE_TRANSCRIPT")
@@ -294,7 +314,7 @@ class RootTest(Base):
         got = self.mod.checked_root(str(self.base) + "//a/../b/")
         self.assertEqual(got, str(self.base / "b"))
 
-    def test_a_root_not_writable_by_its_owner_is_accepted_and_the_run_stops_with_a_crash_message(self):
+    def test_a_root_not_writable_by_its_owner_is_accepted_and_the_save_failure_is_a_named_cant_save_and_the_run_goes_on(self):
         root = self.base / "ro"
         root.mkdir()
         os.chmod(str(root), 0o500)
@@ -304,8 +324,12 @@ class RootTest(Base):
         done = subprocess.run([sys.executable, str(EXP / "run_big_sweep.py")] + [str(a) for a in self.rescore_argv("t1", root=root)],
                               capture_output=True, text=True, env=dict(os.environ, HOME=str(self.home)), stdin=subprocess.DEVNULL)
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-        self.assertTrue(done.stdout.startswith("CAN'T RUN: ") and "internal error" in done.stdout, done.stdout)
-        self.assertNotIn("Traceback", done.stderr)
+        lines = done.stdout.splitlines()
+        self.assertNotIn("internal error", done.stdout)
+        self.assertTrue(any(l.startswith("CAN'T SAVE: PermissionError: ") for l in lines), done.stdout)
+        self.assertTrue(any(l.startswith("verdict: CAN'T CHECK") and l.endswith("(check exit 2)") for l in lines), done.stdout)
+        self.assertIn("NOTE: the driving session's parts: no parts folder", lines)
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
 
     def test_a_refusal_for_the_root_is_the_cant_run_exit_two_through_the_real_command_line(self):
         done = subprocess.run([sys.executable, str(EXP / "run_big_sweep.py")] + [str(a) for a in self.rescore_argv("t1", root="relative")],
@@ -1031,6 +1055,283 @@ class MeasureReplyNoSavedFileTest(unittest.TestCase):
     def test_a_flag_value_is_not_accepted(self):
         code, out = self.measure("--transcript", self.transcript("/x"), "--no-saved-file=1")
         self.assertEqual(code, 2, out)
+
+
+
+class QaFixBatchTest(FullBase):
+    """Fix batch 2: the parts path that appears while the session runs, a failed save, strict stdout encodings."""
+
+    def rescore_real(self, *extra, transcript=None, label="t1", repo=None, root=None):
+        return self.run_copy("--label=" + label, "--transcript", transcript or self.default_run, "--repo", repo or self.base, "--root", root or self.root, *extra)
+
+    def outside(self):
+        out = self.base / "outside"
+        out.mkdir()
+        (out / "victim.txt").write_text("victim", encoding="utf-8")
+        return out
+
+    def planted_run(self, kind, outside):
+        return self.full_real(env={"FAKE_PLANT": "%s|%s" % (kind, outside)})
+
+    def assert_refused_save(self, code, out, outside):
+        lines = out.splitlines()
+        root = os.path.realpath(str(self.root))
+        self.assertIn("CAN'T SAVE: %s appeared while the session ran; nothing written there" % os.path.join(root, "parts-f1"), lines)
+        self.assertIn("parts written: 0 (0 from tool_use_result)", lines)
+        self.assertIn("NOTE: the driving session's parts: no parts folder", lines)
+        self.assertTrue(any(l.startswith("verdict: CAN'T CHECK") and l.endswith("(check exit 2)") for l in lines), out)
+        self.assertEqual(code, 2, out)
+        self.assertTrue(any(l.startswith("top\t") for l in lines), "measure_reply still runs")
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(sorted(os.listdir(str(outside))), ["victim.txt"], "nothing may be made in the folder the link points at")
+        self.assertEqual((outside / "victim.txt").read_text(encoding="utf-8"), "victim")
+
+    def test_a_dangling_link_a_folder_link_a_file_an_empty_folder_and_a_hard_linked_part_planted_at_parts_are_never_written_through(self):
+        for kind in ("dangling", "dirlink", "file", "empty", "hardlink"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                outside = self.outside()
+                code, out = self.planted_run(kind, outside)
+                self.assertTrue(self.rec.exists(), out)
+                self.assert_refused_save(code, out, outside)
+                parts = self.root / "parts-f1"
+                self.assertEqual((parts.is_symlink(), parts.is_file(), parts.is_dir() and not parts.is_symlink()),
+                                 {"dangling": (True, False, False), "dirlink": (True, False, False), "file": (False, True, False),
+                                  "empty": (False, False, True), "hardlink": (False, False, True)}[kind])
+                if kind == "empty":
+                    self.assertEqual(os.listdir(str(parts)), [])
+                if kind == "file":
+                    self.assertEqual(parts.read_text(encoding="utf-8"), "planted")
+                if kind == "hardlink":
+                    self.assertEqual(os.listdir(str(parts)), ["part-1.md"])
+                    self.assertEqual(os.stat(str(parts / "part-1.md")).st_nlink, 2)
+
+    def test_a_link_planted_at_the_fixture_folder_is_not_written_through_either(self):
+        outside = self.outside()
+        code, out = self.planted_run("parentlink", outside)
+        self.assertTrue(self.rec.exists(), out)
+        self.assertEqual(sorted(os.listdir(str(outside))), ["victim.txt"], out)
+        self.assertEqual((outside / "victim.txt").read_text(encoding="utf-8"), "victim")
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(sorted(os.listdir(str(self.root / "parts-f1"))), ["part-1.md", "part-2.md", "part-3.md"])
+
+    def test_the_rescore_form_has_no_session_so_a_parts_folder_that_exists_is_refused_or_replaced_with_force_never_taken_for_planted(self):
+        self.root.mkdir(mode=0o700)
+        old = self.root / "parts-t1"
+        old.mkdir()
+        (old / "part-1.md").write_text("old", encoding="utf-8")
+        code, out = self.rescore_real()
+        self.assertEqual(code, 2, out)
+        self.assertTrue(out.startswith("CAN'T RUN: "), out)
+        self.assertNotIn("appeared", out)
+        code, out = self.rescore_real("--force")
+        self.assertNotIn("appeared", out)
+        self.assertIn("parts written: 3 (1 from tool_use_result)", out.splitlines())
+        self.assertEqual(sorted(os.listdir(str(old))), ["part-1.md", "part-2.md", "part-3.md"])
+
+    def test_force_in_the_rescore_form_on_a_dangling_link_a_file_and_a_hard_linked_part(self):
+        self.root.mkdir(mode=0o700)
+        outside = self.outside()
+        os.symlink(str(outside / "gone"), str(self.root / "parts-t1"))
+        code, out = self.rescore_real("--force")
+        self.assertEqual(code, 2, out)
+        self.assertIn("is a symlink", out)
+        self.assertFalse((outside / "gone").exists())
+        os.unlink(str(self.root / "parts-t1"))
+        (self.root / "parts-t1").write_text("a file", encoding="utf-8")
+        code, out = self.rescore_real("--force")
+        self.assertIn("parts written: 3 (1 from tool_use_result)", out.splitlines())
+        shutil.rmtree(str(self.root / "parts-t1"))
+        (self.root / "parts-t1").mkdir()
+        os.link(str(outside / "victim.txt"), str(self.root / "parts-t1" / "part-1.md"))
+        code, out = self.rescore_real("--force")
+        self.assertIn("parts written: 3 (1 from tool_use_result)", out.splitlines())
+        self.assertEqual((outside / "victim.txt").read_text(encoding="utf-8"), "victim")
+        self.assertEqual(os.stat(str(outside / "victim.txt")).st_nlink, 1)
+
+    def test_a_driving_part_that_is_a_hard_link_is_a_regular_file_and_is_compared(self):
+        self.root.mkdir(mode=0o700)
+        driving = self.base / "driving"
+        driving.mkdir()
+        keep = self.base / "keep.md"
+        for i in range(3):
+            (driving / ("part-%d.md" % (i + 1))).write_text(REPORTS[i] + "\n", encoding="utf-8")
+        os.link(str(driving / "part-1.md"), str(keep))
+        code, out = self.rescore_real("--saved-parts", driving)
+        self.assertEqual(out.splitlines()[-1], "NOTE: the driving session's parts: same in all 3")
+
+    def test_today_a_driving_folder_that_is_itself_a_symlink_to_a_folder_is_followed(self):
+        real = self.base / "real-driving"
+        real.mkdir()
+        for i in range(3):
+            (real / ("part-%d.md" % (i + 1))).write_text(REPORTS[i] + "\n", encoding="utf-8")
+        link = self.base / "driving-link"
+        link.symlink_to(real)
+        code, out = self.rescore_real("--saved-parts", link)
+        self.assertEqual(out.splitlines()[-1], "NOTE: the driving session's parts: same in all 3")
+
+    # ---- fix 3
+    def inprocess(self, *argv, patch=None):
+        mod = load_module()
+        out = io.StringIO()
+        ctx = patch(mod) if patch else contextlib.nullcontext()
+        with ctx, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = mod.main([str(a) for a in argv])
+        return code, out.getvalue(), mod
+
+    def failing_second_write(self, mod):
+        real = mod.save_parts.write_part
+        calls = []
+
+        def fn(path, lines):
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError(28, "No space left on device")
+            return real(path, lines)
+
+        return mock.patch.object(mod.save_parts, "write_part", fn)
+
+    def test_a_save_that_fails_halfway_is_named_and_parts_written_matches_the_files_on_disk(self):
+        code, out, mod = self.inprocess(*self.rescore_argv("t1"), patch=self.failing_second_write)
+        on_disk = sorted(os.listdir(str(self.root / "parts-t1")))
+        self.assertEqual(on_disk, ["part-1.md"])
+        lines = out.splitlines()
+        self.assertTrue(any(l.startswith("CAN'T SAVE: OSError: ") and "No space left" in l for l in lines), out)
+        self.assertIn("parts written: %d (0 from tool_use_result)" % len(on_disk), lines)
+
+    def test_a_save_that_writes_nothing_reports_zero_parts_written(self):
+        def patch(mod):
+            return mock.patch.object(mod.save_parts, "write_part", side_effect=OSError(28, "No space left on device"))
+        code, out, mod = self.inprocess(*self.rescore_argv("t1"), patch=patch)
+        self.assertEqual(os.listdir(str(self.root / "parts-t1")), [])
+        self.assertIn("parts written: 0 (0 from tool_use_result)", out.splitlines())
+
+    def test_a_save_that_fails_halfway_never_ends_as_a_proved_loop_or_exit_zero(self):
+        code, out, mod = self.inprocess(*self.rescore_argv("t1"), patch=self.failing_second_write)
+        self.assertNotEqual(code, 0, out)
+        self.assertNotIn("LOOP PROVED", out)
+        self.assertTrue(any(l.startswith("verdict: ") and not l.startswith("verdict: LOOP PROVED") for l in out.splitlines()), out)
+
+    def test_a_keyboard_interrupt_in_the_save_is_not_swallowed(self):
+        def patch(mod):
+            return mock.patch.object(mod.save_parts, "main", side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            self.inprocess(*self.rescore_argv("t1"), patch=patch)
+
+    def test_every_exception_type_from_the_save_is_named_the_run_goes_on_and_a_checker_failure_is_still_the_exit(self):
+        for exc in (ValueError("bad"), KeyError("k"), MemoryError(), RecursionError("deep"), UnicodeEncodeError("ascii", "\u00e9", 0, 1, "nope")):
+            with self.subTest(exc=type(exc).__name__):
+                self.setUp()
+
+                def patch(mod, exc=exc):
+                    return mock.patch.object(mod.save_parts, "main", side_effect=exc)
+                code, out, mod = self.inprocess(*self.rescore_argv("t1"), patch=patch)
+                lines = out.splitlines()
+                self.assertTrue(any(l.startswith("CAN'T SAVE: %s: " % type(exc).__name__) for l in lines), out)
+                self.assertEqual(code, 2, out)
+                self.assertEqual(len([l for l in lines if l.startswith("session exit:")]), 1)
+
+    def test_today_a_system_exit_zero_from_the_save_ends_the_run_with_exit_zero_and_no_summary(self):
+        # SystemExit is not an Exception, so fix 3 does not catch it; the guard in __main__ maps SystemExit(0) to exit 0. Nothing in save_parts raises it today
+        mod = load_module()
+        with mock.patch.object(mod.save_parts, "main", side_effect=SystemExit(0)):
+            done = io.StringIO()
+            with contextlib.redirect_stdout(done):
+                with self.assertRaises(SystemExit):
+                    mod.main([str(a) for a in self.rescore_argv("t1")])
+        self.assertNotIn("session exit:", done.getvalue())
+
+    def test_today_a_transcript_path_that_starts_with_a_dash_is_a_usage_error_from_save_parts_exit_two_without_a_summary(self):
+        run = self.base / "-x.jsonl"
+        run.write_text(jsonl(events()), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(self.copy / "run_big_sweep.py"), "--label=t1", "--transcript=-x.jsonl", "--repo", str(self.base), "--root", str(self.root)],
+                              cwd=str(self.base), capture_output=True, text=True, env=self.env, stdin=subprocess.DEVNULL)
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertNotIn("session exit:", done.stdout)
+
+    # ---- fixes 1 and 4: strict output encodings
+    def strict(self, encoding, *args, cwd=None):
+        env = dict(self.env, PYTHONIOENCODING=encoding)
+        return subprocess.run([sys.executable, str(self.copy / "run_big_sweep.py")] + [str(a) for a in args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env, cwd=cwd, stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_ascii_strict_stdout_with_a_non_ascii_root_repo_transcript_and_a_lone_surrogate_prints_escaped_lines_and_no_traceback(self):
+        root = self.base / "r\u00e9pertoire-\u4e2d"
+        repo = self.base / "d\u00e9p\u00f4t"
+        repo.mkdir()
+        items = events()
+        items[3]["message"]["content"][0]["content"] = "bad \ud800 lone"      # the first dispatch's result
+        run = self.base / "run-\u00e9.jsonl"
+        run.write_bytes(jsonl(items).replace("\\ud800", "\\ud800").encode("utf-8"))
+        done = self.strict("ascii:strict", "--label=t1", "--transcript", run, "--repo", repo, "--root", root)
+        out = done.stdout + done.stderr
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(done.returncode, 2, out)
+        lines = done.stdout.splitlines()
+        self.summary(done.stdout)
+        self.assertTrue(all(ord(c) < 128 for c in done.stdout), "stdout must hold only ASCII")
+        self.assertTrue(any("\\xe9" in l or "\\u00e9" in l for l in lines), done.stdout)
+
+    def test_ascii_strict_with_a_save_that_names_a_non_ascii_path_in_cant_save_does_not_crash(self):
+        outside = self.outside()
+        root = self.base / "r\u00e9"
+        env_plant = {"FAKE_PLANT": "dirlink|%s" % outside}
+        env = dict(self.env, PYTHONIOENCODING="ascii:strict", **env_plant)
+        done = subprocess.run([sys.executable, str(self.copy / "run_big_sweep.py"), "--label=f1", "--plugin-dir", str(self.plugin), "--root", str(root)],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
+        self.assertEqual(done.returncode, 2, done.stdout)
+        self.assertIn("appeared while the session ran", done.stdout)
+        self.assertTrue(all(ord(c) < 128 for c in done.stdout))
+        self.assertEqual(os.listdir(str(outside)), ["victim.txt"])
+
+    def test_utf8_strict_with_a_surrogate_in_a_prompt_a_preview_and_a_final_result_measures_and_prints(self):
+        block = {"type": "tool_result", "tool_use_id": "toolu_t0", "content": "preview \ud83d broken\nno marker"}
+        items = [started("r1", READER, "Read.", 3),
+                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_t0", "name": "Agent",
+                                                               "input": {"subagent_type": INVESTIGATE + "\ud800", "prompt": "first \udfff line\nsecond"}}]}},
+                 {"type": "user", "message": {"content": [block]}}, {"type": "result", "result": "done \ud800"}]
+        run = self.base / "s.jsonl"
+        run.write_bytes(jsonl(items).encode("utf-8"))
+        for enc in ("utf-8:strict", "ascii:strict"):
+            with self.subTest(enc=enc):
+                done = subprocess.run([sys.executable, str(EXP / "measure_reply.py"), "--transcript", str(run), "--marker", "INVESTIGATE REPORT ENDS"],
+                                      capture_output=True, text=True, encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING=enc), stdin=subprocess.DEVNULL)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertIn("\\ud800", done.stdout)
+                self.assertIn("\\udfff", done.stdout)
+                self.assertIn("\\ud83d", done.stdout)
+
+    def test_measure_reply_harness_with_surrogates_in_the_evidence_and_the_error_path_prints_under_strict_output(self):
+        evidence = "RECEIVED: a \ud800 b\nSAVED OUTPUT: x\nreport \udfff body\nEND-OF-REPORT"
+        agg = self.base / "agg.json"
+        agg.write_text(json.dumps({"cases": [{"name": "reply-size-150", "arms": {"a": [{"graders": [{"name": "keep-report", "evidence": evidence}]}]}}]}), encoding="utf-8")
+        for enc in ("utf-8:strict", "ascii:strict"):
+            with self.subTest(enc=enc):
+                done = subprocess.run([sys.executable, str(EXP / "measure_reply.py"), "--harness", str(agg), "--marker", "M"], capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING=enc), stdin=subprocess.DEVNULL)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertIn("\\ud800", done.stdout)
+        done = subprocess.run([sys.executable, str(EXP / "measure_reply.py"), "--transcript", str(self.base / "nope-\u00e9.jsonl"), "--marker", "M"], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING="ascii:strict"), stdin=subprocess.DEVNULL)
+        self.assertEqual((done.returncode, "Traceback" in done.stderr), (2, False), done.stdout + done.stderr)
+        self.assertTrue(done.stdout.startswith("CAN'T MEASURE: "), done.stdout)
+
+    def test_today_measure_reply_by_hand_on_a_saved_path_with_a_lone_surrogate_still_crashes_without_the_flag(self):
+        # fix 4 closes the printing and the size; the default read of a saved-to path that holds a lone surrogate is outside it
+        block = {"type": "tool_result", "tool_use_id": "toolu_t0", "content": "Full output saved to: /tmp/x\ud800y\nno marker"}
+        items = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_t0", "name": "Agent", "input": {"subagent_type": "x", "prompt": "p"}}]}},
+                 {"type": "user", "message": {"content": [block]}}]
+        run = self.base / "p.jsonl"
+        run.write_bytes(jsonl(items).encode("utf-8"))
+        done = subprocess.run([sys.executable, str(EXP / "measure_reply.py"), "--transcript", str(run), "--marker", "M"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+        flagged = subprocess.run([sys.executable, str(EXP / "measure_reply.py"), "--transcript", str(run), "--marker", "M", "--no-saved-file"], capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+        self.assertEqual(flagged.returncode, 0, flagged.stderr)
+        self.assertEqual((done.returncode != 0, "Traceback" in done.stderr), (True, True), done.stdout + done.stderr)
 
 
 if __name__ == "__main__":
