@@ -13,6 +13,8 @@ Reads DIR/part-<n>.md in number order and checks, against the key and the fixtur
                     (listed as the agent lists them, a line break in a path as `\\x01`)
   6. coverage       the Mode, Files listed, Areas read, Areas not read and Whole repo lines, looked up after the report's
                     last "8. Coverage" heading
+                    ("Areas read:" may also end a line after a sentence, with a NOTE:, never a failure; not on a line
+                    that starts with a bullet, markup, a table pipe or a numbered-list marker)
   7. facts          every key fact is found, and no decoy appears in any part; a fact is found in the part whose areas
                     read its file
   8. part size      only with --part-size N: the stated counts of each part's "Areas read:" lines add up to at most N;
@@ -26,7 +28,9 @@ Reads DIR/part-<n>.md in number order and checks, against the key and the fixtur
                     the part's own re-dispatched count covers it, or a restarted lead explains it), each later top-level
                     `investigate` dispatch is CONTINUE SWEEP plus the previous part's block as saved, and (a NOTE:, never
                     a failure) no two area leads ran at the same time; and each part file is the report its top-level
-                    `investigate` returned (blank lines and trailing whitespace aside), one result per part file
+                    `investigate` returned (blank lines and trailing whitespace aside), one result per part file; a reader
+                    whose brief names a path outside the repo's root (and not tracked) is counted for the readable file its summary's Path: line
+                    gives when the brief's path ends with "/" plus that path (with a NOTE:, never a failure)
 
 Also prints a NOTE: line, never a failure, for a later part that names an untracked path (only part 1 lists them).
 Parses `(root)` in backticks, a folder-and-(direct) pair inside one pair of backticks, and a `Whole repo:` folder in backticks.
@@ -55,6 +59,9 @@ LAST_LINE = "INVESTIGATE REPORT ENDS"
 SWEEP_RE = re.compile(r"^SWEEP IN PARTS: (\d+) areas not read$")
 CONTINUE_SENTENCE = ("To read the rest, dispatch `investigate` again. The brief is `CONTINUE SWEEP` on its first line, "
                      "then every line from `Project:` to `END OF BLOCK`, copied as it stands.")
+# a line that starts with a bullet, a quote or heading mark, a table pipe or a numbered-list marker (digits, then . or ) and a space) is markup, never a sentence
+AFTER_SENTENCE_RE = re.compile(r"^(?!\d+[.)]\s)[^-*+>#|\x60].*[.!?]\s+Areas read:$")
+SUMMARY_PATH_RE = re.compile(r"^[ \t>*+-]*[*_`]*Path[*_`]*:[*_`]*[ \t]*[*_`]*([^\s`*]\S*?)[*`]*(?:\s|$)", re.M)
 AREA_RE = re.compile(r"^- ([^:]+?): (.+) \((\d+) files\)$")
 DIR_PIECE = r"`(?P<d>[^`]+/)(?:`(?: \((?P<direct>direct)\))?| \((?P<inner>direct)\)`)"
 PIECE_RE = re.compile(
@@ -432,6 +439,8 @@ def check_transcript(events, repo, tracked, layout, infos, fails, notes):
 
     dispatched = {}   # relative path -> [task ids]
     unreadable = []
+    redirected = []
+    tracked_set = set(tracked)
     for task_id, (_number, e) in started.items():
         if e.get("subagent_type") != READER:
             continue
@@ -439,12 +448,25 @@ def check_transcript(events, repo, tracked, layout, infos, fails, notes):
         # the brief's own first line, Read `<path>`, is the dispatch; the summary's "Path:" line (bold, backticked or in a bullet or not) only when the brief has none
         brief = e.get("prompt") if isinstance(e.get("prompt"), str) else ""
         summary = note.get("summary") if isinstance(note.get("summary"), str) else ""
-        m = re.match(r"\s*Read `([^`\n]+)`", brief) \
-            or re.search(r"^[ \t>*+-]*[*_`]*Path[*_`]*:[*_`]*[ \t]*[*_`]*([^\s`*]\S*?)[*`]*(?:\s|$)", summary, re.M)
+        m = re.match(r"\s*Read `([^`\n]+)`", brief)
+        named = m.group(1).strip().strip("`") if m else None
+        # a brief path that is not in the repo but ends in a readable file the reader reported reading counts for that file
+        # only a path outside the repo's own root is redirected; one under the root names a file of this repo, tracked or not
+        if m and relative(named) == named and named.encode("utf-8", "replace") not in tracked_set:
+            reported = SUMMARY_PATH_RE.search(summary)
+            target = relative(reported.group(1).strip().strip("`")) if reported else None
+            if target in readable and named.endswith("/" + target):
+                dispatched.setdefault(target, []).append(task_id)
+                redirected.append(target)
+                continue
+        m = m or SUMMARY_PATH_RE.search(summary)
         if not m:
             unreadable.append(task_id)
             continue
         dispatched.setdefault(relative(m.group(1).strip().strip("`")), []).append(task_id)
+    if redirected:
+        notes.append("NOTE: transcript: %d reader briefs named a path not in the repo that ends in a readable file the reader reported reading; counted for that file: %s"
+                     % (len(redirected), short(sorted(redirected))))
     if unreadable:
         fails.append("transcript: %d reader tasks name no path (task ids %s)" % (len(unreadable), short([str(t) for t in unreadable])))
     never = sorted(readable - set(dispatched))
@@ -563,6 +585,7 @@ def main(argv):
         fails.append("count: expected part-1.md to part-%d.md with no gaps, found numbers %s" % (len(numbers), numbers))
 
     infos = []       # per part: dict
+    after_sentence = []   # notes for a part whose "Areas read:" label ends a sentence's line
     validated = {}   # area line text -> first place seen
     area_total = 0
     for number, name, text, lines in parts:
@@ -578,6 +601,11 @@ def main(argv):
         if not has_heading:
             fails.append("%s: no '%s' heading line (a line starting with # that holds it), so the Coverage lines are looked up from the end of the block" % (name, COVERAGE_HEADING))
         idx, _ = find_line(lines, info["cov"], re.compile(r"^Areas read:$"))
+        if idx is None:
+            idx, _ = find_line(lines, info["cov"], AFTER_SENTENCE_RE)
+            if idx is not None:
+                after_sentence.append("NOTE: %s: 'Areas read:' ends line %d after a sentence instead of standing on its own line; the area lines under it were read"
+                                      % (name, idx + 1))
         if idx is None:
             fails.append("%s: no 'Areas read:' line in Coverage" % name)
         else:
@@ -758,7 +786,7 @@ def main(argv):
                          % (read_got, read_expected, layout["after_whole_folder_skips"], skips_expected))
 
     # part size
-    notes = list(later_named)
+    notes = after_sentence + list(later_named)
     sizes = []
     if args.part_size is not None:
         counted = [(i, stated_counts(i["read"])) for i in infos if i["shape"] is not None and i["read"]]

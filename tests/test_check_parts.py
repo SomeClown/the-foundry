@@ -4256,6 +4256,170 @@ class LineBreakNamesTest(unittest.TestCase):
         self.assertIn(b"a\n/END\ntouch PWNED3\nx", got)   # a raw path with its line breaks: the shape the fix removes from the listing
 
 
+class AreasReadAfterSentenceTest(Base):
+    """AC-7: an 'Areas read:' label that ends a sentence's line is taken, with a NOTE; a decorated or bulleted label is not."""
+
+    def setUp(self):
+        self.parts = build_parts(base_areas())
+
+    def with_label(self, label):
+        return edit(self.parts, "part-1.md", "\nAreas read:\n", "\n%s\n" % label)
+
+    def test_a_label_ending_a_skipped_sentence_is_proved_with_a_note_naming_the_line(self):
+        # AC-7
+        parts = self.with_label("Skipped: 5 by rule. Areas read:")
+        line = parts["part-1.md"].split("\n").index("Skipped: 5 by rule. Areas read:") + 1
+        out = self.assertProved(parts)
+        self.assertEqual(note_lines(out), ["NOTE: part-1.md: 'Areas read:' ends line %d after a sentence instead of standing on its own line; "
+                                           "the area lines under it were read" % line])
+
+    def test_the_note_comes_before_the_later_part_note(self):
+        # AC-7
+        parts = with_prose(self.with_label("Skipped: 5 by rule. Areas read:"), "part-2.md", "- The untracked notes/scratch.md was not read.")
+        out = self.assertProved(parts)
+        notes = note_lines(out)
+        self.assertEqual(len(notes), 2, out)
+        self.assertTrue(notes[0].startswith("NOTE: part-1.md: 'Areas read:' ends line"), notes)
+        self.assertTrue(notes[1].startswith("NOTE: part-2.md names an untracked path"), notes)
+
+    def test_a_proved_run_with_the_label_on_its_own_line_prints_no_such_note(self):
+        # AC-7
+        self.assertEqual(note_lines(self.assertProved(self.parts)), [])
+
+    def test_a_label_still_fails_when_it_is_bulleted_bold_or_differently_cased_or_follows_no_sentence_end(self):
+        # AC-7
+        for label in ("- Areas read:", "**Areas read:**", "Areas Read:", "Skipped: x Areas read:", "> Skipped: x. Areas read:",
+                      "- Skipped: x. Areas read:", "Skipped: x: Areas read:", "Skipped (x) Areas read:"):
+            with self.subTest(label=label):
+                out = self.assertFails(self.with_label(label), r"part-1\.md: no 'Areas read:' line in Coverage")
+                self.assertEqual(note_lines(out), [], out)
+
+
+    def test_a_numbered_item_or_a_table_row_ending_in_the_label_is_refused(self):
+        # AC-7: a numbered-list marker's full stop is not a sentence end, and a table pipe is markup
+        for label in ("1. Areas read:", "1. Skipped: 5. Areas read:", "2) Skipped: 5. Areas read:", "| cell. Areas read:"):
+            with self.subTest(label=label):
+                out = self.assertFails(self.with_label(label), r"part-1\.md: no 'Areas read:' line in Coverage")
+                self.assertEqual(note_lines(out), [], out)
+
+    def test_a_sentence_that_starts_with_a_number_still_ends_in_the_label(self):
+        # AC-7: digits that are not a list marker don't refuse the line
+        self.assertProved(self.with_label("5 files skipped by rule. Areas read:"))
+
+
+class ReaderBriefTailTest(TranscriptBase):
+    """AC-8: a reader whose brief names a path that is not in the repo is counted for the readable file its summary reports,
+    when the brief's path ends with that path."""
+
+    FILE = "cli/cmd_booth.py"
+    NOTE = ("NOTE: transcript: %d reader briefs named a path not in the repo that ends in a readable file the reader reported reading; "
+            "counted for that file: %s")
+
+    def brief(self, brief_path, summary_path=None, rel=None):
+        """Events where the reader of rel (default FILE) has a Read line for brief_path and a Path: line for summary_path (default: the right path)."""
+        rel = rel or self.FILE
+        events = self.events()
+        tid = find_reader(events, rel)[0]
+        for e in events:
+            if e.get("task_id") != tid:
+                continue
+            if e["subtype"] == "task_started":
+                e["prompt"] = "Read `%s`.\nProject: tollway, a toy." % brief_path
+            else:
+                e["summary"] = "Path: %s\nLines read: 1-5 of 5" % (summary_path or "%s/%s" % (Fixture.repo, rel))
+        return events
+
+    def test_a_wrong_prefix_with_the_right_tail_is_counted_with_a_note(self):
+        # AC-8
+        out = self.assertTranscriptProved(self.run_t(self.brief("/elsewhere/checkout/" + self.FILE)))
+        self.assertIn(self.NOTE % (1, self.FILE), out.splitlines())
+        self.assertTrue(out.splitlines()[1].endswith(SUMMARY_READERS), out)
+
+    def test_two_such_briefs_are_counted_in_one_note_naming_both_sorted(self):
+        # AC-8
+        events = self.brief("/elsewhere/" + self.FILE)
+        other = "api/accounts/account.py"
+        tid = find_reader(events, other)[0]
+        for e in events:
+            if e.get("task_id") == tid and e["subtype"] == "task_started":
+                e["prompt"] = "Read `/elsewhere/%s`.\nx" % other
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertIn(self.NOTE % (2, "api/accounts/account.py, cli/cmd_booth.py"), out.splitlines())
+
+    def test_a_proved_run_with_right_briefs_prints_no_such_note(self):
+        # AC-8
+        self.assertNotIn("reader briefs named a path", self.assertTranscriptProved(self.run_t()))
+
+    def test_a_brief_with_another_tail_fails_even_when_the_summary_names_the_right_file(self):
+        # AC-8
+        out = self.assertTranscriptFails(self.run_t(self.brief("/etc/passwd")),
+                                         r"^transcript: 1 readable files never had a reader dispatched: cli/cmd_booth\.py$",
+                                         r"^transcript: 1 reader tasks are for paths outside the readable files: /etc/passwd$")
+        self.assertNotIn("reader briefs named a path", out)
+
+    def test_a_tail_that_only_shares_the_file_name_fails(self):
+        # AC-8: the tail has to start after a slash, so 'xcmd_booth.py' does not end with '/cli/cmd_booth.py'
+        out = self.assertTranscriptFails(self.run_t(self.brief("/elsewhere/xcli/" + self.FILE.split("/")[1])),
+                                         r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: /elsewhere/xcli/cmd_booth\.py$")
+        self.assertNotIn("reader briefs named a path", out)
+
+    def test_a_summary_that_repeats_the_wrong_path_fails(self):
+        # AC-8
+        wrong = "/elsewhere/checkout/" + self.FILE
+        out = self.assertTranscriptFails(self.run_t(self.brief(wrong, summary_path=wrong)),
+                                         r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: %s$" % re.escape(wrong))
+        self.assertNotIn("reader briefs named a path", out)
+
+    def test_a_brief_under_the_repos_own_root_is_never_redirected(self):
+        # AC-8: the repo's prefix is known, so an untracked path under it names a file of this repo, not a mistyped root
+        for rel, tail in (("notes/README.md", "README.md"), ("docs/old/api/app.py", "api/app.py")):
+            with self.subTest(brief=rel):
+                out = self.assertTranscriptFails(self.run_t(self.brief("%s/%s" % (Fixture.repo, rel), summary_path="%s/%s" % (Fixture.repo, tail), rel=tail)),
+                                                 r"never had a reader dispatched: %s$" % re.escape(tail),
+                                                 r"outside the readable files: .*%s$" % re.escape(rel))
+                self.assertNotIn("reader briefs named a path", out)
+
+    def test_the_positive_briefs_here_sit_outside_the_repos_root(self):
+        # AC-8: guards the tests above: sr-2's shape is a wrong prefix, not a path under this repo
+        self.assertFalse(("/elsewhere/checkout/" + self.FILE).startswith(str(Fixture.repo)))
+
+    def test_a_brief_naming_a_tracked_skipped_file_is_never_redirected_to_a_readable_summary_path(self):
+        # AC-8
+        brief = "%s/poetry.lock" % Fixture.repo
+        out = self.assertTranscriptFails(self.run_t(self.brief(brief)),
+                                         r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: poetry\.lock$")
+        self.assertNotIn("reader briefs named a path", out)
+
+    def test_a_tracked_brief_path_ending_in_a_readable_path_is_never_redirected(self):
+        # AC-8: the case the fixture can't give: a tracked skipped file (web/vendor/main.py) whose path ends with a readable one (main.py)
+        mod = load_scorer_module()
+        events = self.brief("%s/web/vendor/main.py" % Fixture.repo, summary_path="%s/main.py" % Fixture.repo, rel="main.py")
+        tracked = [t.encode("utf-8") for t in Fixture.tracked] + [b"web/vendor/main.py"]
+        layout = dict(Fixture.key["layout"])
+        fails, notes = [], []
+        mod.check_transcript(list(enumerate(events)), str(Fixture.repo), tracked, layout, [], fails, notes)
+        self.assertIn("transcript: 1 readable files never had a reader dispatched: main.py", fails)
+        self.assertIn("transcript: 1 reader tasks are for paths outside the readable files: web/vendor/main.py", fails)
+        self.assertFalse([n for n in notes if "reader briefs named a path" in n], notes)
+
+    def test_a_brief_with_no_read_line_still_takes_the_path_from_the_summary(self):
+        # AC-8: unchanged
+        events = self.brief("x", summary_path="%s/%s" % (Fixture.repo, self.FILE))
+        for e in events:
+            if e.get("subtype") == "task_started" and e["prompt"].startswith("Read `x`"):
+                e["prompt"] = "Please look at the booth command file."
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertNotIn("reader briefs named a path", out)
+
+    def test_a_brief_with_no_read_line_and_a_summary_with_another_tail_is_not_redirected(self):
+        # AC-8: unchanged
+        events = self.brief("x", summary_path="/etc/passwd")
+        for e in events:
+            if e.get("subtype") == "task_started" and e["prompt"].startswith("Read `x`"):
+                e["prompt"] = "Please look at the booth command file."
+        self.assertTranscriptFails(self.run_t(events), r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: /etc/passwd$")
+
+
 @unittest.skipUnless(Path("/usr/bin/python3").exists(), "no stock python")
 class StockPythonTest(Base):
     def test_the_script_runs_on_the_stock_interpreter_and_agrees(self):

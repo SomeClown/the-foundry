@@ -1319,5 +1319,527 @@ class DigitFieldsNeverReachInternalErrorTest(tcp.Base):
                 self.assertProved(tcp.build_parts(areas))
 
 
+# ---------------------------------------------------------------- known-slips batch, Task 4 (AC-7, AC-8)
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+import time  # noqa: E402
+
+KEEP = object()
+ELSEWHERE = "/elsewhere/checkout"
+
+
+def label_variant(parts, text):
+    return tcp.edit(parts, "part-1.md", "\nAreas read:\n", "\n%s\n" % text)
+
+
+class AfterSentenceLabelAdvTest(tcp.Base):
+    """AC-7: the `Areas read:` label that ends a line after a sentence. The rule may take a plain label after a real sentence end,
+    never a bulleted, marked-up or half-written one, and never when the label stands on its own line."""
+
+    def setUp(self):
+        self.parts = tcp.build_parts(tcp.base_areas())
+
+    def notes(self, out):
+        return [n for n in tcp.note_lines(out) if "ends line" in n]
+
+    def refused(self, text, parts=None):
+        out = self.assertFails(label_variant(parts or self.parts, text), r"part-1\.md: no 'Areas read:' line in Coverage")
+        self.assertEqual(self.notes(out), [], out)
+        return out
+
+    def taken(self, text):
+        parts = label_variant(self.parts, text)
+        line = parts["part-1.md"].split("\n").index(text) + 1
+        out = self.assertProved(parts)
+        self.assertEqual(len(self.notes(out)), 1, out)
+        self.assertIn("ends line %d after a sentence" % line, self.notes(out)[0])
+        return out
+
+    def test_a_label_after_a_question_or_exclamation_mark_is_taken_with_a_note(self):
+        """AC-7"""
+        for text in ("Skipped: was that all? Areas read:", "Skipped: five files! Areas read:"):
+            with self.subTest(text=text):
+                self.taken(text)
+
+    def test_a_label_after_leading_spaces_or_a_tab_or_several_spaces_is_taken(self):
+        """AC-7: the line is stripped before it is matched, as the own-line label is."""
+        for text in ("   Skipped: 5 by rule. Areas read:", "\tSkipped: 5 by rule. Areas read:", "Skipped: 5 by rule.   Areas read:",
+                     "Skipped: 5 by rule.\tAreas read:"):
+            with self.subTest(text=repr(text)):
+                parts = label_variant(self.parts, text)
+                out = self.assertProved(parts)
+                self.assertEqual(len(self.notes(out)), 1, out)
+
+    def test_a_label_after_a_close_bracket_semicolon_comma_or_colon_is_refused(self):
+        """AC-7: only . ! ? end a sentence."""
+        for text in ("Skipped: 5 (by rule) Areas read:", "Skipped: x; Areas read:", "Skipped: x, Areas read:", "Skipped: x: Areas read:",
+                     "Skipped: 5 by rule Areas read:", "Skipped:Areas read:", "x.Areas read:"):
+            with self.subTest(text=text):
+                self.refused(text)
+
+    def test_a_label_after_an_ellipsis_or_a_lone_full_stop_is_judged_like_any_other_sentence_end(self):
+        """AC-7: '...' ends in a full stop and is taken; a line that is only '. Areas read:' has no sentence before the stop and is refused."""
+        self.taken("Skipped: more to come... Areas read:")
+        self.refused(". Areas read:")
+
+    def test_a_label_that_is_bold_italic_or_in_backticks_after_a_sentence_is_refused(self):
+        """AC-7"""
+        for text in ("Skipped: 5. **Areas read:**", "Skipped: 5. *Areas read:*", "Skipped: 5. _Areas read:_", "Skipped: 5. `Areas read:`",
+                     "Skipped: 5. [Areas read:]", "Skipped: 5. Areas read:**"):
+            with self.subTest(text=text):
+                self.refused(text)
+
+    def test_a_label_with_other_wording_or_case_or_a_number_after_it_is_refused(self):
+        """AC-7"""
+        for text in ("Skipped: 5. Areas not read:", "Skipped: 5. Areas read: 3", "Skipped: 5. areas read:", "Skipped: 5. Areas Read:",
+                     "Skipped: 5. Areas read :", "Skipped: 5. Areas read:.", "Skipped: 5. Areas read: x", "Skipped: 5. Areas read"):
+            with self.subTest(text=text):
+                self.refused(text)
+
+    def test_a_line_that_starts_with_a_bullet_quote_or_heading_mark_is_refused_whatever_follows(self):
+        """AC-7"""
+        for text in ("- Skipped: 5. Areas read:", "* Skipped: 5. Areas read:", "+ Skipped: 5. Areas read:", "> Skipped: 5. Areas read:",
+                     "   > Skipped: 5. Areas read:", "# Skipped: 5. Areas read:", "## 8. Skipped. Areas read:", "`Skipped: 5.` Areas read:",
+                     "**Skipped: 5.** Areas read:"):
+            with self.subTest(text=text):
+                self.refused(text)
+
+    def test_a_numbered_list_item_that_ends_in_the_label_is_refused(self):
+        """AC-7, FAULT or judgement: '1. Areas read:' is a numbered list marker, markup the plan says the label never follows
+        ('never on a line starting with a bullet or markup'). The first character class only keeps out - * + > # and a backtick, so a digit marker
+        is taken as a sentence end and the label is read with a NOTE. Left failing for the ruling."""
+        for text in ("1. Areas read:", "1. Skipped: 5. Areas read:", "2) Skipped: 5. Areas read:"):
+            with self.subTest(text=text):
+                self.refused(text)
+
+    def test_a_table_row_that_ends_in_the_label_is_refused(self):
+        """AC-7, FAULT or judgement: a line starting with a table pipe is markup; '| x. Areas read:' is taken as a sentence end plus the label."""
+        self.refused("| cell. Areas read:")
+
+    def test_today_a_label_after_an_abbreviation_full_stop_is_taken(self):
+        """AC-7, accepted limit: 'e.g.' ends in a full stop, so a line that ends in the plain label after it is read as a sentence end.
+        The label is still the plain, case-exact one standing at the line's end, and the NOTE names the line."""
+        self.taken("See e.g. Areas read:")
+
+    def test_today_a_label_after_a_sentence_closed_by_a_quote_mark_is_refused(self):
+        """AC-7, accepted limit (stricter than needed): the closing quote stands between the full stop and the space, so the line isn't a sentence end."""
+        self.refused('He said "ok." Areas read:')
+        self.refused("He said 'ok.' Areas read:")
+
+    def test_the_label_on_its_own_line_wins_over_a_sentence_label_before_or_after_it_and_no_note_is_printed(self):
+        """AC-7"""
+        for stray_first in (True, False):
+            with self.subTest(stray_first=stray_first):
+                stray = "Skipped: 5 by rule. Areas read:\n- x: `x/` (1 files)\n"
+                new = (stray + "Areas read:\n") if stray_first else ("Areas read:\n")
+                parts = self.parts
+                if stray_first:
+                    parts = tcp.edit(parts, "part-1.md", "\nAreas read:\n", "\n" + new)
+                else:
+                    # the area lines stay under the own-line label; the stray line goes at the very end of the Coverage lines, after the area lines
+                    parts = tcp.edit(parts, "part-1.md", "\n\nINVESTIGATE REPORT ENDS", "\nSkipped: 5 by rule. Areas read:\n\nINVESTIGATE REPORT ENDS")
+                out = self.assertProved(parts)
+                self.assertEqual(self.notes(out), [], out)
+
+    def test_two_sentence_labels_in_one_part_use_the_first_and_note_once(self):
+        """AC-7: the first label is read with the area lines under it; a second one after those lines is a stray line."""
+        parts = label_variant(self.parts, "Skipped: 5 by rule. Areas read:")
+        parts = tcp.edit(parts, "part-1.md", "\n\nINVESTIGATE REPORT ENDS", "\nLater. Areas read:\n\nINVESTIGATE REPORT ENDS")
+        out = self.assertProved(parts)
+        self.assertEqual(len(self.notes(out)), 1, out)
+
+    def test_a_first_sentence_label_with_no_area_lines_under_it_fails_even_when_a_second_has_them(self):
+        """AC-7: the first match is the one read, as for two own-line labels; no area lines under it is a failure, never a crash."""
+        parts = tcp.edit(self.parts, "part-1.md", "\nAreas read:\n", "\nFirst, no list. Areas read:\nA note.\nSecond. Areas read:\n")
+        out = self.assertFails(parts, r"part-1\.md: 'Areas read:' has no area lines under it")
+        self.assertNotIn("Traceback", out)
+
+    def test_a_trailing_label_with_no_area_lines_under_it_fails_and_does_not_crash(self):
+        """AC-7"""
+        parts = tcp.edit(self.parts, "part-3.md", "\nAreas read:\n", "\nSkipped: 5 by rule. Areas read:\n\nNothing was listed.\n")
+        out = self.assertFails(parts, r"part-3\.md: 'Areas read:' has no area lines under it")
+        self.assertNotIn("Traceback", out)
+
+    def test_a_sentence_label_ahead_of_the_coverage_heading_is_not_looked_at(self):
+        """AC-7: the lookup starts after the last '8. Coverage' heading, as for the own-line label."""
+        parts = tcp.edit(self.parts, "part-1.md", "\nAreas read:\n", "\nAreas listed below:\n")
+        parts = tcp.edit(parts, "part-1.md", "\n## 8. Coverage\n", "\nAn earlier sentence. Areas read:\n\n## 8. Coverage\n")
+        out = self.assertFails(parts, r"part-1\.md: no 'Areas read:' line in Coverage")
+        self.assertEqual(self.notes(out), [], out)
+
+    def test_a_sentence_label_inside_a_code_fence_is_read_like_an_own_line_label_inside_one(self):
+        """AC-7: the scorer reads no fences for the own-line label, so it reads none here; the note names the line."""
+        parts = tcp.edit(self.parts, "part-1.md", "\nAreas read:\n", "\n```\nAn example. Areas read:\n")
+        parts = tcp.edit(parts, "part-1.md", "\n\nINVESTIGATE REPORT ENDS", "\n```\n\nINVESTIGATE REPORT ENDS")
+        code, out = tcp.run_script(parts)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.notes(out)), 1, out)
+
+    def test_the_note_names_the_line_when_the_part_has_windows_line_endings(self):
+        """AC-7"""
+        parts = label_variant(self.parts, "Skipped: 5 by rule. Areas read:")
+        line = parts["part-1.md"].split("\n").index("Skipped: 5 by rule. Areas read:") + 1
+        crlf = dict((k, v.replace("\n", "\r\n")) for k, v in parts.items())
+        out = self.assertProved(crlf)
+        self.assertEqual(self.notes(out), ["NOTE: part-1.md: 'Areas read:' ends line %d after a sentence instead of standing on its own line; "
+                                           "the area lines under it were read" % line])
+
+    def test_the_label_in_every_part_gives_one_note_per_part_in_part_order(self):
+        """AC-7"""
+        parts = self.parts
+        for name in ("part-3.md", "part-2.md", "part-1.md"):
+            parts = tcp.edit(parts, name, "\nAreas read:\n", "\nSkipped: 5 by rule. Areas read:\n")
+        out = self.assertProved(parts)
+        notes = self.notes(out)
+        self.assertEqual([n.split(":")[1].strip() for n in notes], ["part-1.md", "part-2.md", "part-3.md"], notes)
+
+    def test_a_run_that_fails_for_another_reason_still_fails_with_the_label_after_a_sentence(self):
+        """AC-7: a dropped area line under the trailing label still fails the exactly-once check."""
+        parts = label_variant(self.parts, "Skipped: 5 by rule. Areas read:")
+        parts = tcp.edit(parts, "part-1.md", "- docs: `docs/` (12 files)\n", "")
+        self.assertFails(parts, r"exactly once")
+
+    def test_the_label_after_a_sentence_changes_nothing_else_the_run_says(self):
+        """AC-7: with the NOTE line removed, the output is the output of the run with the label on its own line."""
+        base = tcp.run_script(self.parts)
+        moved = tcp.run_script(label_variant(self.parts, "Skipped: 5 by rule. Areas read:"))
+        self.assertEqual(base[0], moved[0])
+        self.assertEqual(base[1], "\n".join(l for l in moved[1].split("\n") if "ends line" not in l))
+
+    def test_a_very_long_line_ending_in_many_sentence_ends_is_scored_in_reasonable_time(self):
+        """AC-7: no backtracking blow-up. Times a 1 MB line of full stops and spaces that does not end in the label, a 1 MB line of one
+        long run of spaces after a full stop, and one that does end in it."""
+        shapes = ("a. " * 350000, "a." + " " * 1000000 + "b", ". " * 500000 + "x", "x" * 1000000 + ". Areas read:", ("a. " * 300000) + "Areas read:")
+        for text in shapes:
+            with self.subTest(shape=text[:12], size=len(text)):
+                parts = tcp.edit(self.parts, "part-1.md", "\nAreas read:\n", "\n" + text + "\nAreas read:\n")
+                began = time.perf_counter()
+                code, out = tcp.run_script(parts)
+                took = time.perf_counter() - began
+                self.assertLess(took, 20, "%.1f s" % took)
+                self.assertNotIn("Traceback", out)
+                self.assertIn(code, (0, 1), out[:200])
+
+
+def retarget(events, rel, brief=None, summary=KEEP, status=None, drop_notification=False):
+    """Edits the reader of rel: its brief's Read path (a string, or None to leave it), its summary (KEEP to leave it; a string, a value, or
+    DELETE to remove the key), its status."""
+    tid = tcp.find_reader(events, rel)[0]
+    out = []
+    for e in events:
+        if e.get("task_id") == tid:
+            if e["subtype"] == "task_started" and brief is not None:
+                e["prompt"] = "Read `%s`.\nProject: tollway, a toy." % brief
+            if e["subtype"] == "task_notification":
+                if drop_notification:
+                    continue
+                if summary is not KEEP:
+                    if summary is DELETE:
+                        del e["summary"]
+                    else:
+                        e["summary"] = summary
+                if status:
+                    e["status"] = status
+        out.append(e)
+    return out
+
+
+DELETE = object()
+
+
+def says(path):
+    return "Path: %s\nLines read: 1-5 of 5" % path
+
+
+class BriefTailAdvTest(tcp.TranscriptBase):
+    """AC-8: a reader whose brief names an untracked path is counted for the readable file it reports, when the brief's path ends with
+    '/' plus that path."""
+
+    F = "cli/cmd_booth.py"
+    G = "api/app.py"
+    H = "api/accounts/account.py"
+    NOTE_WORDS = "reader briefs named a path"
+    NOTE_FOR = ("NOTE: transcript: %d reader briefs named a path not in the repo that ends in a readable file the reader reported reading; "
+                "counted for that file: %s")
+
+    def repo_path(self, rel):
+        return "%s/%s" % (tcp.Fixture.repo, rel)
+
+    def notes_of(self, out):
+        return [l for l in out.splitlines() if self.NOTE_WORDS in l]
+
+    def refused(self, events, *patterns):
+        out = self.assertTranscriptFails(self.run_t(events), *patterns)
+        self.assertEqual(self.notes_of(out), [], out)
+        self.assertNotIn("Traceback", out)
+        return out
+
+    def test_a_summary_that_names_another_readable_file_than_the_briefs_tail_is_not_redirected(self):
+        """AC-8"""
+        events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.G))
+        self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: %s/cli/cmd_booth\.py$" % ELSEWHERE)
+
+    def test_a_tail_inside_a_longer_segment_or_with_more_after_it_is_not_redirected(self):
+        """AC-8: the tail has to start right after a slash and end the path."""
+        for brief in ("/e/xapi/app.py", "/e/-api/app.py", "/e/.api/app.py", "/e/api/app.py.bak", "/e/api/app.py/", "/e/API/app.py",
+                      "/e/api/app.pyc", "/e/api//app.py.", "/e/Xapi/app.py", "/e/api/app.py\\"):
+            with self.subTest(brief=brief):
+                events = retarget(self.events(), self.G, brief=brief, summary=says(self.G))
+                self.refused(events, r"never had a reader dispatched: api/app\.py$", r"outside the readable files: ")
+
+    def test_a_brief_equal_to_the_readable_path_with_no_prefix_is_just_a_tracked_brief_with_no_note(self):
+        """AC-8"""
+        events = retarget(self.events(), self.G, brief=self.G, summary=says("/e/other/path"))
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertEqual(self.notes_of(out), [], out)
+
+    def test_the_repo_path_with_the_summary_naming_another_file_is_never_redirected(self):
+        """AC-8: a tracked brief path stays with the brief: the summary is not read for it, so the run is proved as it was with no note."""
+        events = retarget(self.events(), self.G, brief=self.repo_path(self.G), summary=says(self.F))
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertEqual(self.notes_of(out), [], out)
+
+    def test_a_reported_path_with_a_dot_slash_or_a_leading_slash_is_not_a_readable_path(self):
+        """AC-8: the reported path is made relative only by taking off the repo's own prefix, so './api/app.py' and '/api/app.py' are not 'api/app.py'."""
+        for reported in ("./" + "api/app.py", "/api/app.py", "api//app.py", "api/./app.py", "/elsewhere/api/app.py"):
+            with self.subTest(reported=reported):
+                events = retarget(self.events(), self.G, brief="%s/api/app.py" % ELSEWHERE, summary=says(reported))
+                self.refused(events, r"never had a reader dispatched: api/app\.py$")
+
+    def test_two_readers_sent_to_the_same_file_by_redirect_are_a_second_reader_and_still_fail(self):
+        """AC-8: the file's own reader stays; a second one that the redirect counts for it makes two, and the file the second was briefed for is never dispatched."""
+        events = retarget(self.events(), self.G, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.F))
+        out = self.assertTranscriptFails(self.run_t(events), r"dispatched more than once: cli/cmd_booth\.py \(2 times\)",
+                                         r"never had a reader dispatched: api/app\.py$")
+        self.assertEqual(len(self.notes_of(out)), 1, out)
+        self.assertIn(self.NOTE_FOR % (1, self.F), out.splitlines())
+
+    def test_three_readers_for_one_file_with_a_second_reader_allowance_of_one_still_fail(self):
+        """AC-8: the second-reader allowance covers exactly two readers of a file, and the redirect count for the NOTE is each redirected reader."""
+        events = retarget(self.events(), self.G, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.F))
+        events = retarget(events, self.H, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.F))
+        out = self.assertTranscriptFails(self.run_t(events), r"dispatched more than once: cli/cmd_booth\.py \(3 times\)")
+        self.assertIn(self.NOTE_FOR % (2, "%s, %s" % (self.F, self.F)), out.splitlines())
+
+    def test_a_second_reader_within_the_parts_redispatched_count_is_allowed_but_the_file_left_with_no_reader_still_fails(self):
+        """AC-8: the allowance counts a redirected second reader as it counts a plain one, and it cannot make up for a file nobody read."""
+        name = next(n for n, t in self.parts.items() if "\n- cli: " in t)
+        parts = tcp.edit(self.parts, name, "re-dispatched: 0;", "re-dispatched: 1;")
+        events = retarget(self.events(), self.G, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.F))
+        out = self.assertTranscriptFails(self.run_t(events, parts=parts), r"never had a reader dispatched: api/app\.py$")
+        self.assertNotIn("dispatched more than once", out)
+        self.assertIn("second reader, within its re-dispatched count of 1: cli/cmd_booth.py", out)
+
+    def test_a_redirect_to_a_skipped_or_credential_file_is_never_counted(self):
+        """AC-8: the summary has to name a readable file; a lock file, a binary, a vendored file and a credential file are not readable files."""
+        for rel in ("poetry.lock", "web/assets/font.bin", "web/vendor/accountlib.py", ".env", "secrets/id_rsa", ".git/config"):
+            with self.subTest(rel=rel):
+                events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, rel), summary=says(rel))
+                self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: ")
+
+    def test_a_brief_that_ends_in_a_skipped_file_with_a_summary_naming_a_readable_one_is_not_redirected(self):
+        """AC-8"""
+        events = retarget(self.events(), self.F, brief="%s/poetry.lock" % ELSEWHERE, summary=says(self.F))
+        self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: %s/poetry\.lock$" % ELSEWHERE)
+
+    def test_a_brief_with_no_read_line_keeps_the_summary_path_and_no_redirect_applies(self):
+        """AC-8: today's fallback: the summary's path is the dispatch, wrong prefix and all; a bold label is taken as today's pattern takes it."""
+        for summary in ("**Path:** %s" % self.repo_path(self.F), "Path: `%s`" % self.repo_path(self.F), "- Path: %s" % self.F):
+            with self.subTest(summary=summary):
+                events = retarget(self.events(), self.F, summary=summary + "\nLines read: 1-5 of 5")
+                tid = tcp.find_reader(events, self.F)[0]
+                for e in events:
+                    if e.get("task_id") == tid and e["subtype"] == "task_started":
+                        e["prompt"] = "Project: tollway, a toy.\nRead the file named below."
+                out = self.assertTranscriptProved(self.run_t(events))
+                self.assertEqual(self.notes_of(out), [], out)
+        events = retarget(self.events(), self.F, summary=says("%s/%s" % (ELSEWHERE, self.F)))
+        tid = tcp.find_reader(events, self.F)[0]
+        for e in events:
+            if e.get("task_id") == tid and e["subtype"] == "task_started":
+                e["prompt"] = "Project: tollway, a toy."
+        self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: %s/cli/cmd_booth\.py$" % ELSEWHERE)
+
+    def test_a_summary_that_is_missing_or_not_a_string_redirects_nothing_and_does_not_crash(self):
+        """AC-8"""
+        for value in (DELETE, None, 5, ["Path: %s" % "cli/cmd_booth.py"], {"Path": "cli/cmd_booth.py"}, True, ""):
+            with self.subTest(value=repr(value) if value is not DELETE else "missing"):
+                events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary=value)
+                self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$", r"outside the readable files: %s/cli/cmd_booth\.py$" % ELSEWHERE)
+
+    def test_a_reader_that_never_reported_has_no_summary_to_redirect_by(self):
+        """AC-8"""
+        events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), drop_notification=True)
+        self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$")
+
+    def test_a_redirected_reader_that_did_not_complete_still_fails_the_file(self):
+        """AC-8: the redirect counts a dispatch; the completed check still applies to it."""
+        events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.F), status="failed")
+        out = self.assertTranscriptFails(self.run_t(events), r"had a reader dispatched that never completed: cli/cmd_booth\.py$")
+        self.assertNotIn("never had a reader dispatched", out)
+
+    def test_the_path_label_forms_today_s_pattern_takes_are_taken_for_a_redirect(self):
+        """AC-8: bold, backticked, a bullet, a block-quote mark, a bold whole line; the path may be repo-absolute or relative."""
+        for text in ("**Path:** %s", "**Path: %s**", "Path: `%s`", "- Path: %s", "> Path: %s", "  * Path: %s", "`Path:` %s", "Path: %s (the file)"):
+            for path in (self.F, self.repo_path(self.F)):
+                with self.subTest(text=text, path=path):
+                    events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary=text % path + "\nLines read: 1-5")
+                    out = self.assertTranscriptProved(self.run_t(events))
+                    self.assertEqual(len(self.notes_of(out)), 1, out)
+
+    def test_a_path_label_that_the_pattern_does_not_take_redirects_nothing(self):
+        """AC-8"""
+        for text in ("path: %s", "PATH: %s", "Path - %s", "The Path: %s", "File: %s", "Path:\n%s", "Paths: %s"):
+            with self.subTest(text=text):
+                events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary=text % self.F)
+                self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$")
+
+    def test_today_only_the_first_path_line_of_a_summary_is_read(self):
+        """AC-8, accepted limit (as for the no-Read-line fallback): a summary whose first Path: line is not the readable file redirects nothing."""
+        events = retarget(self.events(), self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary="Path: /etc/passwd\nPath: %s" % self.F)
+        self.refused(events, r"never had a reader dispatched: cli/cmd_booth\.py$")
+
+    def test_today_a_brief_with_dot_dot_or_doubled_slashes_or_a_bare_leading_slash_is_counted_when_its_tail_matches(self):
+        """AC-8, accepted limit: the rule is the text of the path, not where it resolves. These paths are not in the repo and end in
+        '/' plus the readable path, so each is counted, with a NOTE. A tail check can't tell a wrong checkout from a path that
+        climbs back out of one."""
+        for brief in ("/elsewhere/../%s" % self.G, "/elsewhere//%s" % self.G, "/%s" % self.G, "./%s" % self.G, "../%s" % self.G, "/elsewhere/x/../../%s" % self.G):
+            with self.subTest(brief=brief):
+                events = retarget(self.events(), self.G, brief=brief, summary=says(self.G))
+                out = self.assertTranscriptProved(self.run_t(events))
+                self.assertEqual(len(self.notes_of(out)), 1, out)
+
+    def test_today_trailing_spaces_inside_the_backticks_are_stripped_before_the_tail_is_compared(self):
+        """AC-8, accepted limit: as for the brief path in every check of the scorer, the path is stripped."""
+        events = retarget(self.events(), self.G, brief="%s/%s   " % (ELSEWHERE, self.G), summary=says(self.G))
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertEqual(len(self.notes_of(out)), 1, out)
+
+    def test_today_a_file_in_another_leads_area_is_counted_when_the_readers_swap_which_lead_they_ran_under(self):
+        """AC-8, accepted limit: nothing compares a reader's lead with the file, for a tracked brief or a redirected one."""
+        events = self.events()
+        a, b = tcp.find_reader(events, self.G)[0], tcp.find_reader(events, self.F)[0]
+        by = dict((e["task_id"], e) for e in events if e.get("subtype") == "task_started")
+        by[a]["parent_task_id"], by[b]["parent_task_id"] = by[b]["parent_task_id"], by[a]["parent_task_id"]
+        events = retarget(events, self.G, brief="%s/%s" % (ELSEWHERE, self.G), summary=says(self.G))
+        events = retarget(events, self.F, brief="%s/%s" % (ELSEWHERE, self.F), summary=says(self.F))
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertIn(self.NOTE_FOR % (2, "%s, %s" % (self.G, self.F)), out.splitlines())
+
+    def test_a_brief_naming_an_untracked_path_inside_the_repo_is_not_counted_for_a_root_file_it_ends_with(self):
+        """AC-8, FAULT or judgement: '<repo>/notes/README.md' is not in the repo's tracked files, and ends in '/README.md'. A summary that
+        reports 'Path: README.md' gets README.md counted as read, although the brief named a different file inside this very repo (the
+        repo's own prefix is known, so a path under it that is not tracked is not a wrong checkout). Left failing for the ruling."""
+        events = retarget(self.events(), "README.md", brief=self.repo_path("notes/README.md"), summary=says("README.md"))
+        self.refused(events, r"never had a reader dispatched: README\.md$")
+
+    def test_a_brief_naming_an_untracked_deeper_path_inside_the_repo_is_not_counted_for_a_shorter_readable_path(self):
+        """AC-8, FAULT or judgement, as above, for a nested path: '<repo>/docs/old/api/app.py' ends in '/api/app.py'."""
+        events = retarget(self.events(), self.G, brief=self.repo_path("docs/old/api/app.py"), summary=says(self.G))
+        self.refused(events, r"never had a reader dispatched: api/app\.py$")
+
+    def run_lenient(self, events):
+        """Like run_t, but reads the output with errors replaced: the scorer prints a path it was given as raw bytes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            pdir = Path(tmp) / "parts"
+            pdir.mkdir()
+            for name, text in self.parts.items():
+                (pdir / name).write_bytes(text.encode("utf-8"))
+            path = Path(tmp) / "run.jsonl"
+            path.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(tcp.SCRIPT), "--key", str(tcp.KEY_PATH), "--repo", str(tcp.Fixture.repo), "--parts", str(pdir),
+                                   "--transcript", str(path)], capture_output=True, cwd=tmp)
+            return proc.returncode, (proc.stdout + proc.stderr).decode("utf-8", "replace")
+
+    def test_a_path_that_is_not_utf_8_in_a_brief_or_a_summary_does_not_crash(self):
+        """AC-8: a lone surrogate (what JSON gives for bytes that are not text) in the brief path, in the summary path, in both."""
+        cases = (("%s/\ud800/%s" % (ELSEWHERE, self.F), says(self.F), 0), ("%s/%s" % (ELSEWHERE, self.F), says("\udcff/" + self.F), 1),
+                 ("\udcff", says("\udcff"), 1), ("\udcff/%s" % self.F, says(self.F), 0))
+        for brief, summary, code in cases:
+            with self.subTest(brief=ascii(brief), summary=ascii(summary)):
+                events = retarget(self.events(), self.F, brief=brief, summary=summary)
+                got, out = self.run_lenient(events)
+                self.assertNotIn("Traceback", out)
+                self.assertNotIn("internal error", out)
+                self.assertEqual(got, code, out)
+                self.assertEqual(len(self.notes_of(out)), 1 if code == 0 else 0, out)
+
+    def test_the_note_counts_each_redirected_reader_and_is_absent_when_there_is_none(self):
+        """AC-8: three redirected readers give a count of 3 and the sorted names; no redirect gives no note."""
+        events = self.events()
+        for rel in (self.H, self.G, self.F):
+            events = retarget(events, rel, brief="%s/%s" % (ELSEWHERE, rel), summary=says(rel))
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertIn(self.NOTE_FOR % (3, "api/accounts/account.py, api/app.py, cli/cmd_booth.py"), out.splitlines())
+        self.assertEqual(self.notes_of(self.assertTranscriptProved(self.run_t())), [])
+
+    def test_a_note_for_thousands_of_redirected_readers_is_one_short_line_in_reasonable_time(self):
+        """AC-8: all 945 readers briefed with a wrong prefix. One note, count 945, five names and '(945 in all)'."""
+        events = self.events()
+        for e in events:
+            if e.get("subtype") == "task_started" and e.get("subagent_type") == tcp.READER:
+                e["prompt"] = e["prompt"].replace("`%s/" % tcp.Fixture.repo, "`%s/" % ELSEWHERE)
+        began = time.perf_counter()
+        out = self.assertTranscriptProved(self.run_t(events))
+        took = time.perf_counter() - began
+        self.assertLess(took, 20, "%.1f s" % took)
+        notes = self.notes_of(out)
+        self.assertEqual(len(notes), 1, out)
+        self.assertTrue(notes[0].startswith("NOTE: transcript: 945 reader briefs named"), notes)
+        self.assertTrue(notes[0].endswith("... (945 in all)"), notes)
+
+
+def real_notes(out):
+    """The NOTE lines but the one that says leads ran as investigate (the generator's transcripts are in that shape)."""
+    return [n for n in tcp.note_lines(out) if "area leads ran as" not in n]
+
+
+class BothAllowancesAdvTest(tcp.TranscriptBase):
+    """AC-7 and AC-8 on one run, each against the refusals the plan pins."""
+
+    LABEL = "Skipped: 5 by rule. Areas read:"
+
+    def moved(self, text=None):
+        """(parts, events) for a run whose part 1 has the label as given and whose returned reports are those parts."""
+        parts = label_variant(self.parts, text or self.LABEL)
+        return parts, tcp.Transcript(parts).events
+
+    def test_both_allowances_on_one_run_are_proved_with_both_notes_the_label_note_first(self):
+        """AC-7 AC-8"""
+        parts, events = self.moved()
+        events = retarget(events, "cli/cmd_booth.py", brief="%s/cli/cmd_booth.py" % ELSEWHERE, summary=says("cli/cmd_booth.py"))
+        out = self.assertTranscriptProved(self.run_t(events, parts=parts))
+        notes = real_notes(out)
+        self.assertEqual(len(notes), 2, out)
+        self.assertTrue(notes[0].startswith("NOTE: part-1.md: 'Areas read:' ends line"), notes)
+        self.assertTrue(notes[1].startswith("NOTE: transcript: 1 reader briefs named a path not in the repo"), notes)
+
+    def test_a_bulleted_label_still_fails_with_a_redirect_in_the_run(self):
+        """AC-7 AC-8: the refusal is the part's own failure line; the redirect does not rescue it, and no label note is printed."""
+        parts, events = self.moved("- Areas read:")
+        events = retarget(events, "cli/cmd_booth.py", brief="%s/cli/cmd_booth.py" % ELSEWHERE, summary=says("cli/cmd_booth.py"))
+        out = self.assertTranscriptFails(self.run_t(events, parts=parts), r"part-1\.md: no 'Areas read:' line in Coverage")
+        self.assertNotIn("ends line", out)
+
+    def test_an_etc_passwd_brief_still_fails_with_a_label_after_a_sentence_in_the_run(self):
+        """AC-7 AC-8: the label is read and noted; the /etc/passwd brief with the right summary is still outside and its file never dispatched."""
+        parts, events = self.moved()
+        events = retarget(events, "cli/cmd_booth.py", brief="/etc/passwd", summary=says("cli/cmd_booth.py"))
+        out = self.assertTranscriptFails(self.run_t(events, parts=parts), r"never had a reader dispatched: cli/cmd_booth\.py$",
+                                         r"outside the readable files: /etc/passwd$")
+        self.assertNotIn("reader briefs named a path", out)
+        self.assertEqual(len([n for n in tcp.note_lines(out) if "ends line" in n]), 1, out)
+
+    def test_a_run_that_needs_neither_allowance_prints_neither_note_and_the_same_summary(self):
+        """AC-7 AC-8"""
+        out = self.assertTranscriptProved(self.run_t())
+        self.assertEqual(real_notes(out), [])
+        self.assertEqual(tcp.OLD_SHAPE_NOTE.sub("", out),
+                         "LOOP PROVED\nparts: 3; areas: 17; files covered: 950 of 950; read: 945 of 945; facts found: 33 of 33; decoys found: 0 of %d%s\n"
+                         % (len(tcp.Fixture.key["decoys"]), tcp.SUMMARY_READERS))
+
+
 if __name__ == "__main__":
     unittest.main()
