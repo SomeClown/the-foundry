@@ -120,7 +120,8 @@ name the package, where it comes from, and why the project's own code or
 standard library won't do, with a version only when the project or the
 design fixes one. Its task names it in What to do and goes to implement,
 since frontend adds none. Where the rules say no new dependencies, it's a
-question for the user.
+question for the user. A plan that adds or changes no dependency says nothing of
+dependencies under `Security:`, not even that none is added.
 
 ### 5. Testing Strategy
 Which of the tasks need new tests, what kind (unit/integration/end-to-end), and what

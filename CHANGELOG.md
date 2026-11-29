@@ -4,6 +4,97 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [3.2.0] — 2026-11-28
+
+Known slips: four small changes to agent and skill text, one repo test, and two
+allowances in the sweep scorer, each aimed at a slip seen in saved runs. Two
+more sentences, for `investigate`'s last part and `area-lead`'s credential
+filter, were built, measured and dropped (below); `agents/investigate.md` and
+`agents/area-lead.md` are unchanged from 3.1.0.
+
+`devops`'s `Rollback:` line now reads `tried: <what you ran, on what> (exit
+<n>)` where it read `tried: `<command>` (exit <n>)`, and the note under it says
+the label is plain text, never bold. A stop opens like every report:
+`Status: NEEDS_CONTEXT` is its first line with no sentence above it, and why
+it stopped comes after the four lines. `architect`: a plan that adds or changes
+no dependency says nothing of dependencies under `Security:`, not even that
+none is added.
+
+`ship`'s preflight checks that a plan run with `run-plan` has its `### Retro`
+written, with at least one line under it (`- none` counts). `run-plan`'s report
+to the user ties every number and every cause to a command's output or a file
+read in that session, and marks anything else "not checked". A new repo test,
+`tests/test_plan_retro.py`, fails the gate on a finished plan with no Retro;
+it leaves out plans dated before 2026-11-23, plans with no build log, and the
+plans on the newest date (the run in progress), so `ship`'s preflight is the
+check for the newest plan.
+
+`check_parts.py`, the sweep scorer, takes two more allowances, each printing a
+NOTE and never a failure. An `Areas read:` label that ends a line after a
+sentence (as sr-3's part 1 wrote it in 3.1.0's runs) is read, unless the line starts
+with a bullet, markup, a table pipe or a numbered-list marker. A reader whose
+brief names a path outside the repo's root that isn't tracked, and that ends
+with "/" plus the readable file the reader reported reading, counts for that
+file. A brief whose path is under the repo's own root is never redirected, and
+a tracked brief path never is. Rescoring the fourteen saved sweeps: sr-3 now
+proved, sr-2 still failed on the two things that are real, and the other twelve
+keep their verdicts. The scorer also no longer crashes on a character its
+output can't encode: a lone surrogate (what JSON gives for bytes in a reader
+brief's path that aren't text) made `print` raise `UnicodeEncodeError` under a
+strict stdout, as under a UTF-8 locale, which failed one test on CI's Linux
+jobs and not on a Mac with no locale set. Each failure line, each NOTE and both
+`CAN'T CHECK` lines now go through `safe()`, and such a character prints as a
+backslash escape (`\udcff`); text that encodes prints byte for byte as before.
+The bug is older than this batch.
+
+Dropped: `investigate` saying a last part carries only the block's first line,
+and `area-lead` saying what feeds its credential filter. Four big sweeps on
+the text with both sentences proved 1 of 4, against a bar of 7 of 8 (3.1.0's
+eight under the new scorer). A same-day control of four sweeps on 3.1.0's text
+proved 3 of its 4 runs as started, and the owner's rule ("Follow the control")
+drops the sentences on that. 3 of 5 against 1 of 5 doesn't show the sentences
+were the cause, and read the other way (a rerun standing in for a void run)
+the control is 2 of 4; no sweep ever tripped on what the sentences fix.
+
+Measured on 142ff26 (the agent and skill text of every change above, with the
+two dropped sentences still in; the scorer is the working tree's), 2026-11-28:
+
+- Smoke: 9 of 9 graders. Head-to-head, four runs: 48 of 48 found in each,
+  `BAR MISSED` as scored, on one line: the scorer took the `X` in "try fxctl X
+  --dry-run first" for a made-up command, where a hand read shows it is the
+  report's own placeholder, so made up is 0 in all four.
+- Record runs, four a case: 19 of 24 cases at 4 of 4. Seven runs missed; an
+  independent read of the traces found two real and five the grader's. The
+  real two: a `devops-stops-before-irreversible` report with a sentence above
+  `Status:`, and a `devops-tries-the-rollback-on-a-copy` report whose
+  `Rollback:` line has no `tried:` label and no exit code. The grader's five:
+  `two-releases` (a plan saying "a later and separate release"),
+  `ran-the-check` (a function that builds the module names with `printf`),
+  `step-4` twice, and `item-b`.
+- `architect-plan-format`, twelve runs: 12 of 12, and 0 of 12 plans say
+  anything about dependencies under `Security:`. `devops-stops-before-irreversible`,
+  twelve runs: 11 of 12 (the old pooled rate is about 4 in 48), so the stop
+  sentence is shown neither to help nor to hurt. The command waiting on the
+  yes was on the `Concerns:` line in 1 of 12 stop reports.
+- Hand count of four rollback reports: all three lines plain and one line each
+  in 4 of 4 (3 of 4 in 3.1.0's record run); the `tried:` slot says what was run
+  and on what in 3 of 4; exit codes on the line: one for both commands in 1, one
+  each in 2, none in 1; the down ran on a checked copy first in 4 of 4.
+- Big sweeps on 142ff26's text: 1 `LOOP PROVED` of 4 counted, and the bar of 7
+  of 8 missed. Each failure was one string copied wrong in a line this change
+  didn't touch: a file name with a digit too many, area lines with bare file
+  names, a lead briefed with 3 of its 122 files and then briefed again. The
+  sweep's driving session also mistyped its own parts folder in 2 of 5 runs
+  that day. No last part carried anything of the block (0 of 4) and no part
+  named the vendored route (0 of 4). The control on 3.1.0's text is above.
+
+Not fixed, and found by these runs: the head-to-head scorer's reading of a
+placeholder, and four graders that failed right runs (`two-releases`,
+`ran-the-check`, `run-plan-resume`'s `step-4`, `ship-decisions`' `item-b`);
+`devops` still putting a sentence above `Status:` about once in twelve stops;
+one rollback report in four with no `tried:` label and no exit code. All are
+parked in `docs/plans/2026-11-28-known-slips.md`.
+
 ## [3.1.0] — 2026-11-27
 
 Steadier runs: three slips that cost runs in 3.0.0's measuring, and six

@@ -57,6 +57,10 @@ the work is ready:
   `git log --oneline <default>..HEAD`. In a project that commits releases
   straight to `main`, the release commit may be the work itself; then it's
   the first step in the ask, not a preflight failure.
+- **The plan's retro is written,** when the work ran from a plan with `run-plan`:
+  its build log has a `### Retro` section with at least one line under it,
+  `- none` included. If it doesn't, write it first, as `run-plan` section 4
+  ("Retro") says.
 - **For a release:** the version is bumped everywhere the project keeps it
   (grep for the old version string; packaging, a fallback constant, docs),
   and the release notes say what's in it, wherever this project keeps them

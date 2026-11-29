@@ -455,6 +455,10 @@ One message:
 - the next step (push, PR, release) as a question. Shipping waits for their
   yes, and then the `ship` skill takes it from there.
 
+Every number and every cause in this message comes from a command's output or a
+file you read in this session, the way "Fix batches" asks it of qa's findings.
+Mark anything else "not checked".
+
 ## 5. When to stop and ask
 
 Only these stop the run:
