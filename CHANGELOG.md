@@ -4,7 +4,7 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## [Unreleased]
+## [3.2.0] — 2026-11-28
 
 Known slips: four small changes to agent and skill text, one repo test, and two
 allowances in the sweep scorer, each aimed at a slip seen in saved runs. Two
