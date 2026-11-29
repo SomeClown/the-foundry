@@ -468,6 +468,32 @@ class SavedFileTest(Base):
         self.assertEqual(rows[1][-1], "saved-not-whole")
 
 
+class NoSavedFileTest(Base):
+    def test_with_the_flag_a_pointer_to_a_fifo_returns_at_once_and_a_planted_file_is_not_read(self):
+        fifo = self.tmp / "pipe"
+        os.mkfifo(str(fifo))
+        holder = os.open(str(fifo), os.O_RDWR)   # a read of the pipe would block until this closes
+        self.addCleanup(os.close, holder)
+        planted = self.tmp / "planted.txt"
+        planted.write_text("body\n%s\n" % MARKER, encoding="utf-8")
+        for path in (fifo, planted):
+            notice = "<persisted-output>\nOutput too large (56KB). Full output saved to: %s\n\nPreview (first 2KB):\nSection 1 ...\n</persisted-output>" % path
+            events = [tool_use("a1"), tool_result("a1", notice), final("done")]
+            with self.subTest(path=path.name):
+                done = subprocess.run([sys.executable, str(MEASURE), "--transcript", str(self.write_jsonl(events)), "--marker", MARKER, "--no-saved-file"],
+                                      capture_output=True, text=True, timeout=20, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                row = done.stdout.splitlines()[0].split("\t")
+                self.assertEqual(row[-3:], [str(path), "-", "not read (--no-saved-file)"])
+
+    def test_without_the_flag_the_file_is_still_read(self):
+        path = self.tmp / "saved.txt"
+        path.write_text("body\n%s\n" % MARKER, encoding="utf-8")
+        notice = "<persisted-output>\nOutput too large (56KB). Full output saved to: %s\n</persisted-output>" % path
+        result = self.transcript([tool_use("a1"), tool_result("a1", notice), final("done")])
+        self.assertEqual(self.rows(result)[0][-1], "saved-whole")
+
+
 class HarnessTest(Base):
     def run_of(self, evidence, trace=None, extra_graders=()):
         run = {"graders": [{"name": "received-line", "evidence": "x"}, *extra_graders]}

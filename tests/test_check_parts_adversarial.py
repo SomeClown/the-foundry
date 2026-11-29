@@ -1841,5 +1841,347 @@ class BothAllowancesAdvTest(tcp.TranscriptBase):
                          % (len(tcp.Fixture.key["decoys"]), tcp.SUMMARY_READERS))
 
 
+# ---- Steadier measuring, Tasks 1 and 2: the one reading of what a top-level investigate returned -----------------------------------
+
+import builtins  # noqa: E402
+import os  # noqa: E402
+import random  # noqa: E402
+
+_SCORER = Path(__file__).resolve().parent.parent / "evals-expensive" / "check_parts.py"
+
+
+def cp_module():
+    spec = importlib.util.spec_from_file_location("check_parts_steadier_under_test", str(_SCORER))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+POINTER = "<persisted-output>\nOutput too large (49.4KB). Full output saved to: %s\n\nPreview (first 2KB):\n</persisted-output>"
+
+
+def user_event(content, **extra):
+    block = {"type": "tool_result", "tool_use_id": "toolu_t1", "content": content}
+    event = {"type": "user", "parent_tool_use_id": None, "message": {"role": "user", "content": [block]}}
+    event.update(extra)
+    return event, block
+
+
+def persisted_event(tool_use_result, path="/tmp/nowhere/x.json", content=None):
+    return user_event(POINTER % path if content is None else content, tool_use_result=tool_use_result)
+
+
+def top_started(task_id, prompt="Look.", depth=1, kind=INVESTIGATE, **extra):
+    e = {"type": "system", "subtype": "task_started", "task_id": task_id, "tool_use_id": "toolu_" + task_id, "subagent_type": kind,
+         "prompt": prompt, "spawn_depth": depth}
+    e.update(extra)
+    return e
+
+
+def old_report_lines(text):
+    """The scorer's report_lines as it stood at c0c85f9, copied in as a literal so no test reads .git."""
+    cut = re.search(r"^agentId:", text, re.M)
+    if cut:
+        text = text[:cut.start()]
+    text = re.sub(r"<tools-used-before-summary>.*?</tools-used-before-summary>", "", text, flags=re.S)
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    start = next((i for i, line in enumerate(lines) if line.strip().startswith("SWEEP IN PARTS:")), 0)
+    return [(line[2:] if line.startswith("  ") else line).rstrip() for line in lines[start:] if line.strip()]
+
+
+def old_is_lead(prompt, depth):
+    """The old test for 'this investigate is an area lead run the old way', as a literal."""
+    prompt = prompt if isinstance(prompt, str) else ""
+    return prompt.startswith("AREA LEAD") or (isinstance(depth, int) and depth > 1)
+
+
+class IndentRuleAdversarialTest(unittest.TestCase):
+    """A tool_use_result report keeps its indent; a block report loses exactly one two-space indent from each line."""
+
+    def setUp(self):
+        self.cp = cp_module()
+
+    def test_tool_use_result_keeps_nesting_tabs_and_turns_a_two_space_line_into_a_blank_one(self):
+        # AC-2
+        text = "preface\nSWEEP IN PARTS: 1 areas not read\n# H\n  - x\n    - y\n\t- tab\n  \n\nlast  \nagentId: a1\nignored"
+        event, block = persisted_event({"content": text})
+        self.assertEqual(self.cp.returned_report(event, block),
+                         (["SWEEP IN PARTS: 1 areas not read", "# H", "  - x", "    - y", "\t- tab", "", "", "last", ""], "tool_use_result"))
+
+    def test_a_block_report_loses_one_indent_and_keeps_the_report_own_nesting_tabs_and_odd_spacing(self):
+        block_body = "  SWEEP IN PARTS: 0 areas not read\n    - own two spaces\n      - four\n \tx\n\t- tab\n   three\n  \n  last"
+        event, block = user_event(block_body + "\nagentId: a1")
+        got, source = self.cp.returned_report(event, block)
+        self.assertEqual(source, "block")
+        self.assertEqual(got, ["SWEEP IN PARTS: 0 areas not read", "  - own two spaces", "    - four", " \tx", "\t- tab", " three", "", "last", ""])
+
+    def test_whitespace_or_nbsp_before_a_pointer_still_makes_it_a_pointer(self):
+        for lead in (" ", "\n\n", "\t", " ", " \n\t "):
+            with self.subTest(lead=repr(lead)):
+                event, block = persisted_event({"content": [{"type": "text", "text": "SWEEP IN PARTS: 0 areas not read\n  - x"}]}, content=lead + POINTER % "/tmp/n")
+                self.assertEqual(self.cp.returned_report(event, block), (["SWEEP IN PARTS: 0 areas not read", "  - x"], "tool_use_result"))
+
+    def test_today_a_byte_order_mark_before_a_pointer_hides_it_so_the_pointer_text_is_the_report(self):
+        # a BOM is not whitespace to str.lstrip; the brief says "after left-stripping", so this is how it reads today
+        event, block = persisted_event({"content": "SWEEP IN PARTS: 0 areas not read\n  - real"}, content="﻿" + POINTER % "/tmp/n")
+        got, source = self.cp.returned_report(event, block)
+        self.assertEqual(source, "block")
+        self.assertTrue(got[0].startswith("﻿<persisted-output>"), got)
+
+    def test_a_block_that_only_mentions_persisted_output_mid_text_is_an_ordinary_block(self):
+        text = "  SWEEP IN PARTS: 0 areas not read\n  The harness writes <persisted-output> pointers.\n  <persisted-output>\n  - x"
+        event, block = user_event(text, tool_use_result={"content": "WRONG"})
+        self.assertEqual(self.cp.returned_report(event, block),
+                         (["SWEEP IN PARTS: 0 areas not read", "The harness writes <persisted-output> pointers.", "<persisted-output>", "- x"], "block"))
+
+    def test_a_pointer_in_a_second_text_item_of_a_list_block_is_not_at_the_start(self):
+        event, block = user_event([{"type": "text", "text": "  hello"}, {"type": "text", "text": POINTER % "/tmp/n"}], tool_use_result={"content": "WRONG"})
+        self.assertEqual(self.cp.returned_report(event, block)[1], "block")
+
+    def test_a_pointer_in_the_first_item_of_a_list_block_after_a_non_text_item_is_still_a_pointer(self):
+        event, block = user_event([{"type": "image"}, {"type": "text", "text": POINTER % "/tmp/n"}], tool_use_result={"content": "X\n  y"})
+        self.assertEqual(self.cp.returned_report(event, block), (["X", "  y"], "tool_use_result"))
+
+    def test_tool_use_result_shapes_that_hold_no_text_give_none(self):
+        shapes = ["a string", "", [{"type": "text", "text": "x"}], [], {}, {"content": None}, {"content": {"type": "text", "text": "x"}},
+                  {"content": 7}, {"content": True}, {"content": []}, {"content": [{"type": "image", "source": "x"}]},
+                  {"content": [{"text": "no type"}]}, {"content": ["x", 3, None]}, {"result": "x"}, 5, 2.5, True, None]
+        for shape in shapes:
+            with self.subTest(shape=repr(shape)):
+                event, block = persisted_event(shape)
+                self.assertEqual(self.cp.returned_report(event, block), (None, "none"))
+        event, block = user_event(POINTER % "/tmp/n")   # and no tool_use_result key at all
+        self.assertEqual(self.cp.returned_report(event, block), (None, "none"))
+
+    def test_text_items_join_with_a_newline_and_only_type_text_items_count(self):
+        content = [{"type": "image"}, {"type": "text", "text": "SWEEP IN PARTS: 0 areas not read"}, "junk", {"type": "tool_use", "text": "NO"},
+                   {"type": "text", "text": "  - b"}]
+        event, block = persisted_event({"content": content})
+        self.assertEqual(self.cp.returned_report(event, block), (["SWEEP IN PARTS: 0 areas not read", "  - b"], "tool_use_result"))
+
+    def test_today_whitespace_only_or_non_string_text_items_count_as_text_and_give_blank_lines_not_none(self):
+        # the brief says "non-empty string"; "\n" and "   " are non-empty, so they are taken as the report (all blank lines)
+        for content in ("   ", "\n", [{"type": "text", "text": None}, {"type": "text", "text": 5}]):
+            with self.subTest(content=repr(content)):
+                event, block = persisted_event({"content": content})
+                lines, source = self.cp.returned_report(event, block)
+                self.assertEqual(source, "tool_use_result")
+                self.assertTrue(all(not line for line in lines), lines)
+
+    def test_today_a_text_item_whose_text_is_null_in_a_block_list_crashes_the_reader(self):
+        # the same crash the scorer had before (line 419 of c0c85f9 joined b.get("text", "") unguarded); pinned so a change shows
+        event, block = user_event([{"type": "text", "text": None}])
+        with self.assertRaises(TypeError):
+            self.cp.returned_report(event, block)
+
+    def test_crlf_and_bare_cr_in_a_tool_use_result_become_newlines(self):
+        event, block = persisted_event({"content": "SWEEP IN PARTS: 0 areas not read\r\n  - a\r  - b\r\n"})
+        self.assertEqual(self.cp.returned_report(event, block), (["SWEEP IN PARTS: 0 areas not read", "  - a", "  - b", ""], "tool_use_result"))
+
+    def test_a_tool_use_result_with_a_tools_used_block_and_trailer_is_cut_like_a_block(self):
+        text = "<tools-used-before-summary>Read, Bash</tools-used-before-summary>\nSWEEP IN PARTS: 0 areas not read\n  - a\nagentId: x\n<usage>1</usage>"
+        event, block = persisted_event({"content": text})
+        self.assertEqual(self.cp.returned_report(event, block), (["SWEEP IN PARTS: 0 areas not read", "  - a", ""], "tool_use_result"))
+
+    def test_an_ordinary_block_reads_exactly_as_the_old_report_lines_over_many_random_texts(self):
+        pieces = ["SWEEP IN PARTS: 1 areas not read", "  - x", "    deep", "", "   ", "\t t", "x  ", "agentId: a1", "  agentId: indented", "text agentId: mid",
+                  "<tools-used-before-summary>\n  Read\n</tools-used-before-summary>", "<persisted-output>", "  <persisted-output>", "\r", "  nb", "é"]
+        rng = random.Random(20261129)
+        for n in range(600):
+            text = rng.choice(["\n", "\r\n", "\r"]).join(rng.choice(pieces) for _ in range(rng.randint(0, 9)))
+            if text.lstrip().startswith("<persisted-output>"):
+                continue   # a pointer is the one case that is meant to differ
+            event, block = user_event(text)
+            got, source = self.cp.returned_report(event, block)
+            self.assertEqual(source, "block")
+            self.assertEqual([l for l in got if l.strip()], old_report_lines(text), repr(text))
+            self.assertEqual(self.cp.report_lines(text), old_report_lines(text), repr(text))
+
+    def test_the_top_level_test_agrees_with_the_old_rule_over_every_prompt_and_depth(self):
+        prompts = ["", "AREA LEAD", "AREA LEAD\nArea: x", " AREA LEAD", "area lead", "Look.", None, 5, ["AREA LEAD"]]
+        depths = [None, 0, 1, 2, 3, -1, True, False, 2.0, "2", "3", [2]]
+        for prompt in prompts:
+            for depth in depths:
+                with self.subTest(prompt=repr(prompt), depth=repr(depth)):
+                    e = top_started("t", prompt=prompt, depth=depth)
+                    self.assertEqual(self.cp.is_top_level_investigate(e), not old_is_lead(prompt, depth))
+        e = top_started("t")
+        del e["spawn_depth"]
+        self.assertTrue(self.cp.is_top_level_investigate(e))
+        for change in ({"type": "assistant"}, {"subtype": "task_notification"}, {"subtype": "task_progress"}, {"subagent_type": "investigate"},
+                       {"subagent_type": "the-foundry:file-reader"}, {"subagent_type": None}, {"subagent_type": "the-foundry:investigate "}):
+            with self.subTest(change=change):
+                self.assertFalse(self.cp.is_top_level_investigate(dict(top_started("t"), **change)))
+        self.assertFalse(self.cp.is_top_level_investigate({}))
+
+
+class TopLevelReportsAdversarialTest(unittest.TestCase):
+    def setUp(self):
+        self.cp = cp_module()
+
+    def numbered(self, events):
+        return list(enumerate(events))
+
+    def result(self, task_id, text, parent=None, **extra):
+        block = {"type": "tool_result", "tool_use_id": "toolu_" + task_id, "content": [{"type": "text", "text": "  " + text.replace("\n", "\n  ")}]}
+        e = {"type": "user", "parent_tool_use_id": parent, "message": {"content": [block]}}
+        e.update(extra)
+        return e
+
+    def test_reports_follow_dispatch_order_not_the_order_the_results_arrive_in(self):
+        events = [top_started("a"), top_started("b"), top_started("c"), self.result("c", "third"), self.result("a", "first"), self.result("b", "second")]
+        got = self.cp.top_level_reports(self.numbered(events))
+        self.assertEqual([r["lines"] for r in got], [["first"], ["second"], ["third"]])
+        self.assertEqual([r["tool_use_id"] for r in got], ["toolu_a", "toolu_b", "toolu_c"])
+
+    def test_a_dispatch_without_a_result_and_a_result_without_a_dispatch_are_both_left_out(self):
+        events = [top_started("a"), top_started("b"), self.result("b", "bee"), self.result("zzz", "orphan")]
+        got = self.cp.top_level_reports(self.numbered(events))
+        self.assertEqual([(r["tool_use_id"], r["lines"]) for r in got], [("toolu_b", ["bee"])])
+
+    def test_a_lead_run_as_investigate_has_its_result_left_out_whatever_its_depth_or_prompt(self):
+        events = [top_started("a"), top_started("l1", prompt="AREA LEAD\nArea: x", depth=2), top_started("l2", depth=2), top_started("l3", prompt="AREA LEAD\nA", depth=1),
+                  top_started("l4", kind="the-foundry:area-lead", depth=2)]
+        events += [self.result(t, t) for t in ("l1", "l2", "l3", "l4", "a")]
+        self.assertEqual([r["tool_use_id"] for r in self.cp.top_level_reports(self.numbered(events))], ["toolu_a"])
+
+    def test_a_result_that_belongs_to_a_subagent_is_not_a_top_level_result(self):
+        events = [top_started("a"), self.result("a", "inner", parent="toolu_other")]
+        self.assertEqual(self.cp.top_level_reports(self.numbered(events)), [])
+
+    def test_two_results_for_one_dispatch_the_later_wins(self):
+        events = [top_started("a"), self.result("a", "early"), self.result("a", "late")]
+        self.assertEqual([r["lines"] for r in self.cp.top_level_reports(self.numbered(events))], [["late"]])
+
+    def test_today_a_dispatch_with_no_tool_use_id_takes_a_result_block_that_has_none(self):
+        d = top_started("a")
+        del d["tool_use_id"]
+        r = self.result("zz", "stray")
+        del r["message"]["content"][0]["tool_use_id"]
+        self.assertEqual([x["lines"] for x in self.cp.top_level_reports(self.numbered([d, r]))], [["stray"]])
+
+    def test_a_result_that_is_an_error_block_or_a_plain_string_is_still_a_report_of_that_text(self):
+        events = [top_started("a"), {"type": "user", "parent_tool_use_id": None, "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "toolu_a", "content": "plain  \nstring", "is_error": True}]}}]
+        self.assertEqual([r["lines"] for r in self.cp.top_level_reports(self.numbered(events))], [["plain", "string"]])
+
+    def test_user_events_with_odd_message_shapes_do_not_crash(self):
+        events = [top_started("a")] + [{"type": "user", "parent_tool_use_id": None, "message": m} for m in (None, "x", 5, [], {}, {"content": None}, {"content": "s"},
+                                                                                                         {"content": [1, None, "x", {"type": "text"}]})]
+        self.assertEqual(self.cp.top_level_reports(self.numbered(events)), [])
+
+    def test_a_prompt_that_is_not_text_is_an_empty_prompt(self):
+        events = [top_started("a", prompt=None), self.result("a", "x")]
+        self.assertEqual(self.cp.top_level_reports(self.numbered(events))[0]["prompt"], "")
+
+
+class PointerPathNeverOpenedAdversarialTest(unittest.TestCase):
+    """A path in a <persisted-output> pointer is never opened, listed or statted: proved by result and by spying on the file calls."""
+
+    def setUp(self):
+        self.cp = cp_module()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+
+    def test_the_text_comes_from_the_event_never_from_the_planted_file_and_no_file_call_is_made(self):
+        planted = self.base / "x.json"
+        planted.write_text("SWEEP IN PARTS: 0 areas not read\nFROM THE FILE\n", encoding="utf-8")
+        event, block = persisted_event({"content": "SWEEP IN PARTS: 0 areas not read\n  FROM THE EVENT"}, path=str(planted))
+        calls = []
+
+        def spy(name):
+            def fn(*a, **k):
+                calls.append((name, a[:1]))
+                raise AssertionError("%s called with %r" % (name, a[:1]))
+            return fn
+
+        names = [(builtins, "open"), (os, "open"), (os, "stat"), (os, "lstat"), (os, "listdir"), (os, "scandir"), (os.path, "exists"),
+                 (os.path, "isfile"), (os.path, "isdir"), (os.path, "realpath")]
+        from unittest import mock
+        patches = [mock.patch.object(owner, attr, spy(attr)) for owner, attr in names]
+        for p in patches:
+            p.start()
+        try:
+            one = self.cp.returned_report(event, block)
+            many = self.cp.top_level_reports([(0, top_started("t1")), (1, event)])
+        finally:
+            for p in patches:
+                p.stop()
+        self.assertEqual(calls, [])
+        self.assertEqual(one, (["SWEEP IN PARTS: 0 areas not read", "  FROM THE EVENT"], "tool_use_result"))
+        self.assertEqual(many[0]["lines"], one[0])
+        self.assertEqual(planted.read_text(encoding="utf-8"), "SWEEP IN PARTS: 0 areas not read\nFROM THE FILE\n")
+
+    def test_a_pointer_at_a_fifo_a_folder_dev_zero_or_a_dotted_path_returns_at_once(self):
+        fifo = self.base / "pipe"
+        os.mkfifo(str(fifo))
+        folder = self.base / "folder"
+        folder.mkdir()
+        paths = [str(fifo), str(folder), "/dev/zero", "/dev/stdin", str(self.base / "a" / ".." / ".." / "etc" / "passwd"), "~/.claude/x", "relative/x"]
+        code = ("import sys, json; sys.path.insert(0, %r); import check_parts as c\n"
+                "paths = json.loads(sys.argv[1]); out = []\n"
+                "for p in paths:\n"
+                "    block = {'type': 'tool_result', 'tool_use_id': 't', 'content': '<persisted-output>\\nFull output saved to: %%s\\n</persisted-output>' %% p}\n"
+                "    ev = {'type': 'user', 'message': {'content': [block]}, 'tool_use_result': {'content': 'SWEEP IN PARTS: 0 areas not read\\n  ok'}}\n"
+                "    out.append(c.returned_report(ev, block))\n"
+                "print(json.dumps(out))\n") % str(_SCORER.parent)
+        done = subprocess.run([sys.executable, "-I", "-c", code, json.dumps(paths)], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [[["SWEEP IN PARTS: 0 areas not read", "  ok"], "tool_use_result"]] * len(paths))
+
+
+class PersistedScoringAdversarialTest(TranscriptBase):
+    """The scorer on whole transcripts with a persisted result, beyond the builder's cases."""
+
+    def pointer_events(self, which, tur=None, leading="", path="/tmp/nowhere/x.json"):
+        events = self.events()
+        tops = [e for e in events if e.get("subtype") == "task_started" and e.get("subagent_type") == INVESTIGATE and e["spawn_depth"] == 1]
+        want = {"toolu_" + tops[i]["task_id"]: self.parts["part-%d.md" % (i + 1)] for i in which}
+        for e in events:
+            for b in (e.get("message") or {}).get("content", []) if e.get("type") == "user" else []:
+                if isinstance(b, dict) and b.get("tool_use_id") in want:
+                    b["content"] = leading + POINTER % path
+                    if tur != "none":
+                        e["tool_use_result"] = {"status": "completed", "content": [{"type": "text", "text": want[b["tool_use_id"]] if tur is None else tur}]}
+        return events
+
+    def test_every_part_persisted_gives_three_notes_one_each_in_part_order_and_still_proves(self):
+        code, out = self.run_t(self.pointer_events([0, 1, 2]))
+        self.assertEqual((code, out.splitlines()[0]), (0, "LOOP PROVED"), out)
+        notes = [l for l in out.splitlines() if "persisted-output" in l]
+        self.assertEqual(notes, ["NOTE: transcript: part-%d.md: the returned report was a <persisted-output> pointer; compared with the event's tool_use_result text" % i
+                                 for i in (1, 2, 3)])
+
+    def test_a_whitespace_led_pointer_scores_like_a_plain_one(self):
+        code, out = self.run_t(self.pointer_events([1], leading="  \n"))
+        self.assertEqual((code, out.splitlines()[0]), (0, "LOOP PROVED"), out)
+        self.assertEqual(len([l for l in out.splitlines() if "persisted-output" in l]), 1)
+
+    def test_one_changed_character_in_a_persisted_result_fails_the_part(self):
+        wrong = self.parts["part-2.md"].replace("# Investigation report (part 2)", "# Investigation report (part 2)!", 1)
+        self.assertNotEqual(wrong, self.parts["part-2.md"])
+        self.assertTranscriptFails(self.run_t(self.pointer_events([1], tur=wrong)), r"^transcript: part-2\.md differs from the report the investigate returned")
+
+    def test_a_pointer_with_a_blank_tool_use_result_is_a_note_not_a_pass_of_a_wrong_part(self):
+        # text of only spaces is a report of blank lines, so the saved part (which has lines) differs and fails: it is not skipped
+        self.assertTranscriptFails(self.run_t(self.pointer_events([1], tur="   ")), r"^transcript: part-2\.md differs from the report the investigate returned")
+
+    def test_a_tool_use_result_on_an_ordinary_block_is_never_read(self):
+        events = self.events()
+        for e in events:
+            if e.get("type") == "user" and (e.get("message") or {}).get("content") and e["message"]["content"][0].get("tool_use_id", "").startswith("toolu_t"):
+                e["tool_use_result"] = {"content": "something else entirely"}
+        out = self.assertTranscriptProved(self.run_t(events))
+        self.assertNotIn("persisted-output", out)
+
+    def test_two_pointers_with_no_tool_use_result_give_two_skips_and_the_count_line_is_unchanged(self):
+        code, out = self.run_t(self.pointer_events([0, 2], tur="none"))
+        self.assertEqual((code, out.splitlines()[0]), (0, "LOOP PROVED"), out)
+        skips = [l for l in out.splitlines() if "holds no tool_use_result text" in l]
+        self.assertEqual([l.split(":")[2].strip() for l in skips], ["part-1.md", "part-3.md"])
+        self.assertEqual(self.run_t(self.events())[1].splitlines()[1], out.splitlines()[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,8 @@ characters of the text on one line, which is where a preview notice shows. When
 that text names a saved file ("Full output saved to: /path"), the line adds
 three more fields: the path, the file's size in UTF-8 bytes, and saved-whole
 (the marker is the file's last non-blank line), saved-not-whole, or
-saved-missing. After the lines comes the final `result` message's text.
+saved-missing. With --no-saved-file the file is never opened, and the last field is `not read (--no-saved-file)`.
+After the lines comes the final `result` message's text.
 
 --harness reads a stored harness result and prints, for each run of each
 reply-size-* case: the case, the RECEIVED: and SAVED OUTPUT: lines, the bytes of
@@ -130,7 +131,7 @@ def content_blocks(event):
     return [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
 
 
-def analyse_transcript(path, marker):
+def analyse_transcript(path, marker, read_saved=True):
     """Returns the output lines for a transcript; raises CantMeasure when there is no Agent result."""
     events = read_events(path)
     dispatches = {}
@@ -161,7 +162,9 @@ def analyse_transcript(path, marker):
                     fields.append("not-whole")
                     fields.append(one_line(text)[:PREVIEW_CHARS])
                     path_named = saved_path(text)
-                    if path_named:
+                    if path_named and not read_saved:
+                        fields.extend([path_named, "-", "not read (--no-saved-file)"])
+                    elif path_named:
                         size, status = saved_status(path_named, (marker,) + REPORT_ENDS)
                         fields.extend([path_named, "-" if size is None else str(size), status])
                 lines.append("\t".join(fields))
@@ -186,7 +189,7 @@ def keep_report_evidence(run):
     return None
 
 
-def analyse_harness(path, marker):
+def analyse_harness(path, marker, read_saved=True):
     markers = (marker,) + REPORT_ENDS
     try:
         with open(path, encoding="utf-8") as handle:
@@ -234,7 +237,7 @@ def analyse_harness(path, marker):
                 out.append("trace: missing (%s)" % (trace or "no tracePath"))
                 continue
             try:
-                out.extend("  " + line for line in analyse_transcript(str(trace), marker))
+                out.extend("  " + line for line in analyse_transcript(str(trace), marker, read_saved))
             except CantMeasure as err:
                 out.append("trace: CAN'T MEASURE: %s" % err)
     if not out:
@@ -248,12 +251,13 @@ def main():
     source.add_argument("--transcript", help="a stream-json or session transcript (.jsonl)")
     source.add_argument("--harness", help="a harness aggregate-result.json")
     parser.add_argument("--marker", required=True, help="the line that ends the whole report")
+    parser.add_argument("--no-saved-file", action="store_true", help="never open, stat or resolve the file a preview names; report it as not read")
     args = parser.parse_args()
     try:
         if args.transcript:
-            lines = analyse_transcript(args.transcript, args.marker)
+            lines = analyse_transcript(args.transcript, args.marker, not args.no_saved_file)
         else:
-            lines = analyse_harness(args.harness, args.marker)
+            lines = analyse_harness(args.harness, args.marker, not args.no_saved_file)
     except CantMeasure as err:
         print("CAN'T MEASURE: %s" % err)
         return 2
