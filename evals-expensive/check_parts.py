@@ -558,6 +558,16 @@ def check_transcript(events, repo, tracked, layout, infos, fails, notes):
     return len(dispatched), len(readable)
 
 
+def safe(text):
+    """text, with a character the output can't encode (a lone surrogate from the transcript) as a backslash escape, never an error."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        text.encode(encoding, getattr(sys.stdout, "errors", None) or "strict")
+    except UnicodeEncodeError:
+        return text.encode(encoding, "backslashreplace").decode(encoding, "replace")
+    return text
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--key", required=True)
@@ -832,7 +842,7 @@ def main(argv):
     if fails:
         print("LOOP FAILED")
         for line in fails + notes:
-            print(line)
+            print(safe(line))
         return 1
     print("LOOP PROVED")
     print("parts: %d; areas: %d; files covered: %d of %d; read: %d of %d; facts found: %d of %d; decoys found: 0 of %d"
@@ -841,7 +851,7 @@ def main(argv):
           + ("; readers: %d of %d, once each" % readers if readers else
              "; readers: not checked; read, unread and failed are the parts' own numbers (--transcript checks them)"))
     for line in notes:
-        print(line)
+        print(safe(line))
     return 0
 
 
@@ -849,11 +859,11 @@ if __name__ == "__main__":
     try:
         code = main(sys.argv[1:])
     except CantCheck as err:
-        print("CAN'T CHECK: %s" % err)
+        print("CAN'T CHECK: %s" % safe(str(err)))
         code = 2
     except SystemExit as err:
         code = 2 if err.code not in (0, None) else 0
     except Exception as err:
-        print("CAN'T CHECK: internal error, %s: %s" % (type(err).__name__, err))
+        print("CAN'T CHECK: internal error, %s: %s" % (type(err).__name__, safe(str(err))))
         code = 2
     sys.exit(code)

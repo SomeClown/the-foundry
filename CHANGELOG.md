@@ -38,7 +38,14 @@ with "/" plus the readable file the reader reported reading, counts for that
 file. A brief whose path is under the repo's own root is never redirected, and
 a tracked brief path never is. Rescoring the fourteen saved sweeps: sr-3 now
 proved, sr-2 still failed on the two things that are real, and the other twelve
-keep their verdicts.
+keep their verdicts. The scorer also no longer crashes on a character its
+output can't encode: a lone surrogate (what JSON gives for bytes in a reader
+brief's path that aren't text) made `print` raise `UnicodeEncodeError` under a
+strict stdout, as under a UTF-8 locale, which failed one test on CI's Linux
+jobs and not on a Mac with no locale set. Each failure line, each NOTE and both
+`CAN'T CHECK` lines now go through `safe()`, and such a character prints as a
+backslash escape (`\udcff`); text that encodes prints byte for byte as before.
+The bug is older than this batch.
 
 Dropped: `investigate` saying a last part carries only the block's first line,
 and `area-lead` saying what feeds its credential filter. Four big sweeps on

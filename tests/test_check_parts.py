@@ -4402,6 +4402,26 @@ class ReaderBriefTailTest(TranscriptBase):
         self.assertIn("transcript: 1 reader tasks are for paths outside the readable files: web/vendor/main.py", fails)
         self.assertFalse([n for n in notes if "reader briefs named a path" in n], notes)
 
+    def test_a_lone_surrogate_in_a_brief_path_prints_under_a_strict_stdout(self):
+        # AC-8: JSON gives a lone surrogate for bytes that are not text; a strict stdout (a UTF-8 locale) can't encode it, whatever the machine's locale.
+        # Only the failure line can carry one: the NOTE names readable files only.
+        events = self.brief("\udcff", summary_path="\udcff")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "run.jsonl"
+            path.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+            pdir = Path(tmp) / "parts"
+            pdir.mkdir()
+            for name, text in self.parts.items():
+                (pdir / name).write_bytes(text.encode("utf-8"))
+            env = dict(os.environ, PYTHONIOENCODING="utf-8:strict")
+            proc = subprocess.run([sys.executable, str(SCRIPT), "--key", str(KEY_PATH), "--repo", str(Fixture.repo), "--parts", str(pdir),
+                                   "--transcript", str(path)], capture_output=True, env=env, cwd=tmp)
+        out = proc.stdout.decode("utf-8", "replace") + proc.stderr.decode("utf-8", "replace")
+        self.assertNotIn("internal error", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual((proc.returncode, out.splitlines()[0]), (1, "LOOP FAILED"), out)
+        self.assertIn("outside the readable files: \\udcff", out)
+
     def test_a_brief_with_no_read_line_still_takes_the_path_from_the_summary(self):
         # AC-8: unchanged
         events = self.brief("x", summary_path="%s/%s" % (Fixture.repo, self.FILE))
