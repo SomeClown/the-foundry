@@ -53,6 +53,10 @@ and writes generated files under `evals-expensive/`, and `check_parts.py`
 runs the fixture's own `bin/git`. The `evals-expensive/` scaffolds that build
 a repo each write a `bin/git` wrapper into their scratch fixture.
 
+`evals-expensive/run_big_sweep.py` is run by hand too, and it does start a
+`claude -p` session, so it sends what any session sends and nothing more; it
+writes only under its own root folder.
+
 `evals/scorecard.py` is run by hand the same way: it reads result JSON, writes rows into `evals/SCORECARD.md`, and uses no network.
 
 The README's "What it runs, sends, and fetches" section has the full list. If

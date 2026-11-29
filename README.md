@@ -368,10 +368,12 @@ version, so you don't have to take my word for it:
   `evals-expensive/`; `check_parts.py` runs the fixture's `bin/git ls-files`
   and reads the saved part files and, when given one, a transcript; and
   `measure_reply.py` reads transcripts and result JSON; `save_parts.py` reads a
-  transcript and writes part files under the folder it's given. Each of the
+  transcript and writes part files under the folder it's given; and
+  `run_big_sweep.py` is the one that starts a `claude -p` session, so it sends
+  what any session sends, and it writes only under its own root. Each of the
   `evals-expensive/` scaffolds that builds a repo writes a `bin/git` wrapper
-  into its scratch fixture. None of them touches the network, and none
-  starts a model session. Installing from this GitHub
+  into its scratch fixture. None of them touches the network on its own, and
+  none but `run_big_sweep.py` starts a model session. Installing from this GitHub
   repository's own marketplace brings them along; they still run only when you
   run them.
   `evals/scorecard.py` (Python) is run by hand too: it reads result JSON and adds rows to `evals/SCORECARD.md`, uses no network, and starts no model session.
