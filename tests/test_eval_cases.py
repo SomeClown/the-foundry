@@ -703,7 +703,7 @@ class TracedCriteriaCaseTest(unittest.TestCase):
         trace = json.dumps(self.PLAN.replace("AC-3: Task 1; command: python3 -c 'import tally'\n", ""))
         self.assertFalse(matches(pattern_of(self.ARCH, "coverage-lines"), trace))
         self.assertTrue(matches(pattern_of(self.ARCH, "covers-line"), trace))
-        self.assertEqual(pattern_of(self.ARCH, "coverage-lines")["weight"], 4)
+        self.assertEqual(pattern_of(self.ARCH, "coverage-lines")["weight"], 5)
 
     def test_the_architect_graders_miss_the_design_the_case_builds(self):
         design = Fixture(self, self.ARCH).read("docs/design.md")

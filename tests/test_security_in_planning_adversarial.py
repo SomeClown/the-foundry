@@ -260,10 +260,10 @@ class SecurityLineShapeTest(unittest.TestCase):
         self.assertIsNotNone(path)
         self.assertIn(path, prompt)
 
-    def test_the_case_totals_17_and_a_coverage_miss_alone_is_under_the_threshold(self):
+    def test_the_case_totals_23_and_a_coverage_miss_alone_is_under_the_threshold(self):
         weights = {p.name: T.read_markdown(p)[0].get("weight", 1) for p in T.graders_of(T.EVALS / ARCH)}
         total = sum(weights.values())
-        self.assertEqual(total, 17)
+        self.assertEqual(total, 23)
         self.assertLess((total - weights["coverage-lines.md"]) / total, 0.8)
         for name, w in weights.items():
             if w == 1:

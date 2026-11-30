@@ -133,6 +133,18 @@ command: <command>` or `AC-n: Task N; by hand: <why no test can>`. Name
 every task that delivers it (`Tasks 2 and 4`), and list a dropped id as
 `AC-n: dropped`. With ids from two design sections, write `§16 AC-2`.
 
+Each id's line then goes on to name the item's real path: what a user would
+do, end to end, run at the last task the line names. The suffix goes on the
+same line as the id, with no line break before it, and is one of three forms:
+
+`; real path at Task N (runs unattended): <command or steps>`
+
+`; real path at Task N (needs the owner: <the secret, sign-in or device>): <steps>`
+
+`; real path: none: <why>`
+
+The last is for an item no user can run (a refactor, a doc).
+
 ### 6. Out of Scope
 What you deliberately excluded, so nobody wonders whether it was forgotten.
 
