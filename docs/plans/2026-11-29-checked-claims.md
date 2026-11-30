@@ -395,3 +395,28 @@ Three items are shown only by what the session says it would do, in one reply (`
 - The two parked findings §6 names (the flaky test patched without a root cause, the retro heading out of form).
 - Changes to the `implement` or `frontend` reports. No new report format.
 - An end-to-end `run-plan` case, unless the owner picks it for Open 2.
+
+## Build log
+
+Gate: from the repo root, each exit read from its own echo: `tests/run_tests.py` on the pytest Python (`FOUNDRY_PYTEST_PYTHON=$HOME/.venvs/foundry-pytest/bin/python`) and on `/usr/bin/python3`, each run plainly and again with `LC_ALL=en_US.UTF-8`, then the three `claude plugin validate` lines (expect exit 0 on each; the last full run, on d7480a4, printed `Ran 3664` with no skips on the pytest Python and `Ran 3663` with 5 skips on `/usr/bin/python3`)
+Branch: `feat/checked-claims`, from d7480a4 (the design at 7f2441c, the plan at 509ba70)
+Work dir: `.git/foundry-run/2026-11-29-checked-claims/`
+
+Owner's go-ahead (2026-11-30): "Yes, all recommended". That approves design §6 as written, takes the recommended answer to both open questions, picks the whole twelve-task plan and starts the build.
+
+Stopping rule, stated to the owner before the build: one builder dispatch per task, one test-engineer round with at most three fix rounds, the gate per task, one measurement round, one review round at the end. The run ends at "built, gate green"; the push, the pull request and the merge are one ask after it. No tag, no `dist` push, no release.
+
+### Progress
+- Session step 1: the owner's answers written into design §6 "Open"; rules file, rulings file and the twelve briefs in the work dir
+- Task sizes: twelve tasks, each one dispatch; none split, none merged
+- No real-path checks: the plan names none. (Its Testing Strategy lines were written before Task 1 gives the architect the suffix; the hand checks go in the final report.)
+
+### Decisions made during the build
+- Ruling (the run): the owner answered both open questions of design §6 on 2026-11-30 with the recommended answers. `devops`: anything outside the project's own folder on the owner's machine is reported and not run; an install inside the project's folder is ordinary work. AC-13: a test pins `run-plan`'s stop list and fails on a new stop sentence; the stop count itself is read from the next outside run. Task 8's "rests on owner question 1" is settled.
+- Ruling (rules): the number rule is the design's, not the plan's shorter one: a number comes from a command's output or a file read in that session, and a total is counted from its rows, not copied from a line that already states one. Why: design §6, "Calls I made after the cold read". If wrong: nothing gets built differently; the plan's rule is only stricter.
+- Ruling (Task 11): the session runs the measurement itself; the plan names `implement`. Why: the runs are the session's own evidence, and the session already runs `evals/scorecard.py` in this repo. If wrong: nothing; a builder would write the same files.
+- Ruling (the gate): a builder runs the modules its change touches on both Pythons and one full run on the pytest Python; the session runs the whole seven-line gate once per task. Why: the whole gate takes about nine minutes, and running it twice per task is run time that finds nothing. If wrong: a failure only the stock-Python or UTF-8 legs show costs a fix round at the session's gate.
+- Ruling (the run): this run keeps `rulings.md` in the work dir and names it in every dispatch, checks a builder's unrun claim before the test round, stages again before the gate and checks that the tests a brief names exist, as §6 describes, though the skill text in force is 3.2.0's. Why: these are the slips §6 is about, and each check is cheap. If wrong: a few minutes per task.
+
+### Parked
+- none yet

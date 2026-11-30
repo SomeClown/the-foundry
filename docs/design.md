@@ -2411,18 +2411,20 @@ decision; each is mine and can be reversed.
 
 ### Open
 
-Two questions for the owner, asked on 2026-11-29 and not yet answered. The
-plan is drafted on the recommended answer to each.
+Nothing is open. Two questions went to the owner on 2026-11-29, and on
+2026-11-30 they took the recommended answer to each, approved this section
+as written, chose the whole twelve-task plan over a narrower one, and said
+to start the build.
 
-1. What `devops` counts as changing the machine (AC-12). Recommended: a
-   command that installs or changes anything outside the project's own
+1. What `devops` counts as changing the machine (AC-12). The owner's answer:
+   a command that installs or changes anything outside the project's own
    folder on the owner's machine (`brew`, a global `pip` or `npm` install,
    `git config --global`, a sign-in to a tool, a plugin install) is
    reported and not run. An install inside the project's folder (its own
    virtual environment, its own `node_modules`) is ordinary work.
 2. How AC-13 is watched. The existing `run-plan` cases don't count stops
-   over a run, so they can't show it as worded. Recommended: a test pins
-   `run-plan`'s list of reasons to stop as unchanged and checks that no new
-   sentence in this batch tells the session to stop or ask, and the count
-   of stops is read from the next outside run. The alternative is a case
-   that runs a small plan end to end, which is slow to build and to run.
+   over a run, so they can't show it as worded. The owner's answer: a test
+   pins `run-plan`'s list of reasons to stop as unchanged and checks that no
+   new sentence in this batch tells the session to stop or ask, and the
+   count of stops is read from the next outside run. The alternative, a case
+   that runs a small plan end to end, was not chosen.
