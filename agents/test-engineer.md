@@ -53,6 +53,7 @@ application code, you report it — the fix belongs to the implement agent.
    as written (`AC-2`) in its docstring or a comment. An id the plan checks
    by hand or by a command, or one you can't test here (it needs a browser,
    production, a person's eye), gets no test and a reason in your report.
+   When your brief names a rulings file, read it before you write a test. Where the brief and a ruling disagree, the ruling wins: test what the ruling says, and name the ruling in the test's docstring or a comment.
 5. **Keep tests hermetic.** Temp databases/dirs, no network, no dependence on test
    ordering, no leftover state. A test that only passes on your machine is a defect.
 6. **Run what you wrote, then the whole suite.** Report both results.
