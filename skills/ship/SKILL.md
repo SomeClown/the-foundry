@@ -29,6 +29,26 @@ Before the first ship in a session, read, in this order:
    (merge commits or squashes?), `git tag -l | tail -5` and
    `git cat-file -t <tag>` (tags, and annotated or lightweight?),
    `ls .github/workflows` (what CI runs, and what a tag triggers).
+4. **How the last pull request was merged,** from GitHub's record, not from
+   how the log looks: a linear history looks the same after a fast-forward
+   and after a rebase merge, and only the fast-forward keeps the commit ids
+   the docs name. GitHub has no merge-method field, so work it out. Run
+   `git fetch`, then `gh pr list --state merged --limit 1 --json
+   number,headRefOid,mergeCommit` and `git rev-list --parents -n 1
+   <merge commit>`.
+   - The same id as head and as merge commit: a **fast-forward**, merged
+     and pushed.
+   - A merge commit with two parents: a **merge commit**.
+   - Anything else rewrote the ids. Count the pull request's commits with
+     `gh pr view <n> --json commits`. One commit: you can't tell a squash
+     from a rebase. Say so in the ask (section 3) and ask which; that
+     question goes inside the one ask, not in a second one. Several
+     commits: set their headlines against `git log --oneline` back from the
+     merge commit. If the last commits on the base, ending at the merge
+     commit, carry the pull request's own headlines one for one, they were
+     replayed: a **rebase**. If the merge commit stands alone where several
+     commits went in (its parent isn't one of the pull request's commits),
+     they became one: a **squash**.
 
 Follow what you find, not this file's examples: if every release so far
 went straight to `main` with a lightweight tag, so does this one, and the
@@ -104,6 +124,11 @@ Ready to ship v3.2.1. If you say go, I'll:
 Go ahead?
 ```
 
+- **The ask names the merge method and how you worked it out** ("PR #41
+  was a fast-forward: its merge commit is its head"; "PR #41 was a
+  squash: its head and merge commit differ, and the merge commit has one
+  parent"). When the last pull request had one commit and you can't tell a
+  squash from a rebase, the ask says that and asks which.
 - **A step not in the list needs its own ask.** Approval covers what was
   listed, nothing more.
 - **The answer has to answer the question.** "Go ahead", "1 to 3", "yes"
@@ -160,6 +185,16 @@ Go ahead?
 
 - The project's way (section 1). With auto-merge turned off at the repo, a
   squash merge is `gh pr merge <n> --squash --delete-branch`.
+- **A fast-forward habit** merges on the user's machine: `git switch
+  <default> && git merge --ff-only <branch>`, then the gate again there,
+  then the push. Don't use `gh pr merge --rebase` for it; that rewrites the
+  commit ids.
+- **Stacked pull requests** (one whose base is another's branch): before the
+  first merge, repoint each of them at the default branch with `gh pr edit
+  <n> --base <default>`, and list that in the ask as its own step.
+  Merging the bottom one with `--delete-branch` deletes the branch the one
+  above is based on, and GitHub closes a pull request whose base is deleted
+  under it. Then merge from the bottom of the stack up.
 - Then bring the local default branch up to date (`git switch <default> &&
   git pull --ff-only`) and check the version there is the one you're about to
   tag.
