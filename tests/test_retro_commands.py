@@ -1,4 +1,4 @@
-"""Run the retro commands in skills/run-plan/SKILL.md and skills/debug/SKILL.md as written.
+"""Run the retro commands in skills/run-plan, skills/debug and skills/ship SKILL.md as written (ship since Task 7).
 
 Each skill carries a command that resolves the retro file's path and one that appends to it. They are
 read out of the Markdown, the example entry is swapped for the test's own, and they run under bash and
@@ -17,7 +17,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = {"run-plan": ROOT / "skills" / "run-plan" / "SKILL.md", "debug": ROOT / "skills" / "debug" / "SKILL.md"}
+SKILLS = {"run-plan": ROOT / "skills" / "run-plan" / "SKILL.md", "debug": ROOT / "skills" / "debug" / "SKILL.md",
+          "ship": ROOT / "skills" / "ship" / "SKILL.md"}
 SHELLS = [("bash", ["bash", "-c"]), ("zsh -f", ["zsh", "-f", "-c"])]
 
 
@@ -343,11 +344,13 @@ class ProjectNameTest(RetroCommandCase):
 
 
 class SameCommandTest(unittest.TestCase):
-    def test_both_skills_carry_the_same_resolve_command(self):
+    def test_all_skills_carry_the_same_resolve_command(self):
         self.assertEqual(resolve_command("run-plan"), resolve_command("debug"))
+        self.assertEqual(resolve_command("ship"), resolve_command("debug"))
 
-    def test_both_skills_carry_the_same_append_command_apart_from_the_entry(self):
+    def test_all_skills_carry_the_same_append_command_apart_from_the_entry(self):
         self.assertEqual(skeleton("run-plan"), skeleton("debug"))
+        self.assertEqual(skeleton("ship"), skeleton("debug"))
 
     def test_the_append_command_is_resolved_on_its_own_and_reports_its_exit(self):
         for skill in SKILLS:

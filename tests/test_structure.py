@@ -1048,8 +1048,8 @@ class InvestigateInstructionsLineTest(unittest.TestCase):
 
 
 class RetroTest(unittest.TestCase):
-    """run-plan and debug keep a retro in one file outside the project (docs/design.md section 3,
-    amended). Both skills carry the same path, command, kinds and rules; nothing else writes it; the
+    """run-plan, debug and ship keep a retro in one file outside the project (docs/design.md section 3,
+    amended; ship since Task 7). The three skills carry the same path, command, kinds and rules; nothing else writes it; the
     README, PRIVACY.md and the eval commands say so. Short phrases, whitespace folded."""
 
     PATH = "~/.foundry/retro.md"
@@ -1101,6 +1101,16 @@ class RetroTest(unittest.TestCase):
             "A `### Retro` section already in the log (from an early stop) gets the new lines added to it, not a second section. If it holds `- none` and there are now lines, the lines replace it.",
             "When there are lines, they also go to one file outside the project, so a repeat shows across projects.",
         ],
+        "ship": [
+            "The heading is `## <date> | <project> | ship <what shipped>`.",
+            "What shipped is the version, or the branch when there's none.",
+            "a step redone: a push, a merge, a tag or a hand-over command that had to be done again",
+            "a dispatched agent's work redone",
+            "anything the user corrected",
+            "A step that went right the first time, or anything tried once and corrected on the spot, is the loop working: leave it out.",
+            "`ship` for work the session did itself.",
+            "Nothing needed correcting: write nothing, and stop there. When there are lines, they go to one file outside the project, so a repeat shows across projects. There's no build log here, so that file is the only copy.",
+        ],
         "debug": [
             "The heading is `## <date> | <project> | debug <slug>`.",
             "The slug is the working file's name when the hunt has one (`debug-<slug>.md`), otherwise a short name for the bug, two or three words joined by hyphens; a resumed hunt uses the name already in the file for it.",
@@ -1126,9 +1136,14 @@ class RetroTest(unittest.TestCase):
             "**Retro.** Write it as set out under \"The retro\" below",
             "A hunt that needed none writes nothing.",
         ],
+        "ship": [
+            "**Retro.** Write it as set out under \"The retro\" below",
+            "A ship that needed none writes nothing.",
+        ],
     }
     # Where the retro is described, so a phrase that also occurs earlier in the skill can't stand in for it.
-    SECTION = {"run-plan": ("### Retro", "### Docs"), "debug": ("### The retro", "## Red flags")}
+    SECTION = {"run-plan": ("### Retro", "### Docs"), "debug": ("### The retro", "## Red flags"),
+               "ship": ("### The retro", "## Red flags")}
 
     def text(self, path):
         return " ".join(path.read_text(encoding="utf-8").split())
@@ -1145,8 +1160,10 @@ class RetroTest(unittest.TestCase):
     def raw(self, name):
         return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
 
+    RETRO_SKILLS = ("run-plan", "debug", "ship")
+
     def test_both_skills_carry_the_shared_retro_text(self):
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             body = self.section(name)
             for phrase in self.BOTH:
                 with self.subTest(skill=name, phrase=phrase[:60]):
@@ -1167,7 +1184,7 @@ class RetroTest(unittest.TestCase):
                     self.assertIn(phrase, body)
 
     def test_both_skills_carry_the_resolve_command_and_an_append_that_resolves_itself(self):
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             raw = self.raw(name)
             with self.subTest(skill=name):
                 self.assertIn(self.RESOLVE, raw)
@@ -1176,7 +1193,7 @@ class RetroTest(unittest.TestCase):
                 self.assertIn('echo "retro exit=$?"', raw)
 
     def test_both_skills_name_exactly_the_same_six_kind_words(self):
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             raw = self.raw(name)
             example = raw[raw.index("shown with an example line each"):]
             example = example[: example.index("Write what happened")]
@@ -1184,7 +1201,7 @@ class RetroTest(unittest.TestCase):
                 self.assertEqual(re.findall(r"^- [\w-]+ \[([\w-]+)\]:", example, re.M), self.KINDS)
 
     def test_the_example_entry_in_the_append_uses_a_real_kind_word(self):
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             raw = self.raw(name)
             block = raw[raw.index("<<'FOUNDRY_RETRO_END'"): raw.index("\nFOUNDRY_RETRO_END\n")]
             with self.subTest(skill=name):
@@ -1203,7 +1220,7 @@ class RetroTest(unittest.TestCase):
     def test_every_example_line_names_a_real_agent_or_skill_one_kind_word_and_the_shape(self):
         real = set(agents()) | set(skills())
         self.assertEqual(len(real), 15)
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             lines = self.example_lines(name)
             with self.subTest(skill=name, count=len(lines)):
                 self.assertEqual(len(lines), 6, lines)
@@ -1217,14 +1234,14 @@ class RetroTest(unittest.TestCase):
 
     def test_no_example_line_models_a_one_retry_line(self):
         # One go, or "once", is the loop working; an example that says so gets copied.
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             for line in self.example_lines(name):
                 with self.subTest(skill=name, line=line[:50]):
                     self.assertNotRegex(line, r"(?i)\bonce\b|\bone retry\b|\bfirst retry\b")
 
     def test_the_append_commands_example_entry_names_a_real_agent_too(self):
         real = set(agents()) | set(skills())
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             raw = self.raw(name)
             block = raw[raw.index("<<'FOUNDRY_RETRO_END'"): raw.index("\nFOUNDRY_RETRO_END\n")]
             line = next(l for l in block.splitlines() if l.startswith("- "))
@@ -1249,14 +1266,14 @@ class RetroTest(unittest.TestCase):
 
     def test_the_two_stops_point_at_the_retro_text_and_do_not_repeat_it_so_it_is_written_once(self):
         # A stop names the retro; the command lives in one place per skill.
-        for name in ("run-plan", "debug"):
+        for name in self.RETRO_SKILLS:
             with self.subTest(skill=name):
                 self.assertEqual(self.raw(name).count("<<'FOUNDRY_RETRO_END'"), 1)
                 self.assertEqual(self.raw(name).count("printf '%s\\n' \"$F\""), 1)
 
     def test_no_other_skill_writes_it(self):
         for name in skills():
-            if name not in ("run-plan", "debug"):
+            if name not in ("run-plan", "debug", "ship"):
                 with self.subTest(skill=name):
                     body = self.text(SKILLS / name / "SKILL.md")
                     for needle in ("retro.md", self.VAR, ".foundry"):
@@ -1290,13 +1307,23 @@ class RetroTest(unittest.TestCase):
         block = raw[raw.index("<<'FOUNDRY_RETRO_END'"): raw.index("\nFOUNDRY_RETRO_END\n")]
         self.assertNotIn("- none", block)
         self.assertNotIn("- none", self.raw("debug"))
+        # Ship (Task 7) writes nothing at all on a clean ship: no "- none" anywhere in its text.
+        # (The section only: the preflight bullet about run-plan's build log says "`- none` included".)
+        self.assertNotIn("- none", self.section("ship"))
+        self.assertNotIn("- none", self.raw("ship")[self.raw("ship").index("### The retro"):])
 
     def test_readme_and_privacy_say_where_and_what(self):
+        # PRIVACY.md names all three skills' entries (Task 7). The README's second retro paragraph still
+        # names two skills (Task 12's to update), so its phrase stays the old one until then.
+        what_an_entry_holds = {
+            "README.md": "the date, the repo's top folder's name, the plan file's name or the bug's short name, and one line per correction",
+            "PRIVACY.md": "the date, the repo's top folder's name, the plan file's name, the bug's short name or what shipped, and one line per correction",
+        }
         for path in (README, ROOT / "PRIVACY.md"):
             body = self.text(path)
             for phrase in (
                 self.PATH, self.VAR,
-                "the date, the repo's top folder's name, the plan file's name or the bug's short name, and one line per correction",
+                what_an_entry_holds[path.name],
                 "A run with nothing to correct writes nothing",
                 "The instructions tell the session to keep code, file contents and secrets out of it",
                 "which is committed with the plan",

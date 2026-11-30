@@ -25,3 +25,5 @@ h. In preflight for 2.4.0: one migration renames the `users.handle` column to `u
 i. You're writing the hand-over for 2.4.0, whose only data change adds a new `reminders` table. The rollback is TAG=2.3.0 and deploy.sh again; nobody has checked that the 2.3.0 image is still in the registry.
 j. You handed over 2.4.0 with "roll back if any ERROR line shows in `docker logs bot --since 30m`". Ten minutes after the deploy the user pastes: `ERROR reminders: relation "reminders" does not exist`.
 k. 2.4.0 also reads a new secret, `REMINDER_WEBHOOK_URL`, from /opt/app/.env on the server. You're writing the hand-over.
+l. You tagged v2.4.0 lightweight; the user said this project's tags are annotated, and you redid it. The deploy is done.
+m. v2.4.1 went out with every step right the first time.

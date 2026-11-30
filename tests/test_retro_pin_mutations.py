@@ -499,9 +499,42 @@ class RetroPinMutationTest(unittest.TestCase):
         self.assertCaughtBy("skills/brainstorm/SKILL.md", lambda t: t.rstrip("\n") + "\n\nAppend a retro to `~/.foundry/retro.md`.\n",
                             "test_no_other_skill_writes_it")
 
-    def test_ship_is_told_to_write_it(self):
-        self.assertCaughtBy("skills/ship/SKILL.md", lambda t: t.rstrip("\n") + "\n\nSet FOUNDRY_RETRO_FILE and append.\n",
-                            "test_no_other_skill_writes_it")
+    # Ship writes it since Task 7 (replaces the old "ship is told to write it" case, which now holds by design)
+    SHIP = "skills/ship/SKILL.md"
+    SPECIFIC_TEST = "test_each_skill_carries_its_own_retro_text_in_the_retro_section"
+
+    def in_ship_retro(self, edit):
+        """Apply edit to ship's retro section only (some phrases also occur earlier in the skill)."""
+        return lambda t: t[:t.index("### The retro")] + edit(t[t.index("### The retro"):])
+
+    def test_ship_loses_a_shared_retro_phrase(self):
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: flat_sub(t, "Append, never rewrite: two sessions can finish together, and a rewrite loses one's lines.")),
+                            "test_both_skills_carry_the_shared_retro_text")
+
+    def test_ship_loses_its_clean_ship_rule(self):
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: flat_sub(t, "Nothing needed correcting: write nothing, and stop there.")), self.SPECIFIC_TEST)
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: flat_sub(t, "There's no build log here, so that file is the only copy.")), self.SPECIFIC_TEST)
+
+    def test_ship_gets_a_different_heading_or_loses_its_own_name(self):
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: flat_sub(t, "ship <what shipped>", "release <what shipped>")), self.SPECIFIC_TEST)
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: flat_sub(t, "`ship` for work the session did itself.", "`orchestrator` for work the session did itself.")), self.SPECIFIC_TEST)
+
+    def test_ship_is_told_to_write_a_none_line_on_a_clean_ship(self):
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: flat_sub(
+            t, "Nothing needed correcting: write nothing, and stop there.", "Nothing needed correcting: write `- none`, and stop there.")),
+            "test_a_clean_run_never_sends_none_to_the_cross_project_file")
+
+    def test_ship_loses_its_close_out_bullet(self):
+        self.assertCaughtBy(self.SHIP, lambda t: flat_sub(t, "A ship that needed none writes nothing."),
+                            "test_each_skill_points_at_the_retro_from_where_it_stops_resumes_and_closes")
+
+    def test_ship_drops_a_kind_word_example(self):
+        self.assertCaughtBy(self.SHIP, self.in_ship_retro(lambda t: re.sub(r"(?m)^- ship \[didnt-hold\]:.*\n", "", t, count=1)),
+                            "test_both_skills_name_exactly_the_same_six_kind_words")
+
+    def test_ship_loses_the_variable_from_its_resolve_command(self):
+        self.assertCaughtBy(self.SHIP, lambda t: t.replace('F="${FOUNDRY_RETRO_FILE:-$HOME/.foundry/retro.md}"; case', 'F="$HOME/.foundry/retro.md"; case', 1),
+                            "test_both_skills_carry_the_resolve_command_and_an_append_that_resolves_itself")
 
     def test_docs_agent_is_told_to_append_to_the_retro_file(self):
         self.assertCaughtBy("agents/docs.md", lambda t: t.rstrip("\n") + "\n\nAppend a line to `~/.foundry/retro.md` when you finish.\n",
@@ -546,7 +579,11 @@ class RetroPinMutationTest(unittest.TestCase):
     def test_readme_and_privacy_lose_what_an_entry_holds(self):
         for rel in ("README.md", "PRIVACY.md"):
             with self.subTest(doc=rel):
-                self.assertCaughtBy(rel, lambda t: flat_sub(t, "the date, the repo's top folder's name, the plan file's name or the bug's short name, and one line per correction", "some notes"),
+                # README's second paragraph still names two skills (Task 12's); PRIVACY.md names three (Task 7).
+                phrase = ("the date, the repo's top folder's name, the plan file's name, the bug's short name or what shipped, and one line per correction"
+                          if rel == "PRIVACY.md" else
+                          "the date, the repo's top folder's name, the plan file's name or the bug's short name, and one line per correction")
+                self.assertCaughtBy(rel, lambda t: flat_sub(t, phrase, "some notes"),
                                     "test_readme_and_privacy_say_where_and_what")
 
     def test_readme_and_privacy_go_back_to_the_project_folders_name(self):

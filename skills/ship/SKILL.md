@@ -289,6 +289,92 @@ when.
 - **Anything left over** (a check you skipped, a follow-up the release
   surfaced, a date something can be cleaned up) goes in the report, and into
   the project's to-do list if it keeps one.
+- **Retro.** Write it as set out under "The retro" below, one line for each
+  time the release needed correcting. A ship that needed none writes nothing.
+
+### The retro
+
+One line for each time the release needed correcting, and only what the steps
+didn't catch by themselves:
+
+- a step redone: a push, a merge, a tag or a hand-over command that had to be
+  done again
+- a dispatched agent's work redone
+- anything the user corrected
+
+A step that went right the first time, or anything tried once and corrected on
+the spot, is the loop working: leave it out.
+Each line names who did the work: the agent, if one was dispatched, and
+`ship` for work the session did itself. Never name an agent that wasn't
+dispatched. Each line gives a kind word, what it did, what it should have
+done, and where it came from:
+
+```
+- <agent or skill> [<kind>]: what it did; what it should have done (where it came from)
+```
+
+The kind is one of these six words, shown with an example line each. The
+examples show the shape, not lines to reuse: write what happened in this run.
+When two fit, use the one listed first, so the same mistake gets the same word
+each time:
+
+```
+- ship [user]: tagged v2.4.0 lightweight; the user said this project's tags are annotated (section 7, the user's answer)
+- devops [blocked]: came back BLOCKED for want of the registry's name; should have asked for it first (hand-over dispatch)
+- devops [fix-rounds]: its hand-over needed two rewrites, each missing the new secret's check; should have read the settings the release added first (hand-over, rounds 1 and 2)
+- ship [misread]: read "merge when it's green" as covering the status-docs push; the user meant the PR only (section 3, the user's answer)
+- ship [missed]: pushed the tag before the version bump was committed; should have run the preflight's version check first (section 7)
+- ship [didnt-hold]: the first merge was a squash where the project merges with a fast-forward; should have read the history first (section 6, found when the log didn't match)
+```
+
+Write what happened, not theories, and no code, file contents, or secrets.
+Nothing needed correcting: write nothing, and stop there. When there are lines, they go to one file outside the project, so a repeat shows across projects. There's no build log here, so that file is the only copy. It's `~/.foundry/retro.md`, or the file named by `FOUNDRY_RETRO_FILE` when that's set. The Read and Write tools don't expand a shell expression, so resolve the path first, with one Bash call:
+
+```
+F="${FOUNDRY_RETRO_FILE:-$HOME/.foundry/retro.md}"; case "$F" in /*) ;; *) F="$PWD/$F" ;; esac; printf '%s\n' "$F"
+```
+
+Read the file at the path it prints (a missing file is fine: treat it as
+empty; a long one, read to the end). Find any heading with the same project
+and run as the one you're about to write, whatever its date, and the lines
+under it: those are already written (a resumed session, or a session that
+finished first). Drop them from your lines. None
+left: skip the append. Otherwise append the heading and the lines that are
+left; a second block under the same heading text is fine, since the file is
+only ever appended to. Copy lines as first written, never reworded, or the
+check can't tell they're there.
+
+The heading is `## <date> | <project> | ship <what shipped>`. What shipped is the version, or the branch when there's none. The date is today's, from
+`date +%F`, as `YYYY-MM-DD`. The project is the name of the repo's top folder
+(what `basename "$(git rev-parse --show-toplevel)"` prints), not the subfolder
+you're in; outside a git repo, the working folder's name.
+
+Then append, with one Bash call that doesn't lean on the earlier one. Put the
+heading and the lines between the `FOUNDRY_RETRO_END` markers, a blank line
+first. No line of the entry may be that marker, or the shell would run the
+lines after it:
+
+```
+F="${FOUNDRY_RETRO_FILE:-$HOME/.foundry/retro.md}"; case "$F" in /*) ;; *) F="$PWD/$F" ;; esac
+mkdir -p "$(dirname "$F")" && cat >> "$F" <<'FOUNDRY_RETRO_END'
+
+## 2026-11-30 | my-project | ship v2.4.0
+- ship [user]: tagged v2.4.0 lightweight; the user said this project's tags are annotated (section 7, the user's answer)
+FOUNDRY_RETRO_END
+echo "retro exit=$?"
+```
+
+Append, never rewrite: two sessions can finish together, and a rewrite loses
+one's lines. The folder and the file are created if they're missing. If the
+exit isn't 0, say in the report that the retro wasn't written, and go on.
+
+A repeat is the same agent or skill with the same kind word as an earlier line
+in that file (a line this same run wrote before an early stop isn't a repeat
+of itself). When a new line is one, the report quotes both lines and offers
+to work out a fix with the user through `brainstorm`.
+
+Never edit an agent or skill file yourself, here or in the plugin's install
+folder: a fix goes through the user and the repo's own review.
 
 ---
 

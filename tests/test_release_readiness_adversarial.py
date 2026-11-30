@@ -231,7 +231,7 @@ class NewTextGuardTest(unittest.TestCase):
 
 
 class SituationsTest(unittest.TestCase):
-    """AC-11: ship-decisions situations h to k and their graders."""
+    """AC-11: ship-decisions situations h to m and their graders."""
 
     DECISIONS = ROOT / "evals" / "ship-decisions"
 
@@ -253,12 +253,12 @@ class SituationsTest(unittest.TestCase):
         self.assertNotEqual(R.situation_problems(text, self.stems()), [])
 
     def test_a_stray_grader_is_reported(self):
-        """AC-11: an item-l grader with no situation l."""
-        self.assertNotEqual(R.situation_problems(self.prompt(), self.stems() + ["item-l"]), [])
+        """AC-11: an item-n grader with no situation n (situations run a to m since Task 7)."""
+        self.assertNotEqual(R.situation_problems(self.prompt(), self.stems() + ["item-n"]), [])
 
     def test_each_grader_judges_only_its_own_item(self):
         """AC-11: every item grader names `item (<its letter>)` and no other item (pinned, passing today)."""
-        for letter in "abcdefghijk":
+        for letter in "abcdefghijklm":
             body = (self.DECISIONS / "graders" / ("item-%s.md" % letter)).read_text(encoding="utf-8")
             with self.subTest(item=letter):
                 self.assertEqual(re.findall(r"item \(([a-z])\)", body), [letter])
@@ -272,15 +272,16 @@ class SituationsTest(unittest.TestCase):
                 with self.subTest(line=line[:12], word=word):
                     self.assertNotIn(word, line.lower())
 
-    def test_two_wrong_answers_among_the_eleven_still_pass_the_case_today(self):
-        """AC-11: pinned, a known limit. Eleven graders of weight 1 at threshold 0.8: any two may fail (9/11).
+    def test_two_wrong_answers_among_the_fourteen_still_pass_the_case_today(self):
+        """AC-11: pinned, a known limit (ruling, Task 7). Fourteen graders of weight 1 at threshold 0.8: any two may
+        fail (12/14 = 0.857); three may not (11/14 = 0.786).
 
-        A run that gets two of h to k wrong still passes. A change to the count or the weights is noticed here.
+        A run that gets two of the situations wrong still passes. A change to the count or the weights is noticed here.
         """
         weights = [T.read_markdown(p)[0].get("weight", 1) for p in T.graders_of(T.EVALS / "ship-decisions")]
-        self.assertEqual(weights, [1] * 11)
-        self.assertGreaterEqual((11 - 2) / 11, 0.8)
-        self.assertLess((11 - 3) / 11, 0.8)
+        self.assertEqual(weights, [1] * 14)
+        self.assertGreaterEqual((14 - 2) / 14, 0.8)
+        self.assertLess((14 - 3) / 14, 0.8)
 
 
 class GraderShapeTest(unittest.TestCase):

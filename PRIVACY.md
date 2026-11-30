@@ -14,11 +14,11 @@ permissions you've set:
   docs). `investigate` starts read-only reader agents inside your session, and
   they go nowhere new. On a large repo it also starts `area-lead` agents that
   start readers of their own, and which hold Bash like it does. Nothing is copied anywhere else by the plugin,
-  with one exception: `run-plan` and `debug` append a retro to
+  with one exception: `run-plan`, `debug` and `ship` append a retro to
   `~/.foundry/retro.md` on your own machine (or to the file named by the
   `FOUNDRY_RETRO_FILE` environment variable, if you set it). For each run that
   needed correcting, it holds the date, the repo's top folder's name, the plan
-  file's name or the bug's short name, and one line per correction. A run with
+  file's name, the bug's short name or what shipped, and one line per correction. A run with
   nothing to correct writes nothing. The instructions tell the session to keep
   code, file contents and secrets out of it. `run-plan` also puts a copy of its
   lines in the build log at the end of the plan file, which is committed with

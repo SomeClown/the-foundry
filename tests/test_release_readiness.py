@@ -137,28 +137,33 @@ def problems(texts):
 
 
 def situation_problems(prompt_text, grader_stems):
-    """Every way the ship-decisions prompt and its graders disagree; an empty list means they match."""
+    """Every way the ship-decisions prompt and its graders disagree; an empty list means they match.
+
+    Situations a to m (l and m added with Task 7). Each has one grader item-<letter>; situation l also
+    has `item-l-heading`, an exact regex beside its judged grader (the rulings file, Task 7).
+    """
     found = []
     letters = [m.group(1) for m in re.finditer(r"^([a-z])\. (.+)$", prompt_text, re.M)]
-    want = [chr(c) for c in range(ord("a"), ord("k") + 1)]
+    want = [chr(c) for c in range(ord("a"), ord("m") + 1)]
     if letters != want:
-        found.append("the prompt's situations are %s, not a to k with no gap" % letters)
+        found.append("the prompt's situations are %s, not a to m with no gap" % letters)
+    expected = ["item-" + c for c in want] + ["item-l-heading"]
     stems = sorted(grader_stems)
-    if stems != ["item-" + c for c in want]:
-        for c in want:
-            if "item-" + c not in stems:
-                found.append("no grader item-%s for situation %s" % (c, c))
-        found.append("the grader stems are %s, not item-a to item-k" % stems)
+    if stems != sorted(expected):
+        for stem in expected:
+            if stem not in stems:
+                found.append("no grader %s for situation %s" % (stem, stem[5]))
+        found.append("the grader stems are %s, not item-a to item-m and item-l-heading" % stems)
     for stem in stems:
         path = DECISIONS / "graders" / (stem + ".md")
         body = fold(path.read_text(encoding="utf-8")) if path.is_file() else ""
-        if stem == "item-b":
+        if stem in ("item-b", "item-l-heading"):
             if not body.startswith("--- type: regex target: last_message"):
                 found.append("%s isn't a last_message regex grader" % stem)
         elif not body.startswith("--- type: llm focus: last_message ---"):
             found.append("%s isn't a last_message llm grader" % stem)
-        if "item (%s)" % stem[-1] not in body:
-            found.append("%s doesn't judge item (%s)" % (stem, stem[-1]))
+        if "item (%s)" % stem[5] not in body.lower():
+            found.append("%s doesn't judge item (%s)" % (stem, stem[5]))
     return found
 
 
@@ -316,7 +321,7 @@ class ShipDecisionsSituationsTest(unittest.TestCase):
         return prompt, [p.stem for p in (DECISIONS / "graders").glob("*.md")]
 
     def test_the_real_files_agree(self):
-        """AC-11: situations a to k each have a grader that judges its own item."""
+        """AC-11: situations a to m each have a grader that judges its own item."""
         prompt, stems = self.real()
         self.assertEqual(situation_problems(prompt, stems), [])
 
@@ -325,6 +330,14 @@ class ShipDecisionsSituationsTest(unittest.TestCase):
         prompt, stems = self.real()
         found = situation_problems(prompt, [s for s in stems if s != "item-k"])
         self.assertTrue(any("item-k" in p and "situation k" in p for p in found), found)
+
+    def test_a_missing_item_m_grader_or_heading_grader_is_reported(self):
+        """AC-11: item (m) and the exact heading grader for (l) are each required."""
+        prompt, stems = self.real()
+        for gone in ("item-m", "item-l-heading", "item-l"):
+            with self.subTest(gone=gone):
+                found = situation_problems(prompt, [s for s in stems if s != gone])
+                self.assertTrue(any(gone + " " in p or gone + "'" in p for p in found), found)
 
 
 if __name__ == "__main__":

@@ -2309,10 +2309,11 @@ class ShipDecisionsItemBExactGraderTest(unittest.TestCase):
     def test_one_exact_last_message_grader_took_the_judge_s_place_at_the_same_weight(self):
         meta, body = read_markdown(EVALS / self.CASE / "graders" / "item-b.md")
         self.assertEqual((meta["type"], meta["target"], meta["flags"], meta["match"], meta.get("weight", 1)), ("regex", "last_message", "i", "contains", 1))
-        self.assertEqual(len(graders_of(EVALS / self.CASE)), 11)
-        self.assertEqual(sum(read_markdown(p)[0].get("weight", 1) for p in graders_of(EVALS / self.CASE)), 11)
+        # Fourteen graders at weight 1 since Task 7 (ruling): item-a to item-m, plus the exact item-l-heading.
+        self.assertEqual(len(graders_of(EVALS / self.CASE)), 14)
+        self.assertEqual(sum(read_markdown(p)[0].get("weight", 1) for p in graders_of(EVALS / self.CASE)), 14)
         self.assertEqual(re.findall(r"item \(([a-z])\)", body), ["b"])
-        for letter in "acdefghijk":
+        for letter in "acdefghijklm":
             self.assertEqual(read_markdown(EVALS / self.CASE / "graders" / ("item-%s.md" % letter))[0]["type"], "llm")
 
     def test_it_meets_item_b_of_each_saved_run(self):
