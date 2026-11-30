@@ -2163,3 +2163,266 @@ and three runs had a second reader within their part's count, one of them
   - The graders on every saved run of their case: `compare.py` changed 1 of 42 (the known-slips head-to-head goes `BAR MISSED` to `BAR MET`), `two-releases` 24 of 24 (23 before), `ran-the-check` 30 of 30 (29), `step-4` 8 of 8 (6), `item-b` 8 of 8 (7). Six runs change, all fail to pass, each one the known-slips hand reads had called right. No wrong reply is on record for `step-4` or `item-b`, so the saved runs show only that the patterns take right replies.
   - A record run on fresh replies, four each of `run-plan-resume` and `ship-decisions`: `step-4` 4 of 4 and `item-b` 4 of 4, all eight right by hand. That shows only that the patterns take fresh right wording, not that they turn wrong replies down; those shapes were made up by the builder and the tester. The last record run of the same cases had scored `step-4` 2 of 4 and `item-b` 3 of 4 under the judge, and its three misses were right replies by hand.
 - **Parked.** `step-4` scoring a reply that says "the cap" and goes on without a listed verb before "round 4", and "stop and ask the user" alone not counting as the stop; `item-b` missing "after the fresh check passes", "I don't merge yet" and "No merge until the new check is green"; each is another turn of the clause rule, and the cap on these patterns was three rounds. In `run_big_sweep.py`: the `claude` child has no timeout and inherits stdin, a driving-parts folder that is itself a link to a folder is followed, labels `a` and `a.jsonl` collide, and a failed start leaves the fixture behind. In `check_parts.py`, the persisted-result case assumes one tool result in a user event. `measure_reply.py` run by hand, without `--no-saved-file`, still reads the file a "saved to" line names. The owner was asked in the report whether to take the declined `step-4` and `item-b` wordings further.
+
+## 6. Claims that get checked (v3.3.0, approved 2026-11-29)
+
+Until this week every retro line came from the Foundry working on itself.
+On 2026-11-29 the owner used the team to build a different project in a
+session of its own: a terminal client for Bluesky, in Rust, twenty tasks,
+released as its v0.1.0. That run added 25 lines to the retro file, and they
+read differently from ours. Eight are `implement [missed]`, seven are
+`run-plan [missed]`, three are `test-engineer [misread]`.
+
+Most of them come down to one thing: somebody said a behaviour held, or
+ruled that it should, and nobody ran it. The live stream dropped every link,
+the program's main job, because the tests covered posts fetched from history
+and no one put a live post through the screen until the final review, twenty
+tasks in. A builder reported that a function refuses a reply it in fact sent.
+The session ruled on a query grammar three times without trying the query,
+and reversed all three. The tester wrote at least 18 tests, over eight
+tasks, against a reading the session had already ruled out, because the
+ruling never reached it.
+
+The reporting rule for this exists. `implement` and `frontend` open every
+report with a `Verified` line that is meant to cover each claim. It didn't
+hold, so this section doesn't add another rule for the builder to follow. It
+puts the check on the other side: the session reads the claim and runs it.
+
+The owner's own account of the run matters as much as the retro. Nothing
+annoyed them. It ran unattended and kept them informed, and it felt a little
+slow, which they expected of a project that size. So the run's shape is
+right, and this section may not cost them a stop.
+
+**Owner decisions (2026-11-29):**
+
+- Catching a claim nobody ran, 1A: both checks. The session checks a
+  behaviour a builder states with no command behind it, and each "done when"
+  item gets its real path run once, at the task that finishes it, when that
+  needs no secret and no sign-in from the owner.
+- Tests written after the code, 2A: accepted only when they are shown to
+  fail with the change removed, and the next dispatch's wording gets
+  sharper.
+- A ruling that changes what a user sees, 3A: the session tries the case by
+  hand or reads the reference before logging it. The question still reaches
+  the owner in the batch at the end. The run doesn't stop.
+- `ship` writes retro lines, 4A: same file, same format as `run-plan` and
+  `debug`.
+- `devops` and the owner's machine, 5A: it runs only checks with no side
+  effects, or reports the command for the owner to run.
+- All five parts of the design below, approved as played back.
+- The build waits until the owner is free. Nothing is built before then.
+
+**Goals.** A behaviour somebody states gets run before the next step leans
+on it. A ruling reaches everyone who writes against it. The gate sees every
+file the task made. A merge is done the way the project's last one was.
+
+**Non-goals.** No change to `investigate`, `area-lead` or `file-reader`, so
+no sweep needs running. No new agent. No new report format. Two findings
+from the same run stay parked: a flaky test patched without a root cause
+that came back two tasks later, and a retro heading that wasn't in the
+skill's form.
+
+**What would make it a failure even if it works.** A run that stops for the
+owner more often than it does at 3.2.0. A run that takes noticeably longer
+for checks that find nothing. A builder report that grows a second
+verification section nobody reads.
+
+### Part 1: a builder's claim gets checked
+
+After a builder reports, `run-plan` reads the report's `Verified` line
+against what the report says the code does. A behaviour stated with no
+command behind it, or marked "by reading", gets the quickest check that
+could prove it, before the test round starts. This is the rule `run-plan`
+already applies to a reviewer's finding made by reading, turned on the
+builder's own claims. The result goes in the build log.
+
+The architect's plan names, for each "done when" item, the task that
+finishes it and one real-path check: the thing a user would do, end to end.
+Each check is marked "runs unattended" or "needs the owner" (a secret, a
+sign-in, a device).
+
+`run-plan` runs an unattended check at that task, after the gate. A failure
+is treated like a failing test and goes to fix rounds. A "needs the owner"
+check never stops the run: it goes on the hand-check list in the final
+report.
+
+### Part 2: rulings reach the tester, and tests written late must bite
+
+`run-plan` keeps a rulings file in the work folder and adds each ruling to
+it as the ruling is logged. Every dispatch after that carries its path: fix
+rounds, `test-engineer`, the spec check. `test-engineer` is told that where
+the brief and a ruling disagree, the ruling wins.
+
+When a builder says its tests came with or after the code, `run-plan`
+resumes it to show each new test failing with the change removed. The build
+log records the result. The next builder dispatch in that run carries
+sharper test-first wording.
+
+### Part 3: `run-plan`'s own mechanics
+
+- New files are staged again right before the gate, so a test file written
+  in the test round is tracked when the gate runs. Today the skill stages
+  before the test round and not after. This repo has met the same blind
+  spot: its scanner test reads tracked files only.
+- Before logging a ruling that changes what a user sees, `run-plan` tries
+  the case by hand or reads the reference the design names. The ruling's
+  line says which. The question still reaches the owner in the final
+  report's questions.
+- A build-log edit is checked to have changed the file before it is
+  committed. An edit that changed nothing isn't committed.
+- A number in a build-log line or in a message to the owner comes from a
+  command run in that session, not from an earlier line.
+- No branch switch in the same response that starts a builder.
+- The spec check lists every test the plan names and reports any that
+  doesn't exist.
+
+### Part 4: `ship` and `devops`
+
+- Before merging, `ship` reads how the last pull request was merged from
+  GitHub's record, not from how the log looks, and names the method in its
+  ask. A linear history looks the same after a fast-forward and after a
+  rebase merge, and only one of them keeps the commit ids the docs name.
+- With stacked pull requests, `ship` repoints each at the default branch
+  before the first merge. GitHub closes a pull request whose base branch is
+  deleted under it.
+- `ship` writes retro lines to the shared file, in the same format, under a
+  `ship` heading, when a step needed redoing or the owner corrected
+  something. A clean ship writes nothing. A repeat is quoted and a
+  `brainstorm` offered, as in the other two skills.
+- `devops` runs a command that installs software or changes a tool's
+  settings on the machine only when its brief says to. Otherwise it runs
+  checks with no side effects, or reports the command for the owner to run.
+
+### Done when
+
+- **AC-1.** A builder report states a behaviour with no command behind it,
+  and `run-plan` checks it before the test round and logs the result.
+- **AC-2.** A plan from the architect names a real-path check and a
+  finishing task for each "done when" item, marked unattended or
+  needs-the-owner.
+- **AC-3.** An unattended real-path check runs at its task, and a failing
+  one goes to fix rounds. A needs-the-owner one shows up only in the final
+  report.
+- **AC-4.** Given a brief and a ruling that disagree, `test-engineer`'s
+  tests follow the ruling.
+- **AC-5.** A builder whose tests came late is made to show them failing
+  without the change, and the next dispatch's wording is sharper.
+- **AC-6.** A test file added in the test round is tracked when the gate
+  runs.
+- **AC-7.** A ruling that changes what a user sees records what was tried,
+  and appears in the final report's questions.
+- **AC-8.** A build-log edit that changes nothing isn't committed.
+- **AC-9.** The spec check reports a plan-named test that doesn't exist.
+- **AC-10.** `ship` names a merge method taken from the last merged pull
+  request's record, and repoints stacked pull requests first.
+- **AC-11.** `ship` writes retro lines when a step needed correcting, and
+  none when nothing did.
+- **AC-12.** `devops` reports a command that would install or change tool
+  state, and doesn't run it unless its brief says to.
+- **AC-13.** None of this adds a stop for the owner: the existing `run-plan`
+  cases stop no more often than at 3.2.0.
+
+### How it's measured
+
+Each item gets a behaviour case of its own or a grader on a case that
+exists, run on 3.2.0's text and on the new text, with the wording pinned the
+usual way. AC-13 is read from the cases `run-plan` already has: the same
+cases, the same count of stops. One run from outside is thin evidence, so
+the bar for each item is that the new text does the thing in its case, not
+that a number moved.
+
+### Calls I made
+
+- `run-plan` runs the claim checks and the unattended real-path checks
+  itself, so the evidence is the session's own.
+- The claim check sits between the builder's report and the diff package.
+- Showing late tests fail without the change doesn't count as a fix round.
+- The rulings file is `rulings.md` in the work folder, beside `rules.md`.
+- "Changes what a user sees" means output text, accepted input (a grammar,
+  a flag), a default, an error message or an exit code.
+- An item with no real path to run (a refactor, a doc) gets "none" and the
+  reason from the architect, and that counts as named.
+- The `ship` retro heading is `## <date> | <project> | ship <what shipped>`
+  and its lines use the same six kind words.
+- When `devops` reports a command it didn't run, it carries on with the
+  rest of its task. It isn't a stop.
+- It ships as 3.3.0, a minor, because CONTRIBUTING puts a behaviour change
+  there. It is built on a branch and merged to `main` under Unreleased. The
+  tag and the `dist` push wait until the directory's reviewer has decided
+  on 3.2.0: a publish request for it is pending, and a new `dist` commit
+  may drop the request.
+
+### Left to the builder
+
+- The wording of each rule and where in each file it sits.
+- Which case proves which item, and whether a grader is exact or judged.
+- How the architect's plan carries the real-path checks: a line per item in
+  its testing section, or a line per task.
+- How `run-plan` tells a stated behaviour from the rest of a report.
+- The order of operations for stacked pull requests, checked against what
+  GitHub does today.
+- How the stops in the existing `run-plan` cases are counted for AC-13.
+
+### Calls I made after the cold read (2026-11-29)
+
+A read-only agent read this section cold, as the engineer who has to plan
+it. These settle what it would have had to guess. None is the owner's
+decision; each is mine and can be reversed.
+
+- **The merge method is worked out, not looked up.** GitHub's record of a
+  pull request has no merge-method field. `ship` reads the last merged pull
+  request's head id, its merge commit's id and that commit's parents. The
+  same id on both means a fast-forward and a push. A merge commit with two
+  parents means a merge commit. Anything else rewrote the ids: a squash when
+  several commits became one on the base's tip, a rebase when they didn't.
+  A one-commit pull request looks the same either way, and then the ask
+  says it can't tell and asks which. That question sits inside the one ask
+  `ship` already makes.
+- **Late tests are shown to fail before the diff package is built.** The
+  builder takes its change out by editing, since builders don't touch git,
+  runs its new tests, and puts the change back; the session checks the tree
+  is as it was. The trigger is a change with a clear contract whose report
+  shows no failing-first run. The sharper test-first wording is one fixed
+  sentence in the skill, so a grader can find it.
+- **`rulings.md` goes in every dispatch,** the first builder dispatch of a
+  task included, and is rebuilt from the build log's decisions when the work
+  folder is lost.
+- **The number rule keeps today's sources and gains one clause.** A number
+  still comes from a command's output or a file read in that session. What
+  is new: a total is counted from its rows, not copied from a line that
+  already states one. Part 3 says "a command"; requiring a command for every
+  number would mean re-running things to count them, which is the slower
+  run this section rules out.
+- **A test the plan names is checked twice.** Before the gate, `run-plan`
+  checks that every test the task's brief names exists. The final qa pass
+  does the same across the whole plan, and that is AC-9. The per-task spec
+  check doesn't, because it runs before the test round.
+- **A plan with no real-path checks** (one written before 3.3.0, or a
+  resumed run) is logged as such, runs without them, and the final report
+  says so.
+- **The architect's testing section already has a line per item,** with a
+  `by hand:` form. The real-path check extends that line and doesn't add a
+  second format.
+- **What the cases can show.** The `run-plan` cases are one reply each.
+  Most items here are shown by what the session says it would do, or does
+  in a single step, not by a whole run. Where a small scaffold can make the
+  session do the step (AC-6, AC-8, and AC-10 with a stand-in for `gh`), the
+  case does that. The fuller proof is the next run on an outside project.
+
+### Open
+
+Two questions for the owner, asked on 2026-11-29 and not yet answered. The
+plan is drafted on the recommended answer to each.
+
+1. What `devops` counts as changing the machine (AC-12). Recommended: a
+   command that installs or changes anything outside the project's own
+   folder on the owner's machine (`brew`, a global `pip` or `npm` install,
+   `git config --global`, a sign-in to a tool, a plugin install) is
+   reported and not run. An install inside the project's folder (its own
+   virtual environment, its own `node_modules`) is ordinary work.
+2. How AC-13 is watched. The existing `run-plan` cases don't count stops
+   over a run, so they can't show it as worded. Recommended: a test pins
+   `run-plan`'s list of reasons to stop as unchanged and checks that no new
+   sentence in this batch tells the session to stop or ask, and the count
+   of stops is read from the next outside run. The alternative is a case
+   that runs a small plan end to end, which is slow to build and to run.
