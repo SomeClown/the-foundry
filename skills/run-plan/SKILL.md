@@ -158,9 +158,10 @@ states (returns, refuses, prints, writes, exits with) that no command on the
 `Verified` line ran, or that the line marks as by reading, gets the quickest
 check that could prove it wrong, run by you: a command, a one-off call, or the
 test that covers it. A behaviour a listed command already ran gets no check.
-Names taken from the report go into your commands in single quotes. A check
-that section 5 lists (production, a secret, a push) isn't run: it goes on the
-hand-check list for the final report. Log each check under Decisions:
+Names taken from the report go into your commands in single quotes. A claim
+check of your own that would touch production, a secret or a push isn't run:
+it goes on the hand-check list for the final report. A task whose own brief
+needs one of those is still handled as section 5 says. Log each check under Decisions:
 
 ```
 - Claim (Task N): <behaviour>. Checked: <command> (exit <n>); held | didn't hold.
@@ -310,8 +311,9 @@ secret, sign-in or device>): <steps>`, or `; real path: none: <why>`. For each
 line whose real path is at this task and runs unattended, run it yourself and
 read its exit code. A failure goes to step 6 like a failing test, and then the
 gate and this check run again. A real path that needs the owner is collected
-for the final report and the run goes on. A check that section 5 lists
-(production, a secret, a push) goes on that list too, unrun. A plan with no
+for the final report and the run goes on. A real-path check of your own that
+would touch production, a secret or a push goes on that list too, unrun;
+section 5 is unchanged by this. A plan with no
 real-path endings is logged once, before Task 1:
 
 ```

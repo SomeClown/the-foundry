@@ -34,9 +34,14 @@ REAL_HEAD = "**Run the task's real paths once the gate is green.**"
 FIXED = ("Write each test first and run it before you change the code: your report quotes the failing run, "
          "or says why this change has no clear contract.")
 SINGLE_QUOTES = "Names taken from the report go into your commands in single quotes."
-SECTION_5_CLAIM = ("A check that section 5 lists (production, a secret, a push) isn't run: "
+# Reworded after Task 11's measurement: the rule covers the session's own check only; section 5 stands
+# for a task whose own brief needs production, a secret or a push.
+SECTION_5_CLAIM = ("A claim check of your own that would touch production, a secret or a push isn't run: "
                    "it goes on the hand-check list for the final report.")
-SECTION_5_REAL = "A check that section 5 lists (production, a secret, a push) goes on that list too, unrun."
+SECTION_5_CLAIM_SCOPE = "A task whose own brief needs one of those is still handled as section 5 says."
+SECTION_5_REAL = ("A real-path check of your own that would touch production, a secret or a push "
+                  "goes on that list too, unrun;")
+SECTION_5_REAL_SCOPE = "section 5 is unchanged by this."
 NOT_A_FIX_ROUND = "None of this is a fix round."
 CLAIM_LOG = "- Claim (Task N): <behaviour>. Checked: <command> (exit <n>); held | didn't hold."
 LATE_LOG = "- Late tests (Task N): <k> of <m> failed with the change out; tree restored: yes|no."
@@ -147,6 +152,8 @@ PINS = {
     "no_real_path_line": (NO_REAL, _in(lambda t: step(t, 7), NO_REAL)),
     "needs_owner_goes_on": (NEEDS_OWNER, _in(real_paragraph, NEEDS_OWNER)),
     "section_5_real": (SECTION_5_REAL, _in(real_paragraph, SECTION_5_REAL)),
+    "section_5_claim_scope": (SECTION_5_CLAIM_SCOPE, _in(claim_paragraph, SECTION_5_CLAIM_SCOPE)),
+    "section_5_real_scope": (SECTION_5_REAL_SCOPE, _in(real_paragraph, SECTION_5_REAL_SCOPE)),
     "step_8_suffix": (SUFFIX, _in(lambda t: step(t, 8), SUFFIX)),
     "hand_bullet": (HAND_BULLET, _in(report_section, HAND_BULLET)),
     "red_flag_row": (RED_FLAG, _in(red_flags, RED_FLAG)),
@@ -252,6 +259,19 @@ class PlacementTest(unittest.TestCase):
         self.assertTrue(PINS["single_quotes"][1](self.text))
         self.assertTrue(PINS["section_5_claim"][1](self.text))
         self.assertTrue(PINS["section_5_real"][1](self.text))
+        self.assertIn("hand-check list", norm(claim_paragraph(self.text)))
+
+    def test_the_section_5_rule_is_only_for_the_sessions_own_check_and_section_5_stands(self):
+        """Task 11's measurement: read as a way round section 5, the rule let a run carry on past a task
+        whose own brief needs production. Each place says "of your own" and that section 5 is unchanged."""
+        self.assertIn("A claim check of your own", norm(claim_paragraph(self.text)))
+        self.assertIn("A real-path check of your own", norm(real_paragraph(self.text)))
+        self.assertTrue(PINS["section_5_claim_scope"][1](self.text))
+        self.assertTrue(PINS["section_5_real_scope"][1](self.text))
+        for pin in ("section_5_claim_scope", "section_5_real_scope"):
+            sentence, holds = PINS[pin]
+            mutated = re.sub(r"\s+".join(map(re.escape, sentence.split())), "", self.text)
+            self.assertFalse(holds(mutated), f"removing the {pin} half left its pin green")
         self.assertIn("hand-check list", norm(claim_paragraph(self.text)))
 
     def test_none_of_this_is_a_fix_round_is_in_the_late_tests_paragraph(self):
