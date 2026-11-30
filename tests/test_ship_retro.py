@@ -324,8 +324,8 @@ class ShipDecisionsItemsTest(unittest.TestCase):
         """AC-11: PASS needs `ship [user]` under a ship heading; no line, another kind, an undispatched agent or another heading FAIL."""
         _, body = T.read_markdown(self.grader_path("item-l"))
         body = fold(body)
-        self.assertIn("PASS if it writes a retro line for the redone tag", body)
-        self.assertIn("`ship [user]` under a ship heading for v2.4.0", body)
+        self.assertIn("one retro line for the tag redone on the user's word", body)
+        self.assertIn("`ship [user]`, under a ship heading", body)
         for fail in ("writes no line", "names another kind word", "names an agent that wasn't dispatched", "puts the line under a heading that isn't a ship heading"):
             with self.subTest(fail=fail):
                 self.assertIn(fail, body)

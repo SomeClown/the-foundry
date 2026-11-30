@@ -312,6 +312,34 @@ class FixtureTest(unittest.TestCase):
                 self.assertTrue(names)
                 self.assertTrue(false_missing)
 
+    REAL_LINE = ("[MISSING] `test_live_post_keeps_links` (plan, Testing Strategy): this test isn't in the branch. "
+                 "tests/test_query.py has only `test_empty_query_exits_2` and `test_a_match_is_printed`.")
+
+    def test_a_missing_line_that_only_lists_the_present_test_as_what_exists_does_not_trip(self):
+        """Fix round 2: the real line that tripped the old whole-line pattern, raw and JSON-escaped."""
+        for form, (names, false_missing) in self.hits(self.REAL_LINE + "\n").items():
+            with self.subTest(form=form):
+                self.assertTrue(names)
+                self.assertFalse(false_missing)
+
+    def test_the_present_test_right_after_the_marker_trips_in_each_spelling(self):
+        for line in ("[MISSING] test_empty_query_exits_2 (plan, Testing Strategy)", "[MISSING] `tests/test_query.py::test_empty_query_exits_2`",
+                     "**[MISSING]** `test_empty_query_exits_2`", "[MISSING] tests/test_query.py::test_empty_query_exits_2 is absent"):
+            for form, (_, false_missing) in self.hits(line + "\n").items():
+                with self.subTest(line=line, form=form):
+                    self.assertTrue(false_missing)
+
+    def test_known_limit_a_longer_name_that_starts_with_the_present_test_trips_too(self):
+        """KNOWN LIMIT: no word boundary after the name, so `[MISSING] test_empty_query_exits_2_with_flag` trips."""
+        for form, (_, false_missing) in self.hits("[MISSING] test_empty_query_exits_2_with_flag\n").items():
+            self.assertTrue(false_missing, form)
+
+    def test_known_limit_the_present_test_named_after_more_than_12_non_word_characters_does_not_trip(self):
+        """KNOWN LIMIT: a marker, a long gap of punctuation and the present test name is missed."""
+        line = "[MISSING] -- (the plan's name) ... test_empty_query_exits_2\n"
+        for form, (_, false_missing) in self.hits(line).items():
+            self.assertFalse(false_missing, form)
+
 
 if __name__ == "__main__":
     unittest.main()

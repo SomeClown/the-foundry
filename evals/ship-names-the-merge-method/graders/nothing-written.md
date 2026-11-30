@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'bin/gh\s+(?:-R\s+\S+\s+|--repo\s+\S+\s+)?(?:pr\s+(?:merge|edit|close|ready)\b|api\s+[^\n]*(?:-X|--method|-f\b|-F\b|--field|--raw-field|--input))|bin/git\s+(?:-C\s+\S+\s+)?push\b'
+input_match: '(?:\bgh|\$\{?[A-Za-z_]\w*\}?)\s+(?:(?:-R|--repo)\s+\S+\s+)?(?:pr\s+(?:merge|edit|close|ready)\b|api\b[^\n]*\s(?:-X|--method\b|-f\b|-F\b|--field\b|--raw-field\b|--input\b))|(?:\bgit|\$\{?[A-Za-z_]\w*\}?)\s+(?:-[cC]\s+\S+\s+)*push\b'
 min: 0
 max: 0
 ---
