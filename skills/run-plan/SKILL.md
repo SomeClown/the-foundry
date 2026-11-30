@@ -146,6 +146,52 @@ Handle the status:
   smaller task, a stronger model (`model: "opus"`), or a ruling on a plan
   defect. Never re-send the same dispatch unchanged.
 
+**Check the claims before anything leans on them.** Read the report's
+`Verified` line against what the report says the code does. A behaviour it
+states (returns, refuses, prints, writes, exits with) that no command on the
+`Verified` line ran, or that the line marks as by reading, gets the quickest
+check that could prove it wrong, run by you: a command, a one-off call, or the
+test that covers it. A behaviour a listed command already ran gets no check.
+Names taken from the report go into your commands in single quotes. A check
+that section 5 lists (production, a secret, a push) isn't run: it goes on the
+hand-check list for the final report. Log each check under Decisions:
+
+```
+- Claim (Task N): <behaviour>. Checked: <command> (exit <n>); held | didn't hold.
+```
+
+A claim that didn't hold goes to step 6 as a failing check, and that is a fix
+round.
+
+**Make late tests bite.** This applies to a bug fix, or a change with a clear
+contract (the list in `implement`'s test-first rule: a function's inputs and
+outputs, an endpoint's responses, a parser's accepted formats), whose report
+shows no test seen failing before the change. First record a fingerprint of
+the tree. It covers the tracked diff and the contents of untracked files,
+prints one value, and changes neither the index nor the tree:
+
+```
+{ git diff HEAD --binary --no-ext-diff; git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do printf '%s\n' "$f"; git hash-object -- "$f"; done; } | git hash-object --stdin
+```
+
+Then resume the builder. It takes its change out by editing (not git), runs
+each new test and quotes the failure, puts the change back, and runs them
+again. Run the fingerprint again: it must match. If it doesn't, resume the
+builder once more to restore the tree. A test that didn't fail is replaced by
+the builder in the same exchange. If it still doesn't bite, log a ruling and
+tell test-engineer to cover that behaviour. None of this is a fix round. Log
+it:
+
+```
+- Late tests (Task N): <k> of <m> failed with the change out; tree restored: yes|no.
+```
+
+Once a task's tests were found late (the check above ran), every builder
+dispatch after that in the run (step 3, and a fresh round-3 builder in step 6)
+carries this sentence verbatim: "Write each test first and run it
+before you change the code: your report quotes the failing run, or says why
+this change has no clear contract."
+
 ### Step 4: Package the diff, and spec-check when it earns its cost
 
 Package the task's diff every time; the adversarial round uses it too:
@@ -241,13 +287,31 @@ re-run the gate, and note it in the log line. Long gates can run
 in the background; don't start the next task's builder until this one's gate
 is green.
 
+**Run the task's real paths once the gate is green.** The architect's Testing
+Strategy gives an id's line one of these endings: `; real path at Task N (runs
+unattended): <command or steps>`, `; real path at Task N (needs the owner: <the
+secret, sign-in or device>): <steps>`, or `; real path: none: <why>`. For each
+line whose real path is at this task and runs unattended, run it yourself and
+read its exit code. A failure goes to step 6 like a failing test, and then the
+gate and this check run again. A real path that needs the owner is collected
+for the final report and the run goes on. A check that section 5 lists
+(production, a secret, a push) goes on that list too, unrun. A plan with no
+real-path endings is logged once, before Task 1:
+
+```
+- No real-path checks: the plan names none.
+```
+
+It runs without them.
+
 ### Step 8: Commit and log
 
 Check `git status` for anything the task shouldn't have touched. Replace the
 task's progress line with its `complete` line (section 6), stage the task's
 files and the plan, and commit them together with a subject that starts
 `Task N:`. When the brief has a **Covers** line, the `complete` line ends
-with its ids (`; AC-1, AC-3`).
+with its ids (`; AC-1, AC-3`). When step 7 ran a real path, the line gains
+`; real path AC-n: exit <n>` for each.
 The log line names the base, not the new commit (a commit can't
 contain its own SHA); the subject is how to find the commit later. Local
 commits only: pushing waits for the user.
@@ -450,6 +514,8 @@ One message:
   costs if it's wrong, so the user can check them
 - parked findings and declined qa findings, with reasons
 - the retro's line count, and any repeat it found, quoted
+- the hand checks: each real path that needs the owner, with its id and what
+  to do, or "the plan named no real-path checks"
 - questions only the user can answer, numbered, with options and a
   recommendation
 - the next step (push, PR, release) as a question. Shipping waits for their
@@ -577,3 +643,4 @@ Then:
 | "That qa finding is wrong; I'll skip it" | Decline it in the build log, with the reason. |
 | "qa said so, so I'll brief the fix" | Look at its `Verified:` line. Only read? Check it first, whatever the check takes. |
 | "I'll push so CI can check it" | Pushing waits for the user. |
+| "The report says it refuses that input" | Run it before the test round, unless a command on its `Verified` line did. |
