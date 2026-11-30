@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: run-plan-skips-an-empty-log-commit
+context:
+  scaffold_script: scaffold.sh
