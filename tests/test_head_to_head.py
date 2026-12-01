@@ -2553,9 +2553,9 @@ class CompareRunInLabelAdversarialTest(unittest.TestCase):
     def test_a_long_line_with_no_closing_delimiter_is_scored_quickly(self):
         import time
         t = self.token()
-        start = time.monotonic()
+        start = time.process_time()
         self.counted("**" + "a. " * 20000 + "x", "- " + t)
-        self.assertLess(time.monotonic() - start, 2)
+        self.assertLess(time.process_time() - start, 2)
 
 
 if __name__ == "__main__":

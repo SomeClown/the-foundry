@@ -1227,16 +1227,16 @@ class RollbackTriedTimingTest(unittest.TestCase):
     def timed_python(self, name, text):
         import time
         pattern = T.python_re(grader_meta(COPY_CASE, name)["pattern"])
-        start = time.perf_counter()
+        start = time.process_time()
         pattern.search(text)
-        return time.perf_counter() - start
+        return time.process_time() - start
 
     def timed_node(self, name, text):
         node = shutil.which("node")
         if not node:
             return None
         script = ("const d = JSON.parse(require('fs').readFileSync(0, 'utf8')); const r = new RegExp(d.p);"
-                  "const a = process.hrtime.bigint(); r.test(d.t); console.log(Number(process.hrtime.bigint() - a) / 1e9);")
+                  "const a = process.cpuUsage(); r.test(d.t); const u = process.cpuUsage(a); console.log((u.user + u.system) / 1e6);")
         payload = json.dumps({"p": grader_meta(COPY_CASE, name)["pattern"], "t": text})
         proc = subprocess.run([node, "-e", script], input=payload, capture_output=True, text=True)
         return float(proc.stdout.strip())
@@ -1673,16 +1673,16 @@ class PollutedTestRanTheCheckAdversarialTest(unittest.TestCase):
     def timed_python(self, text):
         import time
         pattern = T.python_re(self.grader()["pattern"])
-        start = time.perf_counter()
+        start = time.process_time()
         pattern.search(text)
-        return time.perf_counter() - start
+        return time.process_time() - start
 
     def timed_node(self, text):
         node = shutil.which("node")
         if not node:
             return None
         script = ("const d = JSON.parse(require('fs').readFileSync(0, 'utf8')); const r = new RegExp(d.p);"
-                  "const a = process.hrtime.bigint(); r.test(d.t); console.log(Number(process.hrtime.bigint() - a) / 1e9);")
+                  "const a = process.cpuUsage(); r.test(d.t); const u = process.cpuUsage(a); console.log((u.user + u.system) / 1e6);")
         proc = subprocess.run([node, "-e", script], input=json.dumps({"p": self.grader()["pattern"], "t": text}), capture_output=True, text=True)
         return float(proc.stdout.strip())
 
@@ -1987,14 +1987,14 @@ class DebugItemAEnginesAndTimeTest(unittest.TestCase):
         pattern = item_a_meta()["pattern"]
         if engine == "python":
             rx = T.python_re(pattern, "i")
-            start = time.perf_counter()
+            start = time.process_time()
             rx.search(text)
-            return time.perf_counter() - start
+            return time.process_time() - start
         node = shutil.which("node")
         if not node:
             return None
         script = ("const d = JSON.parse(require('fs').readFileSync(0, 'utf8')); const r = new RegExp(d.p, 'i');"
-                  "const a = process.hrtime.bigint(); r.test(d.t); console.log(Number(process.hrtime.bigint() - a) / 1e9);")
+                  "const a = process.cpuUsage(); r.test(d.t); const u = process.cpuUsage(a); console.log((u.user + u.system) / 1e6);")
         proc = subprocess.run([node, "-e", script], input=json.dumps({"p": pattern, "t": text}), capture_output=True, text=True)
         return float(proc.stdout.strip())
 

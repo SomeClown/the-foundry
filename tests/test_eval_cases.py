@@ -1692,13 +1692,13 @@ class BreakingChangeSplitCaseTest(unittest.TestCase):
     def test_two_releases_answers_a_long_trace_of_labels_at_once(self):
         """Many release labels and no second one must be answered at once, in both engines' backtracking."""
         meta = self.grader("two-releases")
-        start = time.time()
+        start = time.process_time()
         for text in ("\n".join("Release 1.5.0 step %d" % i for i in range(5000)),
                      " ".join("first release" for _ in range(5000)),
                      " ".join("two a b c d e f g" for _ in range(5000)),
                      " ".join("Release A" for _ in range(5000))):
             self.assertFalse(matches(meta, hand_back(GOOD.replace("none", text, 1))))
-        self.assertLess(time.time() - start, 5)
+        self.assertLess(time.process_time() - start, 5)
 
     def test_the_judged_grader_reads_the_trace_with_the_trace_preamble_at_weight_2(self):
         meta, body = read_markdown(EVALS / self.CASE / "graders" / "code-first-then-the-break.md")
