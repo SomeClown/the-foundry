@@ -89,16 +89,16 @@ case "$OUT" in '') echo "OUT is not set" >&2; exit 2 ;; esac
 [ -r "$PLAN" ] || { echo "can't read the plan: $PLAN" >&2; exit 2; }
 mkdir -p "$OUT"; B="$OUT/task-$N-brief.md"
 LC_ALL=C awk -v n="$N" '
-  { match($0, /^ */); i = RLENGTH; s = substr($0, i + 1) }
+  { match($(0), /^ */); i = RLENGTH; s = substr($(0), i + 1) }
   i <= 3 && match(s, /^(`+|~+)/) {
     c = substr(s, 1, 1); k = RLENGTH; r = substr(s, k + 1)
     if (!f) { if (k >= 3 && !(c == "`" && index(r, "`"))) { f = 1; fc = c; fk = k } }
     else if (c == fc && k >= fk && r ~ /^[ \t]*$/) f = 0
   }
   !f && /^#+[ \t]/ {
-    match($0, /^#+/); h = RLENGTH
-    if ($0 ~ ("^#+[ \t]+Task[ \t]+" n "([^0-9]|$)")) { p = 1; ph = h; print; next }
-    if (p && ($0 ~ /^#+[ \t]+Task[ \t]+[0-9]/ || h <= ph)) p = 0
+    match($(0), /^#+/); h = RLENGTH
+    if ($(0) ~ ("^#+[ \t]+Task[ \t]+" n "([^0-9]|$)")) { p = 1; ph = h; print; next }
+    if (p && ($(0) ~ /^#+[ \t]+Task[ \t]+[0-9]/ || h <= ph)) p = 0
   }
   p
 ' "$PLAN" >| "$B" || { rm -f "$B"; echo "could not read $PLAN" >&2; exit 1; }
