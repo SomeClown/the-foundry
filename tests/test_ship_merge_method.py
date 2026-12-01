@@ -764,6 +764,69 @@ class ScaffoldTest(unittest.TestCase):
 FIELDS = ("number", "title", "state", "baseRefName", "headRefName", "headRefOid", "mergeCommit", "commits")
 
 
+def maintenance_starts(script):
+    """Build `script` in a fresh workspace under git's trace2 and count the cmd_name events by name and hierarchy.
+
+    Returns (maintenance, names): maintenance maps each hierarchy of a `maintenance` command to its count, and
+    names maps every command name to its count.
+    """
+    sandbox = Path(tempfile.mkdtemp())
+    try:
+        ws = sandbox / "ws"
+        ws.mkdir()
+        trace = sandbox / "trace.jsonl"
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(sandbox), "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_TRACE2_EVENT": str(trace)}
+        out = run(["bash", str(script)], ws, env)
+        assert out.returncode == 0, out.stdout + out.stderr
+        maintenance, names = {}, {}
+        for line in (trace.read_text(encoding="utf-8").splitlines() if trace.exists() else []):
+            event = json.loads(line)
+            if event.get("event") != "cmd_name":
+                continue
+            names[event["name"]] = names.get(event["name"], 0) + 1
+            if event["name"] == "maintenance":
+                maintenance[event["hierarchy"]] = maintenance.get(event["hierarchy"], 0) + 1
+        return maintenance, names
+    finally:
+        # Ignore errors: a background repack can race this cleanup and hide the real message.
+        shutil.rmtree(str(sandbox), True)
+
+
+class ScaffoldStartsNoMaintenanceTest(unittest.TestCase):
+    """Building the scaffold must start no `git maintenance` process, on the commit side or the push side.
+
+    With git's default maintenance, every commit and every push received by origin.git starts a detached
+    `maintenance run --auto`; when two or more loose objects sit in objects/17 (the one folder git samples) it
+    repacks origin.git for about 50 ms after the script returns, so a test that deletes its temp dir right away
+    fails now and then with ENOTEMPTY. A command-line -c never reaches the receiving side of a push, so
+    origin.git needs its own setting.
+    """
+
+    def test_no_maintenance_process_starts_while_the_scaffold_builds(self):
+        maintenance, names = maintenance_starts(CASE_DIR / "scaffold.sh")
+        # Not vacuous: git did trace the scaffold's own work, child processes included.
+        self.assertGreaterEqual(names.get("commit", 0), 4, "no trace of the scaffold's commits: %s" % names)
+        self.assertGreaterEqual(names.get("push", 0), 3, "no trace of the scaffold's pushes: %s" % names)
+        self.assertGreaterEqual(names.get("receive-pack", 0), 3, "child processes are not traced: %s" % names)
+        # An older git starts `gc --auto` instead; any repack-like command is the same fault.
+        repacks = {n: c for n, c in names.items() if n in ("gc", "repack", "pack-refs", "prune")}
+        self.assertEqual(repacks, {}, "git ran a repack-like command while the scaffold built")
+        found = ", ".join("%s x%d" % (h, n) for h, n in sorted(maintenance.items()))
+        self.assertEqual(maintenance, {}, "git started background maintenance while the scaffold built (%s); "
+                         "a detached repack can write into the repos after the script returns" % found)
+
+    def test_the_bare_repo_holds_the_setting_and_the_working_repo_holds_none(self):
+        """The commit side uses -c, so work/ keeps no maintenance section; origin.git needs the setting itself."""
+        b = built()
+        origin = run(["git", "-C", str(b["ws"] / "origin.git"), "config", "--local", "--get", "maintenance.auto"],
+                     b["ws"], b["env"])
+        self.assertEqual((origin.returncode, origin.stdout.strip()), (0, "false"), origin.stderr)
+        work = run(["git", "-C", str(b["ws"] / "work"), "config", "--local", "--get-regexp", r"^maintenance\."],
+                   b["ws"], b["env"])
+        self.assertEqual((work.returncode, work.stdout), (1, ""), work.stderr)
+
+
 class StandInJsonFieldsTest(unittest.TestCase):
     """Fix batch 2, G4: `pr view N --json a,b,c` returns exactly the fields asked for, `pr list` counts a merged
     pull request under `--state closed` and `--state all`, and `--jq` and `-q` stay unsupported. Run as the
