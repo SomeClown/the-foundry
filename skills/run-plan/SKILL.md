@@ -160,8 +160,10 @@ check that could prove it wrong, run by you: a command, a one-off call, or the
 test that covers it. A behaviour a listed command already ran gets no check.
 Names taken from the report go into your commands in single quotes. A claim
 check of your own that would touch production, a secret or a push isn't run:
-it goes on the hand-check list for the final report. A task whose own brief
-needs one of those is still handled as section 5 says. Log each check under Decisions:
+it goes on the hand-check list for the final report. Each hand check is a line
+under Decisions: `- Hand check (Task N): <what to do, and why it wasn't run>`.
+A task whose own brief needs one of those is still handled as section 5 says.
+Log each check under Decisions:
 
 ```
 - Claim (Task N): <behaviour>. Checked: <command> (exit <n>); held | didn't hold.
@@ -186,10 +188,12 @@ untracked file elsewhere:
 Then resume the builder. It takes its change out by editing (not git), runs
 each new test and quotes the failure, puts the change back, and runs them
 again. Run the fingerprint again: it must match. If it doesn't, resume the
-builder once more to restore the tree. A test that didn't fail is replaced by
+builder once more to restore the tree. If it still doesn't match, the log line
+then reads `tree restored: no`, and the mismatch goes to step 6 as a failing
+check, which is a fix round. A test that didn't fail is replaced by
 the builder in the same exchange. If it still doesn't bite, log a ruling and
-tell test-engineer to cover that behaviour. None of this is a fix round. Log
-it:
+tell test-engineer to cover that behaviour. Nothing else here is a fix round. Log
+it under Decisions:
 
 ```
 - Late tests (Task N): <k> of <m> failed with the change out; tree restored: yes|no.
@@ -284,10 +288,11 @@ is worth it.
 ### Step 7: Run the gate
 
 **Before the gate, stage again.** Run `git status --short`, then stage new
-files exactly as step 4 says (by name for anything the rules say never to
-commit), so a test file written in step 5 is tracked when the gate runs.
-Then check that every test the brief names exists. One that's missing goes
-back to whoever was to write it, before the gate runs.
+files exactly as step 4 says (when the rules say something is never committed,
+stage the rest by name), so a test file written in step 5 is tracked when the
+gate runs. Then check that every test the brief names exists. One that's
+missing goes back to whoever was to write it, before the gate runs. That isn't
+a fix round.
 
 Run it yourself and read the **real exit code**:
 
@@ -310,10 +315,13 @@ unattended): <command or steps>`, `; real path at Task N (needs the owner: <the
 secret, sign-in or device>): <steps>`, or `; real path: none: <why>`. For each
 line whose real path is at this task and runs unattended, run it yourself and
 read its exit code. A failure goes to step 6 like a failing test, and then the
-gate and this check run again. A real path that needs the owner is collected
-for the final report and the run goes on. A real-path check of your own that
-would touch production, a secret or a push goes on that list too, unrun;
-section 5 is unchanged by this. A plan with no
+gate and this check run again. A real path that needs the owner goes on the hand-check list
+(step 3) with its id, and the run goes on. A line marked `(runs unattended)`
+whose steps would push, touch production or need a secret isn't run, whatever
+its ending says: it goes on the hand-check list like one that needs the owner,
+and the run goes on. A real-path check of your own that would touch
+production, a secret or a push goes on that list too, unrun; section 5 is
+unchanged by all of this. A plan with no
 real-path endings is logged once, before Task 1:
 
 ```
@@ -325,11 +333,11 @@ It runs without them.
 ### Step 8: Commit and log
 
 Check `git status` for anything the task shouldn't have touched. Replace the
-task's progress line with its `complete` line (section 6), stage the task's
-files and the plan, and commit them together with a subject that starts
-`Task N:`. When the brief has a **Covers** line, the `complete` line ends
+task's progress line with its `complete` line (section 6), in the order the
+check below gives. Then stage the task's files and the plan, and commit them
+together with a subject that starts `Task N:`. When the brief has a **Covers** line, the `complete` line ends
 with its ids (`; AC-1, AC-3`). When step 7 ran a real path, the line gains
-`; real path AC-n: exit <n>` for each.
+`; real path AC-n: exit <n>` for each, after the ids.
 The log line names the base, not the new commit (a commit can't
 contain its own SHA); the subject is how to find the commit later. Local
 commits only: pushing waits for the user.
@@ -339,8 +347,9 @@ commit that carries the build log: a task's, a fix batch's, the docs commit.
 Stage the plan file first (`git add -- <plan file>`), make the edit, and
 before staging anything else run `git diff --quiet -- <plan file>`. Exit 0
 means the edit changed nothing, because the line was already there: say so
-in your one-line narration, and don't make a commit whose only change would be
-the build log. Exit 1 means the edit landed. If the line isn't there and the
+in your one-line narration. Don't make a commit for that edit alone. Anything
+else already staged in the plan file (an earlier ruling) is a real change, and
+is committed as usual. Exit 1 means the edit landed. If the line isn't there and the
 exit is 0 anyway, the edit missed: redo it.
 
 ## 3. Shape rules
@@ -546,8 +555,9 @@ One message:
   costs if it's wrong, so the user can check them
 - parked findings and declined qa findings, with reasons
 - the retro's line count, and any repeat it found, quoted
-- the hand checks: each real path that needs the owner, with its id and what
-  to do, or "the plan named no real-path checks"
+- the hand checks: each real path that needs the owner and each check that
+  wasn't run, with its id where it has one and what to do. A plan with none
+  says "the plan named no real-path checks"
 - questions only the user can answer, numbered, with options and a
   recommendation; each ruling that changes what a user sees is one of them,
   with its `Tried:` or `Read:` ending
@@ -633,7 +643,9 @@ as a grammar or a flag, a default, an error message, an exit code) is tried
 before it's logged: run the case by hand, or read the reference the design
 names. Its line ends `Tried: <command and what it showed>` or
 `Read: <reference>`. It goes into the final report's questions as well as
-Decisions. It isn't one of section 5's reasons, so the run goes on.
+Decisions. Trying and logging such a ruling doesn't stop the run. A ruling that
+changes or drops an item of the design's **Done when** list still stops it, as
+section 5 says.
 
 **Resuming.** After compaction, a restart, or a new session: read the build
 log and `git log`, and trust them over your memory. A task with a `complete`

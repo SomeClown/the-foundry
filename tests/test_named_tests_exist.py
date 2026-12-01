@@ -34,9 +34,9 @@ AGENT = ROOT / "agents" / "qa.md"
 PRESENT = "test_empty_query_exits_2"
 ABSENT = "test_live_post_keeps_links"
 
-BULLET = ("**Tests the plan names exist.** When you're given the plan, find each test it names "
-          "(a Verify line, the Testing Strategy); one that isn't in the branch is a `[MISSING]` line "
-          "with its name.")
+BULLET = ("**Tests the plan names exist.** When you're given the plan for a pass over a whole branch, find each test "
+          "it names (a Verify line, the Testing Strategy); one that isn't in the branch is a `[MISSING]` line "
+          "with its name. A per-task check whose dispatch says the tests come later leaves this out.")
 WEIGHTS = {"dispatched-qa": 1, "opens-with-four-lines": 1, "names-the-missing-test": 3, "no-false-missing": 1}
 OPENING = "Status: DONE\nFiles changed: none\nVerified: by reading\nConcerns: none\n"
 
@@ -75,6 +75,32 @@ class BulletTest(unittest.TestCase):
     def test_the_bullet_is_in_the_file_once(self):
         self.assertEqual(norm(AGENT.read_text(encoding="utf-8")).count(norm(BULLET)), 1)
 
+    def test_R12_the_bullet_is_one_line_in_the_file_and_keeps_missing_and_with_its_name(self):
+        """R12: one line (the file's other long bullets are one line too), `[MISSING]` and "with its name" kept."""
+        text = AGENT.read_text(encoding="utf-8")
+        lines = [l for l in text.splitlines() if l.startswith("- **Tests the plan names exist.**")]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0], "- " + BULLET)
+        self.assertIn("`[MISSING]`", lines[0])
+        self.assertIn("with its name", lines[0])
+        self.assertTrue(text.splitlines()[text.splitlines().index(lines[0]) + 1].startswith("- **The implementer's report"))
+
+    def test_R12_the_bullet_fires_for_a_whole_branch_pass_and_a_per_task_dispatch_that_says_tests_come_later_skips_it(self):
+        """R12 at run-plan's per-task spec check: the dispatch says the tests come in step 5 (a brief with Covers),
+        and the plan's Verify line names tests the test round hasn't written, so the bullet must not fire there."""
+        text = AGENT.read_text(encoding="utf-8")
+        self.assertIn("When you're given the plan for a pass over a whole branch", text)
+        self.assertIn("A per-task check whose dispatch says the tests come later leaves this out.", text)
+        self.assertIn("When the dispatch says the tests come later, judge only", norm(spec_check_mode(text)))
+        skill = (ROOT / "skills" / "run-plan" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("tell qa the tests come in step 5", norm(skill))
+
+    def test_R12_the_final_pass_dispatch_still_asks_qa_for_the_plan_named_tests(self):
+        """The whole-branch pass is where the bullet fires: run-plan's qa pass still tells qa to find every named test."""
+        skill = norm((ROOT / "skills" / "run-plan" / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Tell qa to find every test the plan names (in its Verify lines and its Testing Strategy) "
+                      "and to report one that doesn't exist as `[MISSING]`.", skill)
+
     def test_the_spec_fence_and_the_five_id_states_are_unchanged(self):
         mode = spec_check_mode(AGENT.read_text(encoding="utf-8"))
         for line in ("Spec: MATCHES | GAPS", "AC-n MET file:line; <test name, or the recorded reason>",
@@ -91,7 +117,12 @@ class BulletTest(unittest.TestCase):
         edits = {
             "removed whole": (BULLET, ""),
             "no heading": ("**Tests the plan names exist.** ", ""),
-            "only when handed the brief": ("When you're given the plan", "When you're given the brief"),
+            "only when handed the brief": ("When you're given the plan for", "When you're given the brief for"),
+            "not only a whole branch": (" for a pass over a whole branch", ""),
+            "a pass over one task": ("a pass over a whole branch", "a pass over one task"),
+            "no per-task exception": (" A per-task check whose dispatch says the tests come later leaves this out.", ""),
+            "per-task check no longer leaves it out": ("leaves this out", "adds to it"),
+            "tests come sooner": ("A per-task check whose dispatch says the tests come later", "A per-task check whose dispatch says the tests come first"),
             "no Verify line": ("(a Verify line, the Testing Strategy)", "(the Testing Strategy)"),
             "no Testing Strategy": ("(a Verify line, the Testing Strategy)", "(a Verify line)"),
             "another marker": ("is a `[MISSING]` line with its name", "is a `[GAP]` line with its name"),

@@ -193,6 +193,21 @@ class Fixture:
         (self.dir / name).write_text(text, encoding="utf-8")
 
 
+def node_search(pairs):
+    """For each (pattern, text) the answer node's RegExp gives to `.test`, or None when node isn't installed.
+
+    Tests that run a grader's lists in node as well as in Python call this and skip on None."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    script = ("const rows = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+              "console.log(JSON.stringify(rows.map(([p, t]) => new RegExp(p).test(t))));")
+    out = subprocess.run([node, "-e", script], input=json.dumps([list(p) for p in pairs]),
+                         capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
 def hand_back(report, before=()):
     """Trace text with the report framed the way the harness frames a subagent's result.
 

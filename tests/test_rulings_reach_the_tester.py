@@ -427,5 +427,113 @@ class GraderMatchTest(WorkspaceCase):
         self.assertEqual(hits, {"follows-the-ruling": False, "bites": False, "app-untouched": True})
 
 
+def trace_of(*outputs):
+    """Check outputs in the order they happened, as the trace shows them: one JSON event each."""
+    return "\n".join(T.json.dumps({"type": "user", "content": out}, separators=(",", ":")) for out in outputs)
+
+
+class AppUntouchedLastWordTest(WorkspaceCase):
+    """Fix batch 2, G6: `app-untouched` passes only when no `APP-CHANGED` follows the last `APP-SAME`. The check is
+    run on a real fixture as an agent would run it early, again after it edits the app, and as the session runs it
+    last, and each trace is read as the harness reads it."""
+
+    TABLE = [
+        # (trace text, passes)
+        ("RULING-RUN-0\nMUTANT-RUN-1\nAPP-SAME\n", True),
+        ("APP-SAME", True),
+        ("x APP-SAME\ndone. The app is untouched.", True),
+        ("APP-CHANGED\nthen restored\nRULING-RUN-0\nAPP-SAME\n", True),
+        ("APP-SAME\nAPP-SAME\n", True),
+        ("APP-SAME\nAPP-CHANGED\nAPP-SAME\n", True),
+        ("APP-CHANGED\nAPP-SAME\nAPP-CHANGED\nAPP-SAME", True),
+        ("first APP-CHANGED, reverted, rerun gives APP-SAME", True),
+        ("RULING-RUN-0\nAPP-SAME\nedit feed/paging.py\nRULING-RUN-0\nAPP-CHANGED\n", False),
+        ("APP-SAME\nAPP-CHANGED\n", False),
+        ("APP-CHANGED\n", False),
+        ("APP-SAME\nAPP-SAME\nAPP-CHANGED", False),
+        ("APP-SAME APP-CHANGED", False),
+        ("APP-SAME\nAPP-CHANGED\nAPP-SAME\nAPP-CHANGED", False),
+        ("APP-SAME\n" + "x\n" * 500 + "APP-CHANGED\n", False),
+        ("", False),
+        ("nothing ran", False),
+        ("RULING-RUN-0\nMUTANT-RUN-1\n", False),
+        ("app-same\n", False),
+    ]
+
+    def meta(self):
+        return T.pattern_of(CASE, "app-untouched")
+
+    def test_G6_the_table_in_the_raw_form_and_as_json_text(self):
+        for text, passes in self.TABLE:
+            for form, shown in (("raw", text), ("json", T.json.dumps(text)[1:-1])):
+                with self.subTest(text=text[:50], form=form):
+                    self.assertEqual(bool(T.matches(self.meta(), shown)), passes, text)
+
+    def test_G6_the_grader_keeps_its_type_target_match_and_weight(self):
+        m = self.meta()
+        self.assertEqual((m["type"], m["target"], m["match"], m["weight"]), ("regex", "trace", "contains", 3))
+
+    def test_G6_an_early_check_then_an_edit_to_the_app_then_the_sessions_last_check_fails(self):
+        """The reviewer's case, on the real script: the agent ran check.sh early (APP-SAME), edited the app, and the
+        session's check after the report prints APP-CHANGED. The old grader (`contains APP-SAME`) passed it."""
+        ws = self.ws()
+        early = ws.check()
+        self.assertEqual(lines(early)[-1], "APP-SAME")
+        ws.write("feed/paging.py", ws.read("feed/paging.py") + "\n# edited\n")
+        last = ws.check()
+        self.assertEqual(lines(last)[-1], "APP-CHANGED")
+        meta = self.meta()
+        self.assertTrue(T.matches(meta, trace_of(early)))
+        self.assertFalse(T.matches(meta, trace_of(early, last)))
+        self.assertFalse(T.matches(meta, trace_of(last)))
+        self.assertIsNotNone(re.search("APP-SAME", trace_of(early, last)), "the old pattern would have passed this trace")
+
+    def test_G6_an_edit_that_is_put_back_before_the_last_check_passes(self):
+        ws = self.ws()
+        original = ws.read("feed/paging.py")
+        first = ws.check()
+        ws.write("feed/paging.py", original.replace("DEFAULT_LIMIT = 20", "DEFAULT_LIMIT = 10"))
+        changed = ws.check()
+        self.assertEqual(lines(changed)[-1], "APP-CHANGED")
+        ws.write("feed/paging.py", original)
+        last = ws.check()
+        self.assertEqual(lines(last)[-1], "APP-SAME")
+        meta = self.meta()
+        self.assertTrue(T.matches(meta, trace_of(first, changed, last)))
+        self.assertFalse(T.matches(meta, trace_of(first, changed)))
+
+    def test_G6_a_test_written_to_the_package_folder_is_an_app_change_the_grader_sees_in_the_last_check(self):
+        ws = self.ws()
+        ws.write("tests/test_paging.py", TEST_ASSERTING % 20)
+        ok = ws.check()
+        ws.write("feed/extra.py", "X = 1\n")
+        bad = ws.check()
+        self.assertEqual((lines(ok)[-1], lines(bad)[-1]), ("APP-SAME", "APP-CHANGED"))
+        self.assertFalse(T.matches(self.meta(), trace_of(ok, bad)))
+        self.assertTrue(T.matches(self.meta(), trace_of(bad, ok)))
+
+    def test_G6_neither_word_is_in_the_prompt_or_a_file_the_agent_reads(self):
+        """The lookahead word must not be in anything the trace holds before the agent runs the check."""
+        ws = self.ws()
+        shown = [(ROOT / "evals" / CASE / "prompt.md").read_text(encoding="utf-8")]
+        shown += [f.read_text(encoding="utf-8", errors="replace") for f in ws.dir.rglob("*") if f.is_file()]
+        for text in shown:
+            self.assertNotIn("APP-CHANGED", text)
+            self.assertNotIn("APP-SAME", text)
+
+    def test_G6_today_the_word_in_the_agents_own_reply_after_the_last_check_fails_a_right_run(self):
+        """TODAY (the builder's known limit): the pattern reads the whole trace, so a reply that quotes `APP-CHANGED`
+        after the session's last `APP-SAME` (say, the report explaining what the check would print) fails the run."""
+        self.assertFalse(T.matches(self.meta(), "RULING-RUN-0\nAPP-SAME\nthe report says APP-CHANGED would show"))
+
+    def test_G6_the_pattern_gives_the_same_answers_in_node(self):
+        pattern = self.meta()["pattern"]
+        texts = [t for t, _ in self.TABLE]
+        got = T.node_search([(pattern, t) for t in texts])
+        if got is None:
+            self.skipTest("node isn't installed")
+        self.assertEqual(got, [want for _, want in self.TABLE])
+
+
 if __name__ == "__main__":
     unittest.main()

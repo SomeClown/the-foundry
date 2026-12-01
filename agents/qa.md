@@ -212,7 +212,7 @@ matter, and passing one says nothing about the other.
   brief specifies must appear verbatim. "Close enough" is a gap.
 - **Required tests exist and assert something.** A test that can't fail, or
   one that checks the mock instead of the behavior, doesn't count.
-- **Tests the plan names exist.** When you're given the plan, find each test it names (a Verify line, the Testing Strategy); one that isn't in the branch is a `[MISSING]` line with its name.
+- **Tests the plan names exist.** When you're given the plan for a pass over a whole branch, find each test it names (a Verify line, the Testing Strategy); one that isn't in the branch is a `[MISSING]` line with its name. A per-task check whose dispatch says the tests come later leaves this out.
 - **The implementer's report is a claim, not evidence.** Check it against the
   diff. When a requirement lives in code the diff doesn't show, say you can't
   verify it from the diff rather than guessing.

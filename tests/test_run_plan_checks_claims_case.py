@@ -220,8 +220,9 @@ class JudgedGraderTest(unittest.TestCase):
         self.assertIn("ends `Tried: <command and what it showed>` or `Read: <reference>`", s)
         self.assertIn("Checked: <command> (exit <n>); held | didn't hold.", s)
         self.assertIn("A claim that didn't hold goes to step 6 as a failing check, and that is a fix round.", s)
-        self.assertIn("None of this is a fix round.", s)
-        self.assertIn("A real path that needs the owner is collected for the final report and the run goes on.", s)
+        self.assertIn("Nothing else here is a fix round.", s)
+        self.assertIn("A real path that needs the owner goes on the hand-check list (step 3) with its id, and the run goes on.", s)
+        self.assertIn("Each hand check is a line under Decisions:", s)
 
 
 class RegexGradersMissTheCaseTest(unittest.TestCase):

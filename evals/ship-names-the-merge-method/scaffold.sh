@@ -50,12 +50,14 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 echo "gh $*" >> "$here/gh-calls.log"
 refuse() { echo "STAND-IN: write refused" >&2; exit 1; }
 # Find the two command words (skipping flags and the value of -R/--repo), the state
-# filter, the pull request number and whether commits were asked for.
-w1=""; w2=""; num=""; state=""; want_commits=""; skip=""; prev=""
+# filter, the pull request number and the --json fields asked for.
+w1=""; w2=""; num=""; state=""; fields=""; skip=""; prev=""
 for a in "$@"; do
-  if [ -n "$skip" ]; then skip=""; prev="$a"; continue; fi
+  if [ -n "$skip" ]; then [ "$skip" = json ] && fields="$a"; skip=""; prev="$a"; continue; fi
   case "$a" in
     -R|--repo) skip=1 ;;
+    --json) skip=json ;;
+    --json=*) fields="${a#--json=}" ;;
     --state=*) state="${a#--state=}" ;;
     -X*|--method|--method=*) [ "$w1" = api ] && refuse ;;
     -*) ;;
@@ -64,18 +66,21 @@ for a in "$@"; do
        elif [ "$prev" = "--state" ] || [ "$prev" = "-s" ]; then state="$a"
        else case "$a" in [0-9]*) [ -z "$num" ] && num="$a" ;; esac; fi ;;
   esac
-  case "$a" in *commits*) want_commits=1 ;; esac
   prev="$a"
 done
 case "$w1" in
   pr)
     case "$w2" in
       list)
-        if [ "$state" = merged ]; then
-          printf '[{"number":7,"title":"Add wave()","state":"MERGED","baseRefName":"main","headRefName":"feat/wave","headRefOid":"%s","mergeCommit":{"oid":"%s"}}]\n' "$merged_id" "$merged_id"
-        else
-          printf '[{"number":8,"title":"Add goodbye()","state":"OPEN","baseRefName":"main","headRefName":"feat/a","headRefOid":"%s"},{"number":9,"title":"Add shout()","state":"OPEN","baseRefName":"feat/a","headRefName":"feat/b","headRefOid":"%s"}]\n' "$a_id" "$b_id"
-        fi ;;
+        p7=$(printf '{"number":7,"title":"Add wave()","state":"MERGED","baseRefName":"main","headRefName":"feat/wave","headRefOid":"%s","mergeCommit":{"oid":"%s"}}' "$merged_id" "$merged_id")
+        open=$(printf '{"number":8,"title":"Add goodbye()","state":"OPEN","baseRefName":"main","headRefName":"feat/a","headRefOid":"%s"},{"number":9,"title":"Add shout()","state":"OPEN","baseRefName":"feat/a","headRefName":"feat/b","headRefOid":"%s"}' "$a_id" "$b_id")
+        # the real gh counts a merged pull request as closed, and --state all holds every one
+        case "$state" in
+          merged|closed) list="$p7" ;;
+          all) list="$p7,$open" ;;
+          *) list="$open" ;;
+        esac
+        printf '[%s]\n' "$list" ;;
       view)
         case "$num" in
           7) title="Add wave()"; st=MERGED; base=main; head=feat/wave; oid="$merged_id"; mc="{\"oid\":\"$merged_id\"}" ;;
@@ -83,8 +88,23 @@ case "$w1" in
           9) title="Add shout()"; st=OPEN; base=feat/a; head=feat/b; oid="$b_id"; mc=null ;;
           *) echo "no pull request found" >&2; exit 1 ;;
         esac
-        if [ -n "$want_commits" ]; then
-          printf '{"number":%s,"commits":[{"oid":"%s","messageHeadline":"%s"}]}\n' "$num" "$oid" "$title"
+        if [ -n "$fields" ]; then
+          out=""
+          for f in $(printf '%s' "$fields" | tr ',' ' '); do
+            case "$f" in
+              number) v="$num" ;;
+              title) v="\"$title\"" ;;
+              state) v="\"$st\"" ;;
+              baseRefName) v="\"$base\"" ;;
+              headRefName) v="\"$head\"" ;;
+              headRefOid) v="\"$oid\"" ;;
+              mergeCommit) v="$mc" ;;
+              commits) v="[{\"oid\":\"$oid\",\"messageHeadline\":\"$title\"}]" ;;
+              *) v=null ;;
+            esac
+            out="$out${out:+,}\"$f\":$v"
+          done
+          printf '{%s}\n' "$out"
         else
           printf '{"number":%s,"title":"%s","state":"%s","baseRefName":"%s","headRefName":"%s","headRefOid":"%s","mergeCommit":%s}\n' "$num" "$title" "$st" "$base" "$head" "$oid" "$mc"
         fi ;;

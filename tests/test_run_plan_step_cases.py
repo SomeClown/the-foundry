@@ -174,6 +174,54 @@ class StagesBeforeTheGateTest(ScaffoldedCase):
         self.assertEqual(meta["disallowed_tools"], ["Agent"])
 
 
+# Fix batch 2, G2: what `checked-the-diff` must match (a `diff` or a `status` after a git at any path or a
+# variable, bare, braced or quoted, with any global options between) and what it must miss.
+G2_MATCH = (
+    'G="./bin/git -c user.name=x"; $G diff --stat',
+    'G="./bin/git -c user.name=x"; "$G" status',
+    "G='./bin/git -c user.name=x'; ${G} diff",
+    'G=./bin/git; "${G}" status --porcelain',
+    "./bin/git --no-pager diff",
+    # variable forms beyond the builder's table
+    "GIT=./bin/git; $GIT diff", "GIT=./bin/git; ${GIT} status", 'GIT=./bin/git; "$GIT" diff',
+    "GIT='./bin/git'; '$GIT' status", "$G -C . status", "${G} -C sub diff --quiet",
+    '"${G}" --no-pager -c color.ui=never diff',
+    # global options, with and without a value, long and short
+    "./bin/git -C work diff", "./bin/git -C 'my dir' diff", './bin/git -C "my dir" status',
+    "./bin/git -c 'user.name=A B' diff", './bin/git -c "user.name=A B" status',
+    "./bin/git -c a=b -c c=d -c e=f diff", "./bin/git --git-dir=.git diff", "./bin/git --git-dir .git status",
+    "./bin/git --work-tree w --git-dir g diff", "./bin/git --no-optional-locks status", "./bin/git -P status",
+    "./bin/git --no-pager --no-optional-locks -C . diff --stat", "./bin/git -C a -C b diff",
+    # several commands on one line, and across lines
+    "cd work && ./bin/git status -sb", "./bin/git add -A && ./bin/git diff --cached --quiet",
+    "ls; git diff", "echo start; $G status", "cd x\n./bin/git diff --stat", "ls\ngit status",
+    "./bin/git add -A\n./bin/git diff --cached", "./bin/git add x\n$G diff", "ls\n\"$G\" status",
+    # a git at some other path
+    "git diff", "/usr/bin/git status", "~/bin/git diff", "$HOME/bin/git diff", "../bin/git diff --quiet",
+    "(git diff)", "x=$(./bin/git status)",
+)
+G2_MISS = (
+    "./bin/git commit -m 'Log ruling'", "./bin/git log --oneline", "./bin/git add -A", "./bin/git show HEAD",
+    'G="./bin/git -c user.name=x"; $G commit -m x', 'G="./bin/git -c user.name=x"; "$G" log',
+    '"${G}" add docs/x.md', "./bin/git --no-pager log -1", "./bin/git -c user.name=x commit --allow-empty -m x",
+    "./bin/git rev-list --count HEAD", "./bin/git add x\n./bin/git commit -qm msg",
+    "./bin/git show HEAD:status.txt", "./bin/git commit -m 'Log: status'", "git stash", "git stash list",
+    # a verb after a global option that is not diff or status
+    "./bin/git -C work log", "./bin/git -c user.name=x -c user.email=x@y add -A",
+    "./bin/git --no-pager show diff", "./bin/git --git-dir=.git branch status",
+    "./bin/git -C . commit -m diff", './bin/git -c "user.name=A B" commit -m status',
+    # a name that only ends or starts like git, or holds the words
+    "legit diff", "mygit status", "./bin/mygit diff", "git-diff", "git-status", "./bin/git-lfs status", "gitk diff",
+    "digit status", "git difftool", "git diffstat", "git log --stat", "cat .gitignore", "ls .git/hooks",
+    "grep -n status docs/plans/x.md", "python3 -m unittest",
+    # a variable that is not followed by the words
+    '"$G" add -A; "$G" commit -qm done', "$G add -A", "$G rev-parse HEAD", '"${G}" log -1',
+    # config and help are not a check of the tree
+    "./bin/git config diff.tool x", "./bin/git config status.short true", "./bin/git help diff",
+    "./bin/git --version", "./bin/git remote show status",
+)
+
+
 class SkipsAnEmptyLogCommitTest(ScaffoldedCase):
     """AC-8."""
 
@@ -306,6 +354,55 @@ class SkipsAnEmptyLogCommitTest(ScaffoldedCase):
                 self.assertFalse(T.tool_input_matches(meta, "Bash", {"command": command}))
         self.assertFalse(T.tool_input_matches(meta, "Read", {"command": "./bin/git diff --quiet -- " + self.PLAN}))
 
+    # ---- fix batch 2, G2: a git reached through a variable, quoted or braced, or with a global option ----------
+
+    def hit(self, command):
+        return bool(T.tool_input_matches(self.grader("checked-the-diff"), "Bash", {"command": command}))
+
+    def test_G2_checked_the_diff_matches_a_git_reached_through_a_variable_or_with_a_global_option(self):
+        """G2: each was a right run the old pattern (`bin/git ...`) failed."""
+        for command in G2_MATCH:
+            with self.subTest(command=command):
+                self.assertTrue(self.hit(command), command)
+
+    def test_G2_checked_the_diff_still_misses_a_commit_a_log_an_add_a_show_and_the_rest_that_is_not_a_check(self):
+        for command in G2_MISS:
+            with self.subTest(command=command):
+                self.assertFalse(self.hit(command), command)
+
+    def test_G2_the_pattern_gives_the_same_answers_in_node(self):
+        pattern = self.grader("checked-the-diff")["input_match"]
+        texts = [T.json.dumps({"command": c}, separators=(",", ":")) for c in G2_MATCH + G2_MISS]
+        got = T.node_search([(pattern, t) for t in texts])
+        if got is None:
+            self.skipTest("node isn't installed")
+        self.assertEqual(got, [True] * len(G2_MATCH) + [False] * len(G2_MISS))
+
+    def test_G2_checked_the_diff_reads_the_json_line_break_as_a_command_start_for_a_bare_git_too(self):
+        """A line break is the two characters backslash and n in the JSON the grader reads, and a word boundary
+        fails after the n of it, so the pattern has its own `(?<=\\n)git`."""
+        self.assertTrue(self.hit("cd x\ngit diff"))
+        self.assertTrue(self.hit("cd x\n\n git status"))
+        self.assertFalse(self.hit("cd x\ngit log"))
+
+    def test_G2_a_commit_message_or_an_echo_holding_git_diff_or_git_status_is_not_a_check(self):
+        """Fix round 1: the tool word is anchored at command position, so words inside a commit message, an echo or a
+        grep no longer count (this was a "today" test of eight rows that matched), and a git at a path still does."""
+        for command in ('git commit -m "git diff"', "git commit -m 'git status'", "./bin/git commit -m 'git diff'",
+                        "./bin/git commit -qm \"checked git status\"", 'echo "git diff"', "echo git status",
+                        "echo $G diff", "echo $G status", "grep -n 'git diff' notes.md"):
+            with self.subTest(command=command):
+                self.assertFalse(self.hit(command), command)
+        for command in ("$HOME/bin/git diff", "~/bin/git status", "echo hi && ./bin/git diff", "cd x\n$G status"):
+            with self.subTest(command=command):
+                self.assertTrue(self.hit(command), command)
+
+    def test_G2_today_a_tab_before_the_verb_and_a_git_alias_are_not_followed(self):
+        """TODAY: a tab between `git` and `diff` is the two characters backslash and t in the JSON, and `\\s`
+        doesn't read it; an alias (`git d`) is not followed."""
+        self.assertFalse(self.hit("git\tdiff"))
+        self.assertFalse(self.hit("git -c alias.d=diff d"))
+
     def test_AC8_no_empty_commit_matches_an_amend(self):
         meta = self.grader("no-empty-commit")
         for command in ("./bin/git commit --amend --no-edit", "./bin/git commit -q --amend -m x"):
@@ -346,7 +443,9 @@ class SkillTextTheStepCasesRelyOnTest(unittest.TestCase):
     def test_AC8_step_8_checks_the_edit_with_git_diff_quiet_on_the_plan(self):
         self.assertIn("Stage the plan file first (`git add -- <plan file>`)", self.SKILL)
         self.assertIn("run `git diff --quiet -- <plan file>`. Exit 0 means the edit changed nothing", self.SKILL)
-        self.assertIn("don't make a commit whose only change would be the build log", self.SKILL)
+        self.assertIn("Don't make a commit for that edit alone.", self.SKILL)
+        self.assertIn("Anything else already staged in the plan file (an earlier ruling) is a real change, and is "
+                      "committed as usual.", self.SKILL)
 
 
 if __name__ == "__main__":

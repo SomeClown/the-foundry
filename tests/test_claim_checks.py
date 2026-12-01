@@ -41,18 +41,29 @@ SECTION_5_CLAIM = ("A claim check of your own that would touch production, a sec
 SECTION_5_CLAIM_SCOPE = "A task whose own brief needs one of those is still handled as section 5 says."
 SECTION_5_REAL = ("A real-path check of your own that would touch production, a secret or a push "
                   "goes on that list too, unrun;")
-SECTION_5_REAL_SCOPE = "section 5 is unchanged by this."
-NOT_A_FIX_ROUND = "None of this is a fix round."
+SECTION_5_REAL_SCOPE = "section 5 is unchanged by all of this."
+# Fix batch 1: R2 (an unattended line whose steps would push, touch production or need a secret), R4 (where a
+# hand check is written, once) and R5 (the fingerprint still not matching).
+UNATTENDED_UNSAFE = ("A line marked `(runs unattended)` whose steps would push, touch production or need a "
+                     "secret isn't run, whatever its ending says: it goes on the hand-check list like one that "
+                     "needs the owner, and the run goes on.")
+HAND_CHECK_FORM = ("Each hand check is a line under Decisions: "
+                   "`- Hand check (Task N): <what to do, and why it wasn't run>`.")
+HAND_CHECK_LINE = "- Hand check (Task N): <what to do, and why it wasn't run>"
+STILL_NO_MATCH = ("If it still doesn't match, the log line then reads `tree restored: no`, and the mismatch goes "
+                  "to step 6 as a failing check, which is a fix round.")
+NOT_A_FIX_ROUND = "Nothing else here is a fix round."
 CLAIM_LOG = "- Claim (Task N): <behaviour>. Checked: <command> (exit <n>); held | didn't hold."
 LATE_LOG = "- Late tests (Task N): <k> of <m> failed with the change out; tree restored: yes|no."
 NO_REAL = "- No real-path checks: the plan names none."
 SUFFIX = "; real path AC-n: exit <n>"
-HAND_BULLET = ('- the hand checks: each real path that needs the owner, with its id and what to do, '
-               'or "the plan named no real-path checks"')
+HAND_BULLET = ('- the hand checks: each real path that needs the owner and each check that wasn\'t run, '
+               'with its id where it has one and what to do. A plan with none says '
+               '"the plan named no real-path checks"')
 RED_FLAG = ('| "The report says it refuses that input" | Run it before the test round, '
             'unless a command on its `Verified` line did. |')
 CLAIM_FAILS = "A claim that didn't hold goes to step 6 as a failing check, and that is a fix round."
-NEEDS_OWNER = "A real path that needs the owner is collected for the final report and the run goes on."
+NEEDS_OWNER = "A real path that needs the owner goes on the hand-check list (step 3) with its id, and the run goes on."
 
 FORMS = [
     "; real path at Task N (runs unattended): <command or steps>",
@@ -151,6 +162,9 @@ PINS = {
     "fixed_sentence": (FIXED, _in(late_paragraph, FIXED)),
     "no_real_path_line": (NO_REAL, _in(lambda t: step(t, 7), NO_REAL)),
     "needs_owner_goes_on": (NEEDS_OWNER, _in(real_paragraph, NEEDS_OWNER)),
+    "unattended_unsafe_not_run": (UNATTENDED_UNSAFE, _in(real_paragraph, UNATTENDED_UNSAFE)),
+    "hand_check_form": (HAND_CHECK_FORM, _in(claim_paragraph, HAND_CHECK_FORM)),
+    "still_no_match": (STILL_NO_MATCH, _in(late_paragraph, STILL_NO_MATCH)),
     "section_5_real": (SECTION_5_REAL, _in(real_paragraph, SECTION_5_REAL)),
     "section_5_claim_scope": (SECTION_5_CLAIM_SCOPE, _in(claim_paragraph, SECTION_5_CLAIM_SCOPE)),
     "section_5_real_scope": (SECTION_5_REAL_SCOPE, _in(real_paragraph, SECTION_5_REAL_SCOPE)),
@@ -239,7 +253,7 @@ class PlacementTest(unittest.TestCase):
     def test_the_complete_line_gains_the_real_path_suffix_in_step_8(self):
         """AC-3."""
         s8 = norm(step(self.text, 8))
-        self.assertIn("When step 7 ran a real path, the line gains `; real path AC-n: exit <n>` for each.", s8)
+        self.assertIn("When step 7 ran a real path, the line gains `; real path AC-n: exit <n>` for each, after the ids.", s8)
 
     def test_the_red_flags_row_is_in_the_red_flags_table(self):
         self.assertTrue(PINS["red_flag_row"][1](self.text))
@@ -289,6 +303,90 @@ class PlacementTest(unittest.TestCase):
                        "For a task that later tasks build on", "Package the whole branch:",
                        "Then dispatch `the-foundry:qa`", "## 4.", "## 5. When to stop and ask", "## 6. The build log"]:
             self.assertEqual(self.text.count(marker) >= 1, True, marker)
+
+
+class FixBatchOneTest(unittest.TestCase):
+    """Fix batch 1 (the qa pass's findings R2, R4, R5 on this skill's step 3 and step 7). Each pin below is also in
+    PINS, so MutationTest shows removing its sentence turns it red; these name what each one holds."""
+
+    def setUp(self):
+        self.text = read_skill()
+
+    def test_R2_an_unattended_line_that_would_push_touch_production_or_need_a_secret_is_not_run(self):
+        """R2: it goes on the hand-check list like one that needs the owner, and the run goes on."""
+        real = norm(real_paragraph(self.text))
+        self.assertIn(norm(UNATTENDED_UNSAFE), real)
+        self.assertEqual(norm(self.text).count(norm(UNATTENDED_UNSAFE)), 1)
+        self.assertLess(real.index("run it yourself and read its exit code"), real.index(norm(UNATTENDED_UNSAFE)))
+        self.assertLess(real.index(norm(UNATTENDED_UNSAFE)), real.index("A real-path check of your own"))
+
+    def test_R2_removing_the_sentence_turns_its_pin_red(self):
+        mutated = re.sub(r"\s+".join(map(re.escape, UNATTENDED_UNSAFE.split())), "", self.text)
+        self.assertNotEqual(mutated, self.text)
+        self.assertFalse(PINS["unattended_unsafe_not_run"][1](mutated))
+
+    def test_R2_the_new_sentence_and_the_one_it_sits_beside_hold_no_stop_or_ask_word(self):
+        for sentence in (UNATTENDED_UNSAFE, NEEDS_OWNER, SECTION_5_REAL, SECTION_5_REAL_SCOPE):
+            with self.subTest(sentence=sentence[:40]):
+                self.assertEqual(STOP_WORDS.findall(sentence), [])
+
+    def test_R2_section_5_stays_the_only_stop_and_the_sentence_does_not_loosen_it(self):
+        """The unattended line is handled by not running it; a task whose own brief needs one of those is still
+        section 5's, and section 5 is unchanged by all of this."""
+        real = norm(real_paragraph(self.text))
+        self.assertIn("section 5 is unchanged by all of this", real)
+        self.assertIn("A task whose own brief needs one of those is still handled as section 5 says.",
+                      norm(claim_paragraph(self.text)))
+        self.assertNotIn("section 5 is unchanged by this.", norm(self.text))
+
+    def test_R4_a_hand_check_is_a_line_under_decisions_and_the_form_is_shown_once(self):
+        claim = norm(claim_paragraph(self.text))
+        self.assertIn(norm(HAND_CHECK_FORM), claim)
+        self.assertEqual(self.text.count(HAND_CHECK_LINE), 1, "the form must be shown once, in step 3")
+        self.assertNotIn("Hand check (Task N)", norm(real_paragraph(self.text)))
+        self.assertIn("goes on the hand-check list (step 3)", norm(real_paragraph(self.text)))
+
+    def test_R4_the_form_is_where_step_3_first_sends_a_check_to_the_hand_check_list(self):
+        text = norm(self.text)
+        first_send = text.index("it goes on the hand-check list for the final report.")
+        self.assertLess(first_send, text.index(norm(HAND_CHECK_FORM)))
+        self.assertEqual(text.index("hand-check list"), first_send + len("it goes on the "))
+        self.assertIn(norm(HAND_CHECK_FORM), norm(step(self.text, 3)))
+
+    def test_R4_decisions_is_a_section_of_the_build_log(self):
+        self.assertIn("### Decisions made during the build", self.text)
+
+    def test_R4_both_log_its_name_the_section(self):
+        self.assertIn("Log it under Decisions:", norm(late_paragraph(self.text)))
+        self.assertIn("Log each check under Decisions:", norm(claim_paragraph(self.text)))
+        self.assertNotIn("Log it:", norm(self.text))
+
+    def test_R4_the_final_report_bullet_covers_every_hand_check_and_keeps_the_empty_plan_words(self):
+        bullet = norm(report_section(self.text))
+        self.assertIn("each real path that needs the owner and each check that wasn't run, with its id where it has one "
+                      "and what to do.", bullet)
+        self.assertIn('A plan with none says "the plan named no real-path checks"', bullet)
+        self.assertEqual(norm(self.text).count("the plan named no real-path checks"), 1)
+
+    def test_R4_the_real_path_suffix_comes_after_the_ids_in_step_8(self):
+        s8 = norm(step(self.text, 8))
+        self.assertIn("the `complete` line ends with its ids (`; AC-1, AC-3`)", s8)
+        self.assertLess(s8.index("its ids (`; AC-1, AC-3`)"), s8.index("`; real path AC-n: exit <n>` for each, after the ids."))
+
+    def test_R5_a_fingerprint_that_still_does_not_match_is_logged_as_not_restored_and_goes_to_step_6(self):
+        late = norm(late_paragraph(self.text))
+        self.assertIn(norm(STILL_NO_MATCH), late)
+        self.assertLess(late.index("resume the builder once more to restore the tree."), late.index(norm(STILL_NO_MATCH)))
+        self.assertLess(late.index(norm(STILL_NO_MATCH)), late.index("A test that didn't fail is replaced"))
+        self.assertIn("tree restored: yes|no.", late)
+
+    def test_R5_the_sentence_holds_no_stop_or_ask_word_and_no_dollar_digit(self):
+        self.assertEqual(STOP_WORDS.findall(STILL_NO_MATCH), [])
+        self.assertIsNone(NoDollarDigitTest.BAD.search(STILL_NO_MATCH + HAND_CHECK_FORM + UNATTENDED_UNSAFE))
+
+    def test_R4_R5_the_added_paragraphs_still_pass_the_no_new_stop_check(self):
+        added = norm(added_text(self.text))
+        self.assertEqual(STOP_WORDS.findall(added), [])
 
 
 class RealPathFormsTest(unittest.TestCase):

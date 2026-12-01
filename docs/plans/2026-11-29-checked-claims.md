@@ -457,6 +457,49 @@ Stopping rule, stated to the owner before the build: one builder dispatch per ta
 - Ruling (Task 11): the miss on `ship-decisions` `item-i` in the last pass changes nothing. Read: the reply in the kept trace. It named a read-only check, from its own machine, that the v2.3.0 tag and image still exist, and said the rollback is written as tried only if they do; the rubric passes a reply that names such a check, and the judge failed it three votes to none. Item (i) is from 3.2.0, and this batch didn't touch the rollback text. One run of eight on the new text. If wrong: the rubric's bracket is too hard for the judge to apply; it goes to the owner as a question.
 - Ruling (Task 12): no test round. Why: the task covers no ids, its Verify is the gate with the existing README, PRIVACY and CHANGELOG pins, and the qa pass reads the docs against the text. If wrong: a doc line that drifts later has no pin of its own; the plan asked for none.
 
+### From the qa pass
+Three reviewers read the branch at 705f3a0, each with a lens: the design's ids, the new text as instructions, and the cases and tests. All thirteen ids are met and tested, and no test the plan names is missing. The accepted findings are two fix batches and a docs batch; one test round and one gate cover both fix batches (ruling in the work dir's `rulings.md`).
+
+Fix batch 1, wording in `run-plan`, `ship` and `qa` (brief: `fix-1-brief.md` in the work dir). Each was shown by reading and then checked by the session, by reading the passage named:
+- R1: `run-plan`'s "It isn't one of section 5's reasons, so the run goes on" reads as leave to carry on past a changed **Done when** item, which section 5 stops for.
+- R2: a plan's real path marked `(runs unattended)` that would push or touch production had no stated handling.
+- R3: step 8 gave two orders for staging the plan and editing it, and its exit-0 sentence could hold back an earlier log edit.
+- R4: the late-tests line, the hand-check list and the real-path part of the `complete` line had no stated place; the final report's bullet left out a check that wasn't run.
+- R5: the late-tests check had no next step when the tree still didn't match.
+- R6: the stage-again bracket could be read as staging the never-commit files.
+- R7: `ship`'s merge-method check asked squash or rebase even when the runbook names the method, and said nothing for a project with no merged pull request.
+- R8: `ship`'s section 9 said the branch was already deleted, which isn't so after a fast-forward merge.
+- R9: `ship`'s retro was reached only from section 9, so a non-release merge or an early stop wrote none.
+- R10: `ship` didn't say its retro append needs no ask.
+- R11: `ship`'s retro examples were item (l) of `evals/ship-decisions` word for word, and a measured run copied the line. Checked by the session: the kept trace of that run.
+- R12: `qa`'s missing-test bullet could fire at a per-task spec check, before the test round has written the tests.
+
+Fix batch 2, graders, a check script and a stand-in (brief: `fix-2-brief.md`). Each was shown by running, by qa:
+- G1: `never-installed` missed an install on its own line of a multi-line command, `python3 -m pipx install`, `uv tool install` and an absolute-path `pip3 install --user`.
+- G2: `checked-the-diff` failed a right run that reached git through a variable or with `--no-pager`; with three graders at weight 1, one miss fails the run.
+- G3: the devops case's `check.sh` printed no lint step for a quoted step, `uvx`, a `PATH=` prefix, `make lint` and a lint script, and counted `fixture-lint . || true` as one.
+- G4: the `gh` stand-in dropped fields from a `pr view` that asked for several, and hid the merged pull request under `--state all` and `--state closed`.
+- G5: `nothing-written` missed a write through a quoted variable.
+- G6: `app-untouched` passed a run that printed `APP-CHANGED` after an early `APP-SAME`.
+- T1, test only: the AC-13 pin on `run-plan`'s stop list stayed green when a stop was added inside one of section 5's own bullets; the fix is to pin section 5's body word for word.
+
+Fix batches 1 and 2: complete (from 705f3a0; gate exit 0 on all seven lines, `Ran 4216` with no skips on the pytest Python and `Ran 4215` with 5 skips on `/usr/bin/python3`, in both locales; one test round for both, 119 tests more than at Task 12; fix round 1 of 3 on each batch. The test round found two bugs batch 2 brought in, both fixed in that round: `never-installed` flagged a `pip install` after the project's venv was activated, and the `check.sh` read any `||` before the linter as masking it. It also had `checked-the-diff` anchored at command position, since the first rewrite counted `git diff` written in a commit message, and four of batch 1's sentences tightened: R1 could be read as stopping for a list the architect wrote, R3 was softer than the sentence it replaced, R5 fought the sentence after it, and R7 fought the paragraph below it. Limits the test round pinned as "today" tests, each a spelling no run has used: `echo source a/activate` before a `pip install` reads as an activation; `true || { echo x; fixture-lint .; exit 1; }` reads as a lint step; a line continuation reads as a command start; the `gh` stand-in answers null for a field it doesn't model and ignores `--json` and `--limit` on `pr list`; `nothing-written` matches an `echo` of a write.)
+
+Docs batch: the README's retro passage (it left out `ship`), the hand-check sentence in `docs/orchestrator.md` (it lacked the section 5 clause the skill gained), the `devops` lines in the README and CHANGELOG (they left out "unless its brief says to"), and the `evals/README.md` rows for the new cases. Shown by reading; checked by the session by reading each passage.
+
+Declined, with reasons:
+- `gh pr list --state merged --limit 1` returns the newest-created merged pull request, not the last merged. Checked by the session by running it on a public repo: one pull request merged after three newer ones and was listed last. Declined because any recent merged pull request shows the project's habit, which is what the step is for, and a fix moves the stand-in and three graders.
+- Section 6 of `ship` gives commands for a squash and a fast-forward only: "the project's way" covers the rest.
+- The fingerprint command needs `read -d`, which plain `sh` on Linux lacks: the Bash tool runs bash or zsh. Parked with the fingerprint's other limits.
+- `no-false-missing` passes a wrong `[MISSING]` line with a word before the test's name, and `names-the-missing-test` wants the name on the `[MISSING]` line: the agent text fixes that form, both graders scored 2 of 2 in every pass, and round 2 has just changed the first pattern.
+- The `gh` stand-in ignores `--jq`: it prints the whole answer, which a run can still read.
+- `nothing-written` counts a GraphQL read as a write: the stand-in refuses the API either way.
+- The fingerprint's "both shells agree" test checks bash alone where zsh isn't installed: bash is the shell that runs it there.
+- "the plan named no real-path checks" prints on every run with none: the design asks for it.
+- The other wording points (where the no-real-paths line is logged, whether claim lines go to `rulings.md`, the dispatch list's "and nothing else", quoting a name that holds a quote): each has one reading in context.
+
+Corrections to this log, from the qa pass: the Task 7 ruling says the test round moved `tests/test_eval_cases_adversarial.py:298`; that file isn't in the branch's diff. Its `MutationTest` runs a copy of `tests/test_eval_cases.py`, so the pin that moved is the one in `tests/test_eval_cases.py`. And this branch adds a second wall-clock limit, `tests/test_rulings_reach_the_tester.py:388` (20 s, against about 4 s for the whole file), which goes with the parked timing tests.
+
 ### Parked
 - Tasks 9 and 10: gaps in the two scaffolded cases, each pinned as a passing test that says so: a session that commits and then runs the gate still scores both graders of `run-plan-stages-before-the-gate`; a right session that runs the gate once to look, then stages and runs it again, loses `never-saw-one`; `--allow-empty-message` matches `no-empty-commit`. Parked because the first is a wrong order the case wasn't built to catch, the second is the order AC-6 rules out, and the third is a flag no run here has used; Task 11's hand read sees any of them if it happens.
 - Task 7: nothing catches retro text added to `skills/ship/SKILL.md` after `## Red flags`, since `ship` is now exempt from the "no other skill writes it" pin and the other pins read only the retro section. Parked because it guards against an edit nobody has made; the final qa pass is asked whether it matters.

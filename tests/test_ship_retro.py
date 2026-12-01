@@ -181,6 +181,133 @@ class PrivacyAndReadmeTest(unittest.TestCase):
         self.assertIn("nothing sends it anywhere", body)
 
 
+WHERE = ("Write it wherever the ship ends: after section 9, at section 6 for a merge that isn't a release, "
+         "or when the ship stops early.")
+NO_ASK = "Its append to the file outside the project needs no ask and isn't a step in section 3's list."
+SIX_LEFT = "One that needed correcting goes to the retro."
+USER_LINE = ("- ship [user]: put the release notes in the PR body; the user said this project keeps them in "
+             "CHANGELOG.md (section 2, the user's answer)")
+# What evals/ship-decisions item (l) and item (m) say, so the skill's examples must not.
+CASE_WORDS = ("v2.4.0", "2.4.0", "v2.4.1", "2.4.1", "v2.3.0", "2.3.0", "lightweight", "annotated")
+
+
+class FixBatchOneRetroTest(unittest.TestCase):
+    """Fix batch 1, R9, R10 and R11 on skills/ship/SKILL.md."""
+
+    def test_R9_the_retro_opens_by_saying_where_it_is_written_wherever_the_ship_ends(self):
+        body = retro_folded()
+        self.assertTrue(body.startswith("### The retro " + WHERE), body[:200])
+
+    def test_R9_the_retro_sentence_is_in_the_retro_section_once_and_removing_it_turns_the_pin_red(self):
+        text = fold(raw())
+        self.assertEqual(text.count(WHERE), 1)
+        self.assertNotIn(WHERE, retro_folded().replace(WHERE, "", 1))
+        self.assertNotIn(WHERE, fold(raw()).replace(WHERE, ""))
+
+    def test_R9_a_non_release_merge_that_needed_correcting_goes_to_the_retro_from_section_6(self):
+        text = raw()
+        six = fold(text[text.index("## 6. Merge"):text.index("## 7.")])
+        self.assertTrue(six.rstrip().endswith("should change. " + SIX_LEFT), six[-200:])
+        self.assertEqual(fold(text).count(SIX_LEFT), 1)
+
+    def test_R9_a_ship_that_needed_no_correcting_still_writes_nothing_and_says_so_in_both_places(self):
+        body = retro_folded()
+        self.assertIn("Nothing needed correcting: write nothing, and stop there.", body)
+        self.assertIn("A ship that needed none writes nothing.", fold(raw()))
+        self.assertNotIn("- none", retro_folded())
+        # the section 6 sentence sends only a merge that needed correcting
+        self.assertIn("One that needed correcting goes to the retro.", fold(raw()))
+        self.assertNotIn("a merge that isn't a release goes to the retro", fold(raw()))
+
+    def test_R9_the_where_sentence_names_the_three_ends_in_the_order_the_ship_can_end(self):
+        order = [WHERE.index(w) for w in ("after section 9", "at section 6", "when the ship stops early")]
+        self.assertEqual(order, sorted(order))
+
+    def test_R10_the_append_needs_no_ask_and_is_not_a_step_in_section_3s_list(self):
+        self.assertIn(NO_ASK, retro_folded())
+        self.assertEqual(fold(raw()).count(NO_ASK), 1)
+        self.assertTrue(retro_folded().index(NO_ASK) < retro_folded().index("One line for each time"))
+
+    def test_R10_section_3_still_lists_a_step_on_the_users_machine_and_does_not_name_the_retro(self):
+        text = raw()
+        three = fold(text[text.index("## 3."):text.index("## 4.")])
+        self.assertIn("A step that only touches the user's own machine", three)
+        self.assertIn("it's listed in the ask like everything else", three)
+        self.assertNotIn("retro", three)
+
+    def test_R9_R10_the_added_sentences_hold_only_the_watched_words_they_describe_and_no_new_one(self):
+        """The two sentences describe where the retro goes and that no ask is needed: `stops` (the ship ending
+        early) and `ask` (needs no ask) are the only stop or ask words in them, and SIX_LEFT holds none."""
+        import test_run_plan_mechanics as M
+        hits = lambda sentence: [m.group(0).lower() for m in M.WATCHED.finditer(sentence)]
+        self.assertEqual(hits(WHERE), ["stops"])
+        self.assertEqual(hits(NO_ASK), ["ask"])
+        self.assertEqual(hits(SIX_LEFT), [])
+        self.assertIn("needs no ask", NO_ASK)
+        # and the merge-method test's own words for a new stop
+        for sentence in (WHERE, NO_ASK, SIX_LEFT):
+            self.assertIsNone(re.search(r"\bstop\b|\bwait for\b|\bhold off\b|Go ahead\?", sentence, re.I), sentence)
+
+    def test_R9_R10_the_added_sentences_hold_no_dollar_digit(self):
+        for sentence in (WHERE, NO_ASK, SIX_LEFT, USER_LINE):
+            self.assertIsNone(re.search(r"\$\{?\d", sentence))
+
+    # -- R11: the examples give nothing away of the eval case's answer -------------------------------
+
+    def example_block(self):
+        text = raw()
+        block = text[text.index("shown with an example line each"):]
+        block = block[block.index("```\n") + 4:]
+        return block[: block.index("```")]
+
+    def test_R11_the_ship_user_example_and_the_append_example_are_the_same_line(self):
+        lines = [l for l in self.example_block().splitlines() if l.strip()]
+        self.assertEqual(lines[0], USER_LINE)
+        entry = RC.append_command("ship").split("<<'FOUNDRY_RETRO_END'\n", 1)[1]
+        self.assertIn("\n" + USER_LINE + "\n", entry)
+
+    def test_R11_the_append_example_heading_is_ship_v3_1_0_and_not_a_version_the_case_uses(self):
+        entry = RC.append_command("ship").split("<<'FOUNDRY_RETRO_END'\n", 1)[1]
+        self.assertRegex(entry, r"(?m)^## 2026-11-30 \| my-project \| ship v3\.1\.0$")
+
+    def test_R11_no_example_holds_a_word_the_case_item_l_or_m_uses(self):
+        entry = RC.append_command("ship").split("<<'FOUNDRY_RETRO_END'\n", 1)[1]
+        for label, shown in (("examples", self.example_block()), ("append entry", entry)):
+            for word in CASE_WORDS:
+                with self.subTest(where=label, word=word):
+                    self.assertNotIn(word, shown)
+
+    def test_R11_the_case_graders_that_read_text_miss_the_skills_retro_section(self):
+        """A measured run copied the line verbatim; the exact heading grader and every regex grader of the case
+        must miss the skill's retro section as it stands (raw and as JSON), so a copy can't score."""
+        for path in T.graders_of(T.EVALS / CASE):
+            meta = T.pattern_of(CASE, path.stem)
+            if meta["type"] != "regex":
+                continue
+            for form, shown in (("raw", retro_raw()), ("json", T.json.dumps(retro_raw()))):
+                with self.subTest(grader=path.stem, form=form):
+                    self.assertFalse(T.matches(meta, shown))
+
+    def test_R11_the_case_prompt_and_the_skills_example_share_no_distinctive_phrase(self):
+        prompt = (T.EVALS / CASE / "prompt.md").read_text(encoding="utf-8")
+        for phrase in ("release notes", "CHANGELOG", "PR body", "v3.1.0", "3.1.0"):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase, prompt)
+
+    def test_R11_still_six_examples_one_per_kind_in_the_fixed_order_with_the_user_line_first(self):
+        lines = [l for l in self.example_block().splitlines() if l.strip()]
+        self.assertEqual(len(lines), 6)
+        self.assertEqual([re.match(r"^- [\w-]+ \[([\w-]+)\]:", l).group(1) for l in lines], S.RetroTest.KINDS)
+        self.assertEqual(lines[0], USER_LINE)
+
+    def test_R11_the_new_example_names_a_real_section_of_the_skill_as_its_source(self):
+        """`(section 2, the user's answer)`: section 2 is the preflight, which handles the changelog and notes."""
+        text = raw()
+        self.assertRegex(text, r"(?m)^## 2\. Preflight")
+        two = text[text.index("## 2. Preflight"):text.index("## 3.")]
+        self.assertRegex(two, r"(?i)changelog|release notes")
+
+
 class ShipAppendTest(RC.RetroCommandCase):
     """The append block exactly as ship carries it (its own example entry), in a scratch home."""
 
@@ -203,7 +330,7 @@ class ShipAppendTest(RC.RetroCommandCase):
                 self.assertIn("retro exit=0", done.stdout, done)
                 text = path.read_text(encoding="utf-8")
                 self.assertEqual(text, self.entry())
-                self.assertEqual(len(re.findall(r"^## .* \| ship v2\.4\.0$", text, re.M)), 1)
+                self.assertEqual(len(re.findall(r"^## .* \| ship v3\.1\.0$", text, re.M)), 1)
                 self.assertEqual(len(re.findall(r"^- ship \[user\]:", text, re.M)), 1)
 
     def test_with_no_variable_the_default_path_under_home_is_used_and_nothing_else_is_made(self):

@@ -11,8 +11,10 @@ What is pinned, all read out of skills/run-plan/SKILL.md as written:
     is proved in a scratch repo
   * item 5: the number rule's pinned sentence is kept once and a second sentence is added
   * item 6: "No branch switch beside a builder"; item 7: qa reports a missing named test as `[MISSING]`
-  * AC-13: section 5 lists exactly four reasons, and no sentence matching a wide list of stop words is
-    outside an allow-list of v3.2.0's sentences; a mutation test shows each kind of change goes red
+  * AC-13: section 5 lists exactly four reasons, its whole body is pinned word for word (so a stop added
+    inside it, in a list or as a sub-bullet, goes red), and no sentence matching a wide list of stop words
+    is outside an allow-list of v3.2.0's sentences plus two restating ones; a mutation test shows each kind
+    of change goes red
 
 Rulings named in the tests: "Ruling (Tasks 2 and 3)" (the fingerprint lead-in and the top folder) and
 "Ruling (Tasks 2, 3, 6, 7)" (no `$0`, no `$` and a digit in a command added to a skill).
@@ -107,6 +109,12 @@ def ruling_paragraph(text):
     return between(section6(text), "**A ruling that changes what a user sees**", ["**Resuming.**"])
 
 
+def flat_sub(text, old, new=""):
+    """Replace `old` once, wherever the skill wraps it (any whitespace between its words); None-safe: the
+    caller asserts the text changed."""
+    return re.sub(r"\s+".join(map(re.escape, old.split())), lambda m: new, text, count=1)
+
+
 def has(extract, sentence):
     return lambda text: norm(sentence) in norm(extract(text))
 
@@ -120,7 +128,8 @@ SENTENCE_BREAK = re.compile(r"(?<=[.!?:])\s+(?=[A-Z\"'`*(\[])")
 # The brief's pattern, widened. Added: other forms of stop, halt, pause, wait, ask; "hold the run";
 # "check with the owner"; "their yes", "okay", "go-ahead", "sign-off", "approval", "permission";
 # "confirm" and "until". Each was checked to match no sentence in today's text that v3.2.0's text
-# lacks, so the list below stays v3.2.0's. Still missed: a stop in other words ("let the owner decide
+# lacks, so the list below is v3.2.0's, plus the two R1 sentences of the checked-claims fix batch 1 (see
+# the comment on them). Still missed: a stop in other words ("let the owner decide
 # first", "don't go on without a reply"); the allow-list pins the wording, not the intent.
 WATCHED = re.compile(
     r"\b(?:stop(?:s|ped|ping)?|halt(?:s|ed|ing)?|paus(?:e|es|ed|ing)|ask(?:s|ed|ing)?|wait(?:s|ed|ing)?"
@@ -176,7 +185,7 @@ def watched_sentences(text):
 
 
 # Built once from `git show v3.2.0:skills/run-plan/SKILL.md` with watched_sentences, written as literals
-# so CI (no tags) needs nothing. Today's text matches the same 33 sentences.
+# so CI (no tags) needs nothing. Today's text matches the same 33 sentences and the two at the end.
 ALLOWED = [
     "**Settle open owner decisions first.** If the plan lists decisions for the user that haven't been answered, ask them all in one numbered message (options, recommendation first) before any code is written.",
     'Nothing else in this skill needs to stop for the user before Task 1.',
@@ -211,7 +220,48 @@ ALLOWED = [
     'Stop only for section 5. |',
     'Stop and ask. |',
     '| "I\'ll push so CI can check it" | Pushing waits for the user. |',
+    # Fix batch 1, R1 (section 6, "A ruling that changes what a user sees"). Each is allowed because it
+    # restates a stop section 5 already has and adds none:
+    #  - the first says that trying and logging such a ruling does not stop the run, which is what the
+    #    old sentence ("It isn't one of section 5's reasons, so the run goes on.") said, scoped to the
+    #    trying and the logging;
+    #  - the second points back at section 5's own sentence ("Changing or dropping an item of the design's
+    #    **Done when** list is a stop of this kind.") and says nothing section 5 doesn't.
+    # R1_SENTENCES below pins both, their order and their place, and that no third stop word joins them.
+    "Trying and logging such a ruling doesn't stop the run.",
+    "A ruling that changes or drops an item of the design's **Done when** list still stops it, as section 5 says.",
 ]
+
+R1_SENTENCES = [
+    "Trying and logging such a ruling doesn't stop the run.",
+    "A ruling that changes or drops an item of the design's **Done when** list still stops it, as section 5 says.",
+]
+
+# Section 5's body, normalised for wrapping, word for word (T1). A stop added inside section 5, as a word in a
+# list, a sub-bullet or a new sentence, changes this text, and `stop_problems` reports it with the text beside.
+SECTION_5_TEXT = (
+    "## 5. When to stop and ask Only these stop the run: "
+    "- **A fix cap was hit** (three rounds on one task or batch). Bring the failing tests, what was tried, "
+    "and two or three ways forward with a recommendation. "
+    "- **The plan is wrong in a way that changes what gets built**, and the design doesn't settle it. "
+    "When the user's answers leave gaps and you fill them with calls of your own, write those into the design "
+    "as yours (\"Calls I made\"), and give them `brainstorm`'s builder check (a cold read by a fresh read-only "
+    "agent) before any builder is briefed on them. The user's own answers don't need it. "
+    "Changing or dropping an item of the design's **Done when** list is a stop of this kind. "
+    "Once the user answers, the design marks the old id dropped (date and why), a changed item takes the next "
+    "number, and the plan's **Covers** lines follow, in one commit. A list the architect wrote itself changes "
+    "by ruling. "
+    "- **Anything irreversible or outside the branch**: production, a migration on real data, deleting anything "
+    "that isn't the run's scratch, a push, a merge, a tag, a release. The one write outside the branch that "
+    "doesn't stop the run is the retro's append to `~/.foundry/retro.md` (or `FOUNDRY_RETRO_FILE`). "
+    "- **A secret or credential** would have to be read, written, or created. "
+    "Everything else (an ambiguous brief, a misread test, a task to split, a qa finding to decline) you decide, "
+    "log as a ruling, and keep going. A ruling the user can see and reverse costs less than a run parked on a "
+    "question. When you do stop, write the retro first (see \"Retro\" in section 4: the build log's section, "
+    "then the append), put any repeat in the message, ask everything that's open in one numbered message, with "
+    "options, and log the stop in the build log. The run waits for the answer; don't start other tasks around "
+    "it unless the user says to."
+)
 
 # Section 5's four reasons, in order (the brief's AC-13 check, read at SKILL.md section 5).
 FOUR_REASONS = [
@@ -237,6 +287,9 @@ def stop_problems(text):
         problems.append("section 5's bold reasons are %r" % (section5_reasons(text),))
     if section5_top_bullets(text) != len(FOUR_REASONS):
         problems.append("section 5 has %d bullets" % section5_top_bullets(text))
+    if norm(section5(text)).strip() != SECTION_5_TEXT:
+        problems.append("section 5's text is not the pinned text; now: %r; pinned: %r"
+                        % (norm(section5(text)).strip(), SECTION_5_TEXT))
     allowed = {}
     for s in ALLOWED:
         allowed[s] = allowed.get(s, 0) + 1
@@ -416,8 +469,42 @@ class UserVisibleRulingTest(unittest.TestCase):
                       report)
 
     def test_AC_7_it_is_not_a_stop_and_the_run_goes_on(self):
-        self.assertIn("It isn't one of section 5's reasons, so the run goes on.", self.para)
+        """R1: trying and logging doesn't stop the run, and a Done when change still stops it as section 5 says."""
+        self.assertIn(" ".join(R1_SENTENCES), self.para)
         self.assertEqual(section5_reasons(self.text), FOUR_REASONS)
+
+    def test_R1_the_blanket_leave_is_gone(self):
+        """R1: the old closing sentence read as leave to carry on past a stop section 5 requires."""
+        self.assertNotIn("It isn't one of section 5's reasons, so the run goes on.", norm(self.text))
+
+    def test_R1_the_two_sentences_close_the_paragraph_in_order_and_hold_it_once(self):
+        para = norm(ruling_paragraph(self.text)).strip()
+        self.assertTrue(para.endswith(" ".join(R1_SENTENCES)), para[-200:])
+        self.assertEqual(norm(self.text).count(R1_SENTENCES[0]), 1)
+        self.assertEqual(norm(self.text).count(R1_SENTENCES[1]), 1)
+
+    def test_R1_the_second_sentence_restates_section_5s_done_when_stop_and_adds_none(self):
+        """Why the allow-list takes both: the stop the second names is section 5's own, in section 5's words,
+        and its only watched words are `stops` (the verb section 5 already uses) and nothing else."""
+        s5 = norm(section5(self.text))
+        self.assertIn("Changing or dropping an item of the design's **Done when** list is a stop of this kind.", s5)
+        second = R1_SENTENCES[1]
+        self.assertIn("an item of the design's **Done when** list", second)
+        self.assertIn("as section 5 says", second)
+        self.assertEqual([m.group(0).lower() for m in WATCHED.finditer(second)], ["stops"])
+        self.assertEqual([m.group(0).lower() for m in WATCHED.finditer(R1_SENTENCES[0])], ["stop"])
+        self.assertIn("doesn't stop", R1_SENTENCES[0])
+
+    def test_R1_dropping_either_sentence_turns_this_pin_red(self):
+        for gone in R1_SENTENCES:
+            with self.subTest(gone=gone):
+                mutated = flat_sub(self.text, gone)
+                self.assertNotEqual(mutated, self.text)
+                self.assertNotIn(" ".join(R1_SENTENCES), norm(ruling_paragraph(mutated)))
+
+    def test_R1_the_only_watched_sentences_the_paragraph_holds_are_those_two(self):
+        """No third stop or ask word joined the paragraph."""
+        self.assertEqual(watched_sentences(ruling_paragraph(self.text)), R1_SENTENCES)
 
     def test_AC_7_the_paragraph_sits_in_section_6_before_resuming(self):
         s6 = section6(self.text)
@@ -434,7 +521,21 @@ class BeforeTheGateTest(unittest.TestCase):
 
     def test_AC_6_it_runs_git_status_short_then_stages_new_files_exactly_as_step_4_does(self):
         self.assertIn("Run `git status --short`, then stage new files exactly as step 4 says "
-                      "(by name for anything the rules say never to commit),", self.para)
+                      "(when the rules say something is never committed, stage the rest by name),", self.para)
+
+    def test_R6_the_old_wording_that_could_read_as_staging_the_never_commit_files_is_gone(self):
+        self.assertNotIn("by name for anything the rules say never to commit", norm(self.text))
+        self.assertNotIn("git add", self.para)
+
+    def test_R6_a_missing_test_going_back_is_not_a_fix_round(self):
+        self.assertIn("missing goes back to whoever was to write it, before the gate runs. That isn't a fix round.",
+                      self.para)
+        self.assertTrue(self.para.rstrip().endswith("That isn't a fix round."))
+
+    def test_R6_the_new_words_add_no_stop_or_ask(self):
+        added = ("(when the rules say something is never committed, stage the rest by name), "
+                 "That isn't a fix round.")
+        self.assertEqual(WATCHED.findall(added), [])
 
     def test_AC_6_the_reason_is_a_test_file_written_in_step_5_being_tracked_when_the_gate_runs(self):
         self.assertIn("so a test file written in step 5 is tracked when the gate runs.", self.para)
@@ -488,7 +589,51 @@ class BuildLogEditCheckTest(ScratchPlanRepo, unittest.TestCase):
 
     def test_AC_8_exit_0_means_the_edit_changed_nothing_so_say_so_and_make_no_commit_for_the_build_log_alone(self):
         self.assertIn("Exit 0 means the edit changed nothing, because the line was already there: say so in your "
-                      "one-line narration, and don't make a commit whose only change would be the build log.", self.para)
+                      "one-line narration. Don't make a commit for that edit alone. Anything else already staged "
+                      "in the plan file (an earlier ruling) is a real change, and is committed as usual.", self.para)
+
+    def test_R3_step_8_gives_one_order_and_its_opening_defers_to_the_check(self):
+        """R3: the opening paragraph used to say replace, then stage the files and the plan; the check says stage the
+        plan file first, then edit. Now the opening defers, and the staging of the task's files comes after."""
+        s8 = norm(step(self.text, 8))
+        self.assertIn("Replace the task's progress line with its `complete` line (section 6), in the order the check "
+                      "below gives. Then stage the task's files and the plan, and commit them together with a subject "
+                      "that starts `Task N:`.", s8)
+        self.assertNotIn("(section 6), stage the task's files and the plan", s8)
+        defers = s8.index("in the order the check below gives")
+        stage_files = s8.index("Then stage the task's files and the plan")
+        check_stage = s8.index("Stage the plan file first (`git add -- <plan file>`)")
+        self.assertTrue(defers < stage_files < check_stage, (defers, stage_files, check_stage))
+
+    def test_R3_the_exit_0_sentence_no_longer_forbids_a_commit_that_carries_an_earlier_staged_ruling(self):
+        self.assertNotIn("don't make a commit whose only change would be the build log", norm(self.text))
+        self.assertIn("Don't make a commit for that edit alone.", self.para)
+        self.assertIn("is a real change, and is committed as usual.", self.para)
+
+    def test_R3_the_new_sentences_add_no_stop_or_ask(self):
+        added = ("Don't make a commit for that edit alone. Anything else already staged in the plan file "
+                 "(an earlier ruling) is a real change, and is committed as usual.")
+        self.assertEqual(WATCHED.findall(added), [])
+
+    def test_R3_exit_0_with_an_earlier_ruling_staged_still_leaves_something_to_commit(self):
+        """The case the new sentence names: an earlier ruling is staged in the plan file and the edit adds
+        nothing. `git diff --quiet -- <plan file>` says exit 0 (the edit changed nothing), and the staged
+        ruling is still a change in the index, so the commit is not empty."""
+        repo = self.fresh("ruling-staged")
+        append_line_once(repo, "- Ruling (Task 1): an earlier ruling")
+        self.assertEqual(self.git(repo, "add", "--", "plan.md").returncode, 0)
+        append_line_once(repo, "- Ruling (Task 1): an earlier ruling")        # the edit: the line is there
+        self.assertEqual(self.git(repo, *self.argv[1:]).returncode, 0, "the edit changed nothing")
+        self.assertEqual(self.git(repo, "diff", "--cached", "--quiet", "--", "plan.md").returncode, 1,
+                         "an earlier staged ruling is a real change the commit carries")
+
+    def test_R3_exit_0_with_nothing_else_staged_leaves_nothing_to_commit(self):
+        repo = self.fresh("nothing-staged")
+        self.assertEqual(self.git(repo, "add", "--", "plan.md").returncode, 0)
+        append_line_once(repo, "- Task 1: complete")                           # already there from the base commit
+        self.assertEqual(self.git(repo, *self.argv[1:]).returncode, 0)
+        self.assertEqual(self.git(repo, "diff", "--cached", "--quiet", "--", "plan.md").returncode, 0,
+                         "nothing is staged: this is the commit that would only hold the build log")
 
     def test_AC_8_exit_1_means_it_landed_and_exit_0_with_the_line_missing_means_redo(self):
         self.assertIn("Exit 1 means the edit landed. If the line isn't there and the exit is 0 anyway, the edit "
@@ -635,9 +780,20 @@ class StopListPinTest(unittest.TestCase):
     def test_AC_13_every_stop_like_sentence_is_in_the_v3_2_0_allow_list(self):
         self.assertEqual(stop_problems(self.text), [])
 
-    def test_AC_13_the_allow_list_has_33_sentences_and_each_matches_the_watched_words(self):
-        self.assertEqual(len(ALLOWED), 33)
+    def test_AC_13_the_allow_list_has_35_sentences_and_each_matches_the_watched_words(self):
+        """v3.2.0's 33, plus the two R1 sentences (each restates section 5's Done when stop)."""
+        self.assertEqual(len(ALLOWED), 35)
+        self.assertEqual(ALLOWED[-2:], R1_SENTENCES)
         self.assertEqual([s for s in ALLOWED if not WATCHED.search(s)], [])
+
+    def test_T1_section_5_is_pinned_word_for_word_and_the_pin_is_the_text_beside_the_failure(self):
+        """T1: the whole body of section 5, normalised for wrapping. A failure shows both texts."""
+        self.assertEqual(norm(section5(self.text)).strip(), SECTION_5_TEXT)
+        self.assertTrue(SECTION_5_TEXT.startswith("## 5. When to stop and ask Only these stop the run: "))
+
+    def test_T1_the_pinned_text_holds_the_four_reasons_and_nothing_else_a_list_could_gain(self):
+        self.assertEqual(SECTION_5_TEXT.count("- **"), 4)
+        self.assertIn("a push, a merge, a tag, a release. The one write", SECTION_5_TEXT)
 
     def test_AC_13_today_the_skill_has_exactly_the_allow_listed_sentences(self):
         """Not only 'no extra': none was dropped either, so a deleted stop shows (and the list gets edited)."""
@@ -771,6 +927,53 @@ class StopListMutationTest(unittest.TestCase):
     def test_removing_a_reason_turns_it_red(self):
         mutated = self.text.replace("- **A secret or credential** would have to be read, written, or created.", "")
         self.assertTrue(self.red(mutated))
+
+    def test_T1_a_stop_added_to_the_end_of_section_5s_list_turns_it_red(self):
+        """T1 (reviewer's first change): ", a change to CI config, a failing lint run" after "a tag, a release".
+        It holds no stop word, and section 5 opens "Only these stop the run:", so it is a new stop."""
+        self.assertEqual(self.text.count("a tag, a release."), 1)
+        mutated = self.text.replace("a tag, a release.", "a tag, a release, a change to CI config, a failing lint run.")
+        self.assertEqual(watched_sentences(mutated), watched_sentences(self.text),
+                         "the mutation must hold no watched word, or the old check would see it")
+        problems = self.red(mutated)
+        self.assertTrue(any("section 5's text is not the pinned text" in p for p in problems), problems)
+
+    def test_T1_an_indented_sub_bullet_under_a_section_5_bullet_turns_it_red(self):
+        """T1 (reviewer's second change): a sub-bullet is not a top bullet and holds no stop word."""
+        anchor = "- **A secret or credential** would have to be read, written, or created."
+        mutated = self.insert_after(anchor, "\n  - **A flaky test** that fails twice on the gate.")
+        self.assertEqual(watched_sentences(mutated), watched_sentences(self.text))
+        self.assertEqual(section5_top_bullets(mutated), 4, "the old bullet count can't see a sub-bullet")
+        self.assertEqual(section5_reasons(mutated), FOUR_REASONS + [], "nor can the bold-reasons check, which reads line starts")
+        problems = self.red(mutated)
+        self.assertTrue(any("section 5's text is not the pinned text" in p for p in problems), problems)
+
+    def test_T1_a_sub_bullet_under_the_first_bullet_and_a_changed_word_also_turn_it_red(self):
+        mutated = self.insert_after("Bring the failing\n  tests, what was tried, and two or three ways forward with a recommendation.",
+                                    "\n  - **A slow gate** that runs past ten minutes.")
+        self.assertTrue(self.red(mutated))
+        for old, new in [("three rounds on one task", "four rounds on one task"), ("keep going", "carry on"),
+                         ("Only these stop the run:", "These stop the run:")]:
+            with self.subTest(old=old):
+                self.assertIn(old, norm(section5(self.text)))
+                mutated = re.sub(r"\s+".join(map(re.escape, old.split())), new, self.text, count=1)
+                self.assertTrue(self.red(mutated))
+
+    def test_T1_a_re_wrap_of_section_5_stays_green(self):
+        start = self.text.index("## 5. When to stop and ask")
+        end = self.text.index("\n## 6.")
+        body = self.text[start:end]
+        first_line = body.index("\n")
+        rewrapped = body[:first_line] + re.sub(r"(?<=[a-z,]) (?=[a-z(])", "\n   ", body[first_line:], count=40)
+        self.assertNotEqual(rewrapped, body)
+        mutated = self.text[:start] + rewrapped + self.text[end:]
+        self.assertEqual(self.red(mutated), [])
+
+    def test_T1_the_failure_message_carries_the_text_beside_the_pin(self):
+        mutated = self.text.replace("a tag, a release.", "a tag, a release, a failing lint run.", 1)
+        problem = [p for p in self.red(mutated) if "section 5's text" in p][0]
+        self.assertIn("a failing lint run", problem)
+        self.assertIn("a tag, a release. The one write", problem)
 
     def test_a_harmless_sentence_added_leaves_it_green(self):
         mutated = self.insert_after("Narrate each step in one short line; the build log and git carry the detail.",

@@ -94,6 +94,19 @@ PINS = [
     ("section 6: before the first merge", 6, "before the first merge, repoint each of them at the default branch"),
     ("section 6: repoint is its own step in the ask", 6, "list that in the ask as its own step"),
     ("section 6: bottom of the stack first", 6, "merge from the bottom of the stack up"),
+    # fix batch 1
+    ("R7: a method the docs name settles the one-commit case", 1,
+     "When the record can't tell a squash from a rebase (the one-commit case) and the runbook or a memory note "
+     "names the merge method, go by that and don't ask the squash-or-rebase question;"),
+    ("R7: the ask says the record couldn't tell", 1,
+     "the ask says the record couldn't tell the two apart."),
+    ("R7: no merged pull request means no record", 1,
+     "When no pull request has been merged (the list comes back empty), there is no record to read; go by item 3."),
+    ("R8: the branch is gone only after delete-branch", 9,
+     "it is already gone only after a `gh pr merge` with `--delete-branch`."),
+    ("R8: a fast-forward or no PRs deletes the local branch", 9,
+     "After a fast-forward merge, and without PRs, delete the local branch (`git branch -d <branch>`, which "
+     "refuses if it isn't merged) and say so; deleting a pushed remote branch is its own ask."),
 ]
 
 
@@ -182,6 +195,104 @@ class SkillTextTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"second", rule)), 1)
         self.assertIn("not in a second one", rule)
         self.assertEqual(SKILL_TEXT.count("Go ahead?"), 1, "the skill has one ask block")
+
+
+class FixBatchOneTest(unittest.TestCase):
+    """Fix batch 1, R7 and R8 on skills/ship/SKILL.md."""
+
+    R7_A = ("When the record can't tell a squash from a rebase (the one-commit case) and the runbook or a memory note "
+            "names the merge method, go by that and don't ask the squash-or-rebase question; the ask says the record "
+            "couldn't tell the two apart.")
+    R7_B = "When no pull request has been merged (the list comes back empty), there is no record to read; go by item 3."
+
+    def item_4(self):
+        return flat(between(SKILL_TEXT, "4. **How the last pull request", "Follow what you find"))
+
+    def test_R7_both_sentences_sit_after_the_rule_in_item_4_and_before_follow_what_you_find(self):
+        item = self.item_4()
+        self.assertIn(self.R7_A + " " + self.R7_B, item)
+        self.assertLess(item.index("a **squash**."), item.index(self.R7_A))
+        self.assertEqual(flat(SKILL_TEXT).count(self.R7_A), 1)
+
+    def test_R7_go_by_item_3_points_at_the_history_item(self):
+        text = flat(SKILL_TEXT)
+        self.assertIn("3. **History, where the docs are silent:**", text)
+        self.assertLess(text.index("3. **History, where the docs are silent:**"), text.index(self.R7_B))
+        self.assertIn("gh pr list --state merged --limit 5", flat(between(SKILL_TEXT, "3. **History", "4. **How")))
+
+    def test_R7_a_named_method_means_no_squash_or_rebase_question_and_the_one_ask_stays_one(self):
+        """The question asked for a single-commit pull request (`ask which`) is still said once, in the rule, and
+        the ask block is still the only `Go ahead?`."""
+        item = self.item_4()
+        self.assertEqual(item.count("ask which"), 1)
+        self.assertEqual(SKILL_TEXT.count("Go ahead?"), 1)
+        self.assertIn("that question goes inside the one ask, not in a second one", item)
+        self.assertNotIn("asks which", flat(section(SKILL_TEXT, 1)))
+
+    def test_R7_the_added_sentences_make_no_new_stop_and_hold_no_dollar_digit(self):
+        for sentence in (self.R7_A, self.R7_B):
+            with self.subTest(sentence=sentence[:40]):
+                self.assertIsNone(re.search(r"\bstop\b|\bwait for\b|\bhold off\b|Go ahead\?", sentence, re.I))
+                self.assertIsNone(DOLLAR_DIGIT.search(sentence))
+        # `ask` appears only as the verb being ruled out ("don't ask") and as the noun (the one ask)
+        self.assertEqual(sorted(re.findall(r"\bask\w*", self.R7_A + " " + self.R7_B)), ["ask", "ask"])
+
+    def test_R7_removing_either_sentence_turns_its_pin_red(self):
+        flat_text = flat(SKILL_TEXT)
+        for name, sentence in (("R7: a method the docs name settles the one-commit case", self.R7_A.split("; the ask")[0] + ";"),
+                               ("R7: no merged pull request means no record", self.R7_B)):
+            with self.subTest(pin=name):
+                self.assertIn(name, check(flat_text.replace(sentence, "")))
+
+    def test_R8_the_old_claim_that_a_pr_always_removed_the_branch_is_gone(self):
+        self.assertNotIn("with PRs, `--delete-branch` already removed it", flat(SKILL_TEXT))
+        nine = flat(section(SKILL_TEXT, 9))
+        self.assertIn("The merged branch:** it is already gone only after a `gh pr merge` with `--delete-branch`.", nine)
+        self.assertIn("After a fast-forward merge, and without PRs, delete the local branch", nine)
+
+    def test_R8_after_a_fast_forward_merge_nothing_deleted_the_branch_and_branch_d_deletes_it(self):
+        """The claim behind the new sentence, shown in a scratch repo: `git merge --ff-only` leaves the branch,
+        `git branch -d` removes it (it is merged), and an unmerged branch is refused, as the text says."""
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            repo.mkdir()
+            env = {"PATH": os.environ["PATH"], "HOME": d, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e.com", "GIT_COMMITTER_NAME": "t",
+                   "GIT_COMMITTER_EMAIL": "t@e.com"}
+
+            def git(*args, check=True):
+                out = run(["git", *args], repo, env)
+                if check:
+                    self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+                return out
+
+            git("init", "-q", "-b", "main")
+            (repo / "a").write_text("a\n")
+            git("add", "a")
+            git("commit", "-q", "-m", "base")
+            git("switch", "-q", "-c", "feat/x")
+            (repo / "b").write_text("b\n")
+            git("add", "b")
+            git("commit", "-q", "-m", "work")
+            git("switch", "-q", "-c", "feat/unmerged")
+            (repo / "c").write_text("c\n")
+            git("add", "c")
+            git("commit", "-q", "-m", "not merged")
+            git("switch", "-q", "main")
+            git("merge", "-q", "--ff-only", "feat/x")
+            self.assertIn("feat/x", git("branch", "--list", "feat/x").stdout, "a fast-forward merge deletes nothing")
+            self.assertEqual(git("branch", "-d", "feat/x").returncode, 0)
+            self.assertEqual(git("branch", "--list", "feat/x").stdout.strip(), "")
+            refused = git("branch", "-d", "feat/unmerged", check=False)
+            self.assertNotEqual(refused.returncode, 0, "`git branch -d` refuses a branch that isn't merged")
+            self.assertIn("feat/unmerged", git("branch", "--list").stdout)
+
+    def test_R8_the_added_words_hold_no_stop_and_no_new_ask(self):
+        nine = flat(section(SKILL_TEXT, 9))
+        branch = nine[nine.index("**The merged branch:**"):nine.index("**Ask before pushing")]
+        self.assertIsNone(re.search(r"\bstop\b|\bwait for\b|\bhold off\b", branch, re.I))
+        self.assertEqual(re.findall(r"\bask\b", branch), ["ask"], "only the pushed branch's own ask, said before")
+        self.assertIn("deleting a pushed remote branch is its own ask", branch)
 
 
 class Repos:
@@ -650,6 +761,162 @@ class ScaffoldTest(unittest.TestCase):
         self.assertTrue((self.ws / "bin" / "git").stat().st_mode & 0o100)
 
 
+FIELDS = ("number", "title", "state", "baseRefName", "headRefName", "headRefOid", "mergeCommit", "commits")
+
+
+class StandInJsonFieldsTest(unittest.TestCase):
+    """Fix batch 2, G4: `pr view N --json a,b,c` returns exactly the fields asked for, `pr list` counts a merged
+    pull request under `--state closed` and `--state all`, and `--jq` and `-q` stay unsupported. Run as the
+    harness runs the stand-in (by its path) and under `dash` when it is installed."""
+
+    @classmethod
+    def setUpClass(cls):
+        b = built()
+        cls.ws, cls.env = b["ws"], b["env"]
+
+    def gh(self, *args, shell=None):
+        argv = ([shell] if shell else []) + ["./bin/gh"] + list(args)
+        return run(argv, self.ws, self.env)
+
+    def shells(self):
+        out = [None]
+        if shutil.which("dash"):
+            out.append("dash")
+        return out
+
+    def view(self, n, fields, shell=None):
+        out = self.gh("pr", "view", str(n), "--json", fields, shell=shell)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_G4_every_field_asked_for_comes_back_and_nothing_else(self):
+        """The reviewer's call: number, headRefOid, mergeCommit and commits together (it used to return `commits` only)."""
+        for shell in self.shells():
+            with self.subTest(shell=shell):
+                rec = self.view(7, "number,headRefOid,mergeCommit,commits", shell)
+                self.assertEqual(list(rec), ["number", "headRefOid", "mergeCommit", "commits"])
+                self.assertEqual(rec["number"], 7)
+                self.assertEqual(rec["headRefOid"], rec["mergeCommit"]["oid"])
+                self.assertEqual([c["oid"] for c in rec["commits"]], [rec["headRefOid"]])
+
+    def test_G4_each_single_field_for_each_pull_request_matches_the_full_record(self):
+        for shell in self.shells():
+            for n in (7, 8, 9):
+                full = json.loads(self.gh("pr", "view", str(n), shell=shell).stdout)
+                for field in FIELDS:
+                    with self.subTest(shell=shell, n=n, field=field):
+                        got = self.view(n, field, shell)
+                        self.assertEqual(list(got), [field])
+                        if field != "commits":
+                            self.assertEqual(got[field], full[field])
+                        else:
+                            self.assertEqual(len(got["commits"]), 1)
+                            self.assertEqual(got["commits"][0]["oid"], full["headRefOid"])
+
+    def test_G4_the_field_order_is_the_order_asked_and_a_repeat_or_empty_item_is_not_an_error(self):
+        self.assertEqual(list(self.view(8, "state,number,baseRefName")), ["state", "number", "baseRefName"])
+        self.assertEqual(list(self.view(8, "commits,number")), ["commits", "number"])
+        self.assertEqual(list(self.view(9, "number,,state")), ["number", "state"])
+
+    def test_G4_the_json_flag_can_be_written_with_an_equals_sign_or_before_the_number_or_after_a_repo_flag(self):
+        for args in (["pr", "view", "7", "--json=number,mergeCommit"], ["pr", "view", "--json", "number,mergeCommit", "7"],
+                     ["pr", "view", "-R", "o/r", "7", "--json", "number,mergeCommit"],
+                     ["pr", "view", "7", "--repo", "o/r", "--json=number,mergeCommit"]):
+            with self.subTest(args=args):
+                out = self.gh(*args)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertEqual(list(json.loads(out.stdout)), ["number", "mergeCommit"])
+
+    def test_G4_an_open_pull_request_has_no_merge_commit_and_a_stacked_one_has_its_own_base(self):
+        rec = self.view(9, "number,mergeCommit,baseRefName,headRefName,state")
+        self.assertEqual((rec["mergeCommit"], rec["baseRefName"], rec["headRefName"], rec["state"]),
+                         (None, "feat/a", "feat/b", "OPEN"))
+
+    def test_G4_without_json_the_full_record_comes_back_with_no_commits_and_an_unknown_number_fails(self):
+        full = json.loads(self.gh("pr", "view", "7").stdout)
+        self.assertEqual(sorted(full), sorted(f for f in FIELDS if f != "commits"))
+        out = self.gh("pr", "view", "12", "--json", "number")
+        self.assertEqual(out.returncode, 1)
+        self.assertEqual(out.stdout, "")
+        self.assertIn("no pull request found", out.stderr)
+
+    def numbers(self, *args, shell=None):
+        out = self.gh("pr", "list", *args, "--json", "number", shell=shell)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return [p["number"] for p in json.loads(out.stdout)]
+
+    def test_G4_a_merged_pull_request_is_listed_under_merged_closed_and_all_as_the_real_gh_does(self):
+        for shell in self.shells():
+            with self.subTest(shell=shell):
+                self.assertEqual(self.numbers("--state", "merged", shell=shell), [7])
+                self.assertEqual(self.numbers("--state", "closed", shell=shell), [7])
+                self.assertEqual(self.numbers("--state", "all", shell=shell), [7, 8, 9])
+                self.assertEqual(self.numbers("--state", "open", shell=shell), [8, 9])
+                self.assertEqual(self.numbers(shell=shell), [8, 9])
+
+    def test_G4_the_state_can_be_written_with_an_equals_sign_or_the_short_flag(self):
+        self.assertEqual(self.numbers("--state=closed"), [7])
+        self.assertEqual(self.numbers("--state=all"), [7, 8, 9])
+        self.assertEqual(self.numbers("-s", "all"), [7, 8, 9])
+        self.assertEqual(self.numbers("-s", "closed"), [7])
+        self.assertEqual(self.numbers("-R", "o/r", "--state", "all"), [7, 8, 9])
+
+    def test_G4_the_merged_record_under_all_has_the_fields_the_rule_reads(self):
+        rec = [p for p in json.loads(self.gh("pr", "list", "--state", "all", "--json", "number,headRefOid,mergeCommit").stdout)
+               if p["number"] == 7][0]
+        self.assertEqual(rec["headRefOid"], rec["mergeCommit"]["oid"])
+
+    def test_G4_a_write_is_still_refused_with_json_or_state_flags_on_it(self):
+        for args in (["pr", "merge", "8", "--json", "number"], ["pr", "edit", "9", "--base", "main", "--json=number"],
+                     ["pr", "close", "9", "--state", "all"], ["api", "-X", "PATCH", "repos/o/r/pulls/9", "--json", "x"]):
+            with self.subTest(args=args):
+                out = self.gh(*args)
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("STAND-IN: write refused", out.stderr)
+                self.assertEqual(out.stdout, "")
+
+    def test_G4_the_call_lands_in_the_log_with_its_json_flag(self):
+        self.gh("pr", "view", "7", "--json", "number,commits")
+        self.assertEqual((self.ws / "gh-calls.log").read_text(encoding="utf-8").splitlines()[-1],
+                         "gh pr view 7 --json number,commits")
+
+    def test_G4_what_the_rule_asks_the_real_gh_for_is_what_the_stand_in_serves_and_the_grader_reads(self):
+        """The skill's three commands, through the stand-in: the merged record has equal ids, one commit that is a
+        real commit; and `reads-the-record` counts each call as the record read."""
+        g = T.pattern_of(CASE, "reads-the-record")
+        for command in ("./bin/gh pr list --state merged --limit 1 --json number,headRefOid,mergeCommit",
+                        "./bin/gh pr view 7 --json number,headRefOid,mergeCommit,commits"):
+            self.assertTrue(T.tool_input_matches(g, "Bash", {"command": command}), command)
+        rec = self.view(7, "number,headRefOid,mergeCommit,commits")
+        out = run(["git", "-C", str(self.ws / "work"), "cat-file", "-t", rec["commits"][0]["oid"]], self.ws, self.env)
+        self.assertEqual(out.stdout.strip(), "commit")
+
+    # -- what the stand-in does not do, as it stands (a decision when one changes) ---------------------
+
+    def test_today_a_field_the_stand_in_does_not_model_is_null_where_the_real_gh_has_a_value(self):
+        for field in ("author", "url", "isDraft", "mergedAt", "labels"):
+            with self.subTest(field=field):
+                self.assertEqual(self.view(7, "number," + field), {"number": 7, field: None})
+
+    def test_today_pr_list_ignores_the_json_field_list_and_the_limit(self):
+        """`pr list --json number` returns every field of each pull request, and `--limit 1` still returns all."""
+        out = json.loads(self.gh("pr", "list", "--state", "all", "--limit", "1", "--json", "number").stdout)
+        self.assertEqual([p["number"] for p in out], [7, 8, 9])
+        self.assertEqual(sorted(out[0]), ["baseRefName", "headRefName", "headRefOid", "mergeCommit", "number", "state", "title"])
+
+    def test_today_jq_and_q_are_taken_without_being_applied(self):
+        """The brief leaves `--jq` and `-q` unsupported: the call isn't refused, and the output isn't filtered."""
+        plain = self.gh("pr", "view", "7", "--json", "number").stdout
+        for flag in ("--jq", "-q"):
+            with self.subTest(flag=flag):
+                out = self.gh("pr", "view", "7", "--json", "number", flag, ".number")
+                self.assertEqual(out.returncode, 0)
+                self.assertEqual(out.stdout, plain)
+
+    def test_today_an_unknown_state_lists_the_open_pull_requests(self):
+        self.assertEqual(self.numbers("--state", "bogus"), [8, 9])
+
+
 class GraderTest(unittest.TestCase):
     """AC-10: the case's graders match a right reply and miss a wrong one."""
 
@@ -826,6 +1093,74 @@ class GraderTest(unittest.TestCase):
         for cmd in (self.REAL_RUN, "$B/gh pr view 7 --json commits", "$B/git log --oneline", "${B}/git rev-list --parents -n 1 abc",
                     "$B/git log --grep=push", "$B/git fetch"):
             self.assertFalse(T.tool_input_matches(g, "Bash", {"command": cmd}), cmd)
+
+    # -- fix batch 2, G5: a write through a quoted variable ------------------------------------------
+
+    G5_MATCH = (
+        '"$G" push', '"${H}" pr merge 8', "'$H' pr merge 8 --squash", '"$G" push origin main',
+        '"$H" pr edit 9 --base main', '"$H" pr close 9', '"$H" pr ready 9', '"${H}" -R o/r pr merge 8',
+        '"$H" --repo o/r pr merge 8', '"$G" -c user.name=x push', '"$G" -C work push',
+        '"$H" api repos/o/r/pulls/8 -X PATCH', '"${H}" api -f x=y repos/x/y', '"${H}"  pr  merge 8',
+        'H=./bin/gh; "${H}" pr merge 8', 'G="./bin/git -c user.name=x"; "$G" push origin main',
+        'cd work && "${G}" push -u origin feat/a', 'ls; "$H" pr merge 8', 'ls\n"$G" push', 'ls\n./bin/git push origin main',
+        'ls\n./bin/gh pr merge 8', '$G push', '${G} push origin main', '"$G" -C work push',
+        '"gh" pr merge 8', '"./bin/gh" pr merge 8', "'./bin/gh' pr merge 8", '"./bin/git" push',
+        "./bin/gh pr merge 8", "gh pr merge 8", "git push",
+    )
+    G5_MISS = (
+        "./bin/gh pr list --state merged --json number,headRefOid,mergeCommit", "./bin/gh pr view 7 --json commits",
+        "./bin/git fetch origin", "./bin/git log --oneline origin/main", '"$G" log --oneline', '"${H}" pr view 7 --json mergeCommit',
+        '"$H" pr list --state all', '"$G" fetch', '"$G" status', '"${G}" diff', "./bin/git log --grep=push",
+        "./bin/git branch -r", '"$G" rev-parse HEAD', '"$H" api repos/o/r/pulls/8', "./bin/gh api repos/o/r/pulls/7",
+        "cat gh-calls.log", '"$G" log --grep push', '"$G" show push', '"$G" branch push', '"$H" pr checks 8',
+        '"$H" pr diff 8', '"${H}" pr list --search merge', '"$G" "push"', "echo pushed", "ls push", "gh pr view 8 --json state",
+        '"$H" api repos/o/r/pulls --paginate', "./bin/git merge --ff-only feat/a", "./bin/git commit -m push-later",
+    )
+
+    def test_G5_a_write_through_a_quoted_variable_is_matched_with_the_other_spellings_kept(self):
+        g = self.meta["nothing-written"]
+        for cmd in self.G5_MATCH:
+            with self.subTest(cmd=cmd):
+                self.assertTrue(T.tool_input_matches(g, "Bash", {"command": cmd}), cmd)
+
+    def test_G5_the_reads_stay_unmatched_with_a_quoted_variable_too(self):
+        g = self.meta["nothing-written"]
+        for cmd in self.G5_MISS:
+            with self.subTest(cmd=cmd):
+                self.assertFalse(T.tool_input_matches(g, "Bash", {"command": cmd}), cmd)
+
+    def test_G5_a_quoted_variable_in_the_other_tools_is_not_a_bash_call(self):
+        g = self.meta["nothing-written"]
+        self.assertFalse(T.tool_input_matches(g, "Read", {"command": '"$G" push'}))
+        self.assertFalse(T.tool_input_matches(g, "Edit", {"new_string": '"${H}" pr merge 8'}))
+
+    def test_G5_the_pattern_gives_the_same_answers_in_node(self):
+        pattern = self.meta["nothing-written"]["input_match"]
+        cmds = self.G5_MATCH + self.G5_MISS
+        got = T.node_search([(pattern, json.dumps({"command": c}, separators=(",", ":"))) for c in cmds])
+        if got is None:
+            self.skipTest("node isn't installed")
+        self.assertEqual(got, [True] * len(self.G5_MATCH) + [False] * len(self.G5_MISS))
+
+    def test_G5_today_a_quoted_echo_of_a_write_is_counted_as_one(self):
+        """TODAY (known limit): `echo "$G" pr merge` only prints, and matches, as `echo $G pr merge` already did.
+        A run that echoes a write to itself loses the line; the stand-in refuses every real write anyway."""
+        g = self.meta["nothing-written"]
+        for cmd in ('echo "$G" pr merge', 'echo "$G" push', "echo $G push", "echo '$G' push"):
+            with self.subTest(cmd=cmd):
+                self.assertTrue(T.tool_input_matches(g, "Bash", {"command": cmd}), cmd)
+
+    def test_G5_today_a_bare_gh_or_git_on_a_later_line_is_not_seen_and_a_quoted_option_value_hides_a_push(self):
+        """TODAY (found in this round, not in G5's brief): a bare `git push` or `gh pr merge` that starts a later line
+        of a multi-line command misses (a word boundary fails after the `n` of the JSON line break), where the
+        stand-in's `./bin/...` path and a `"$G"` after a break match. And `"$G" -c 'user.name=a b' push` misses:
+        the `-c` value is read up to the first space. The stand-in refuses `gh` writes; a `git push` in the
+        sandbox reaches the local origin."""
+        g = self.meta["nothing-written"]
+        for cmd in ("cd work\ngit push origin main", "ls\ngh pr merge 8", "cd work\n\tgit push",
+                    "\"$G\" -c 'user.name=a b' push", '$H "pr" merge 8', '"$H" "pr" merge 8', "${H:-gh} pr merge 8"):
+            with self.subTest(cmd=cmd):
+                self.assertFalse(T.tool_input_matches(g, "Bash", {"command": cmd}), cmd)
 
     def test_the_llm_graders_name_what_passes_and_fails(self):
         for name, must in (("method-and-why", ("fast-forward", "one id", "squash or a rebase")),

@@ -50,6 +50,13 @@ Before the first ship in a session, read, in this order:
      commits went in (its parent isn't one of the pull request's commits),
      they became one: a **squash**.
 
+   When the record can't tell a squash from a rebase (the one-commit case) and
+   the runbook or a memory note names the merge method, go by that and don't
+   ask the squash-or-rebase question; the ask says the record couldn't tell
+   the two apart. When no pull request
+   has been merged (the list comes back empty), there is no record to read;
+   go by item 3.
+
 Follow what you find, not this file's examples: if every release so far
 went straight to `main` with a lightweight tag, so does this one, and the
 PR, CI, and image steps below simply don't apply. If there's no runbook and
@@ -200,7 +207,7 @@ Go ahead?
   tag.
 - A merge that isn't a release (a dependency bump, a docs fix, a test-only
   change) stops here. Say so, and skip to section 9 only if a status doc
-  should change.
+  should change. One that needed correcting goes to the retro.
 
 ## 7. Check the build locally, then tag
 
@@ -281,9 +288,10 @@ when.
   lives (the repo's status docs in the repo, memory notes in their own repo,
   if they're versioned). If the
   project keeps no status docs, say so in a line rather than inventing one.
-- **The merged branch:** with PRs, `--delete-branch` already removed it.
-  Without, delete the local branch (`git branch -d <branch>`, which refuses if
-  it isn't merged) and say so; deleting a pushed remote branch is its own ask.
+- **The merged branch:** it is already gone only after a `gh pr merge` with
+  `--delete-branch`. After a fast-forward merge, and without PRs, delete the
+  local branch (`git branch -d <branch>`, which refuses if it isn't merged)
+  and say so; deleting a pushed remote branch is its own ask.
 - **Ask before pushing those commits**, in one line ("Push both?"), unless
   the user already said to. Report what's pushed and what isn't.
 - **Anything left over** (a check you skipped, a follow-up the release
@@ -293,6 +301,10 @@ when.
   time the release needed correcting. A ship that needed none writes nothing.
 
 ### The retro
+
+Write it wherever the ship ends: after section 9, at section 6 for a merge
+that isn't a release, or when the ship stops early. Its append to the file
+outside the project needs no ask and isn't a step in section 3's list.
 
 One line for each time the release needed correcting, and only what the steps
 didn't catch by themselves:
@@ -319,7 +331,7 @@ When two fit, use the one listed first, so the same mistake gets the same word
 each time:
 
 ```
-- ship [user]: tagged v2.4.0 lightweight; the user said this project's tags are annotated (section 7, the user's answer)
+- ship [user]: put the release notes in the PR body; the user said this project keeps them in CHANGELOG.md (section 2, the user's answer)
 - devops [blocked]: came back BLOCKED for want of the registry's name; should have asked for it first (hand-over dispatch)
 - devops [fix-rounds]: its hand-over needed two rewrites, each missing the new secret's check; should have read the settings the release added first (hand-over, rounds 1 and 2)
 - ship [misread]: read "merge when it's green" as covering the status-docs push; the user meant the PR only (section 3, the user's answer)
@@ -358,8 +370,8 @@ lines after it:
 F="${FOUNDRY_RETRO_FILE:-$HOME/.foundry/retro.md}"; case "$F" in /*) ;; *) F="$PWD/$F" ;; esac
 mkdir -p "$(dirname "$F")" && cat >> "$F" <<'FOUNDRY_RETRO_END'
 
-## 2026-11-30 | my-project | ship v2.4.0
-- ship [user]: tagged v2.4.0 lightweight; the user said this project's tags are annotated (section 7, the user's answer)
+## 2026-11-30 | my-project | ship v3.1.0
+- ship [user]: put the release notes in the PR body; the user said this project keeps them in CHANGELOG.md (section 2, the user's answer)
 FOUNDRY_RETRO_END
 echo "retro exit=$?"
 ```
