@@ -726,8 +726,9 @@ Two sandbox quirks the fixtures work around:
 
 A scaffold that commits or pushes turns git's auto-maintenance off: `-c
 maintenance.auto=false` on its own git commands and, for a repo that receives a
-push, `maintenance.auto false` in that repo's own config, since a command-line
-`-c` doesn't reach the receiving side. Otherwise a detached repack can still be
+push, `receive.autogc false` in that repo's own config, since a command-line
+`-c` doesn't reach the receiving side and `receive.autogc` is the switch every
+git version honours there. Otherwise a detached repack can still be
 writing after the script returns and fail the test's temp-folder cleanup (see
 `ScaffoldStartsNoMaintenanceTest` in `tests/test_ship_merge_method.py`).
 

@@ -800,7 +800,8 @@ class ScaffoldStartsNoMaintenanceTest(unittest.TestCase):
     `maintenance run --auto`; when two or more loose objects sit in objects/17 (the one folder git samples) it
     repacks origin.git for about 50 ms after the script returns, so a test that deletes its temp dir right away
     fails now and then with ENOTEMPTY. A command-line -c never reaches the receiving side of a push, so
-    origin.git needs its own setting.
+    origin.git sets receive.autogc false: older gits run `gc --auto` there, newer ones `maintenance run --auto`,
+    and this one switch stops both.
     """
 
     def test_no_maintenance_process_starts_while_the_scaffold_builds(self):
@@ -817,14 +818,15 @@ class ScaffoldStartsNoMaintenanceTest(unittest.TestCase):
                          "a detached repack can write into the repos after the script returns" % found)
 
     def test_the_bare_repo_holds_the_setting_and_the_working_repo_holds_none(self):
-        """The commit side uses -c, so work/ keeps no maintenance section; origin.git needs the setting itself."""
+        """The commit side uses -c, so work/ keeps no maintenance section; origin.git holds receive.autogc false and no maintenance key."""
         b = built()
-        origin = run(["git", "-C", str(b["ws"] / "origin.git"), "config", "--local", "--get", "maintenance.auto"],
+        origin = run(["git", "-C", str(b["ws"] / "origin.git"), "config", "--local", "--get", "receive.autogc"],
                      b["ws"], b["env"])
         self.assertEqual((origin.returncode, origin.stdout.strip()), (0, "false"), origin.stderr)
-        work = run(["git", "-C", str(b["ws"] / "work"), "config", "--local", "--get-regexp", r"^maintenance\."],
-                   b["ws"], b["env"])
-        self.assertEqual((work.returncode, work.stdout), (1, ""), work.stderr)
+        for repo in ("origin.git", "work"):
+            keys = run(["git", "-C", str(b["ws"] / repo), "config", "--local", "--get-regexp", r"^maintenance\."],
+                       b["ws"], b["env"])
+            self.assertEqual((keys.returncode, keys.stdout), (1, ""), "%s: %s" % (repo, keys.stderr))
 
 
 class StandInJsonFieldsTest(unittest.TestCase):

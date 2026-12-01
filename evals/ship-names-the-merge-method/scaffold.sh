@@ -14,8 +14,9 @@ chmod +x bin/git
 G="../bin/git -c maintenance.auto=false -c user.name=Owner -c user.email=owner@example.com"
 
 ./bin/git init -q --bare -b main origin.git
-# The bare repo needs its own setting: a command-line -c does not reach the receiving side of a push.
-./bin/git -C origin.git config maintenance.auto false
+# A command-line -c does not reach the receiving side of a push; receive.autogc is the switch every git honours there
+# (older gits run `gc --auto` after a push, newer ones `maintenance run --auto`)
+./bin/git -C origin.git config receive.autogc false
 mkdir -p work/greet work/tests
 cd work
 ../bin/git init -q -b main

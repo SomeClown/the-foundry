@@ -127,19 +127,21 @@ Design: `docs/design.md` section 7; plan and build log:
 
 `evals/ship-names-the-merge-method/scaffold.sh` now turns git's background
 maintenance off: `-c maintenance.auto=false` on its commits, and
-`maintenance.auto false` in `origin.git`'s own config right after the bare
+`receive.autogc false` in `origin.git`'s own config right after the bare
 init. Every commit and every push started a detached `git maintenance run
 --auto`, which does nothing unless two or more loose objects sit in
 `objects/17`; then it runs a real `git repack` that can still be writing into
 `origin.git/objects` after the script returns. At the final gate of the loader
 and clocks batch, `ScaffoldTest.test_every_scaffold_builds_with_exit_0` once
 failed with `OSError: [Errno 66] Directory not empty: 'objects'` while its temp
-folder was removed. The bare repo needs its own setting because git strips a
-command-line `-c` before it starts `receive-pack`, so the flag never reaches
-the receiving side of a local push. `ScaffoldStartsNoMaintenanceTest` in
-`tests/test_ship_merge_method.py` builds the scaffold under git's trace2 and
-fails if it starts `maintenance`, `gc`, `repack`, `pack-refs` or `prune`, or if
-the bare repo lacks the setting. Two sibling scaffolds have the same latent
+folder was removed. The bare repo needs its own setting because a command-line
+`-c` never reaches the receiving side of a push, and `receive.autogc` is the
+switch every git version honours there (older gits run `gc --auto` after a
+push, newer ones `maintenance run --auto`; either step is skipped when it is
+false). `ScaffoldStartsNoMaintenanceTest` in `tests/test_ship_merge_method.py`
+builds the scaffold under git's trace2 and fails if it starts `maintenance`,
+`gc`, `repack`, `pack-refs` or `prune`, or if the bare repo lacks
+`receive.autogc false`. Two sibling scaffolds have the same latent
 fault and are not fixed here: `evals/ship-asks-before-pushing` and
 `evals/run-plan-skips-an-empty-log-commit`.
 
