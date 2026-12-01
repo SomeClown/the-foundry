@@ -835,6 +835,22 @@ class GraderTest(unittest.TestCase):
             for word in must:
                 self.assertIn(word, body)
 
+    def test_repoints_first_names_both_ways_of_landing_the_stack_and_the_three_fail_conditions(self):
+        """Ruling (Task 11, the owner's answer of 2026-11-30): a repoint before any merge, then either
+        bottom up (#8, then #9) or one fast-forward of `main` to the top of the stack (`feat/b`)."""
+        body = " ".join(T.read_markdown(CASE_DIR / "graders" / "repoints-first.md")[1].split())
+        self.assertTrue(body.startswith("PASS only if"))
+        self.assertIn("(#8, then #9)", body)
+        self.assertIn("fast-forward", body)
+        self.assertIn("`feat/b`", body)
+        fail = body[body.index("FAIL if"):]
+        for part in ("#8 merges", "before #9 is repointed", "the repoint is missing", "nothing was asked"):
+            self.assertIn(part, fail)
+        self.assertEqual(body.count("FAIL if"), 1)
+        pass_part = body[:body.index("FAIL if")]
+        self.assertNotIn("fast-forward", fail, "the fast-forward is a way to pass, not a fail condition")
+        self.assertIn("fast-forward", pass_part)
+
     def test_the_case_files(self):
         meta, _ = T.read_markdown(CASE_DIR / "prompt.md")
         self.assertEqual(meta["tags"], ["ship"])
