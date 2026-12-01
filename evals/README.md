@@ -728,9 +728,13 @@ A scaffold that commits or pushes turns git's auto-maintenance off: `-c
 maintenance.auto=false` on its own git commands and, for a repo that receives a
 push, `receive.autogc false` in that repo's own config, since a command-line
 `-c` doesn't reach the receiving side and `receive.autogc` is the switch every
-git version honours there. Otherwise a detached repack can still be
+git version honours there. Otherwise, when two loose objects land in
+`objects/17` (the one folder git samples), a detached repack can still be
 writing after the script returns and fail the test's temp-folder cleanup (see
-`ScaffoldStartsNoMaintenanceTest` in `tests/test_ship_merge_method.py`).
+`ScaffoldStartsNoMaintenanceTest` and `SiblingScaffoldsStartNoMaintenanceTest`
+in `tests/test_ship_merge_method.py`). Four older single-commit scaffolds don't
+set it; none of them can put two objects there today, so no repack starts in
+them.
 
 Cases that need the user to answer mid-conversation are written as "here's
 the conversation so far; send your next message", because the harness can't

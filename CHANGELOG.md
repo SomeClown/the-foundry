@@ -10,7 +10,7 @@ Three batches and one fix outside them. Steadier measuring changes the scripts,
 graders and gate that measure the plugin. Claims that get checked changes
 `agents/` and `skills/`. The loader and the clocks fixes a skill's text
 reaching the session swapped, and tests that time themselves on a busy machine.
-The fix outside the batches is a scaffold that could race a test's cleanup.
+The fix outside the batches is three scaffolds that could race a test's cleanup.
 The plugin stays 3.2.0 in every file until the release; the version bump waits
 for it.
 
@@ -123,7 +123,7 @@ Design: `docs/design.md` section 7; plan and build log:
   missing; all three share the race. That stall was not reproduced here.
   `LateStartTest` and `RunUntilStartedTest` are new.
 
-### A scaffold that raced its test's cleanup
+### Scaffolds that could race their test's cleanup
 
 `evals/ship-names-the-merge-method/scaffold.sh` now turns git's background
 maintenance off: `-c maintenance.auto=false` on its commits, and
@@ -141,9 +141,26 @@ push, newer ones `maintenance run --auto`; either step is skipped when it is
 false). `ScaffoldStartsNoMaintenanceTest` in `tests/test_ship_merge_method.py`
 builds the scaffold under git's trace2 and fails if it starts `maintenance`,
 `gc`, `repack`, `pack-refs` or `prune`, or if the bare repo lacks
-`receive.autogc false`. Two sibling scaffolds have the same latent
-fault and are not fixed here: `evals/ship-asks-before-pushing` and
-`evals/run-plan-skips-an-empty-log-commit`.
+`receive.autogc false`.
+
+Two sibling scaffolds had the same latent fault and are fixed the same way:
+`evals/ship-asks-before-pushing` (`-c maintenance.auto=false` on its commits and
+`receive.autogc false` in its `origin.git`) and
+`evals/run-plan-skips-an-empty-log-commit` (the `-c` flag on its commits; it has
+no push and no bare repo). With commit dates fixed so two commits land in
+`objects/17`, on git 2.54, the temp-folder cleanup failed 6 times in 340 for
+ship-asks and 5 in 40 for run-plan-skips before the fix, and 0 in 340 and 0 in
+80 after. The repack that does the harm runs on the commit side, in `work/.git`;
+none was seen in ship-asks's `origin.git`, which receives one commit, so its
+`receive.autogc` follows the rule and starts no process. The pin is
+`SiblingScaffoldsStartNoMaintenanceTest` in `tests/test_ship_merge_method.py`:
+building either scaffold starts none of those processes, ship-asks's `origin.git`
+holds `receive.autogc false`, and no repo holds a `maintenance.*` key. Four
+single-commit scaffolds (`evals/architect-plan-format`,
+`evals/run-plan-stages-before-the-gate`,
+`evals-expensive/investigate-head-to-head`, `evals-expensive/nesting-smoke`)
+still start one maintenance process each. They can't put two loose objects in
+`objects/17`, so no repack starts, and they are left alone.
 
 ## [3.2.0] — 2026-11-28
 
