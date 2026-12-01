@@ -9,9 +9,13 @@ process-group kill of a file that hangs, ignores SIGTERM or leaves a child behin
 Hermetic: temp dirs only, no network. The one environment change is PYTHONIOENCODING, set for one
 test through mock.patch.dict so the runner's child inherits it (the runner gets no env= by design).
 Waits use files as handshakes with generous upper bounds, never a fixed sleep as the proof; every
-`sleep 300` a fixture starts is killed in cleanup even when the test fails.
+`sleep 300` a fixture starts is killed in cleanup even when the test fails. A run whose hanging fixture
+never started (no `pids` file) is run again, at most three times, and says so on stderr; a run that
+never started is never asserted on.
 Standard library only; runs on Python 3.9 and later.
 """
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -61,6 +65,12 @@ HANG_BODY = """
 """
 HANG = module(HANG_BODY % "")
 HANG_IGNORING_SIGTERM = module(HANG_BODY % "import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)")
+
+# The first start in a fixture root is 5 s late; later starts in the same root are not.
+# The delay comes before the SIGTERM-ignore line, so the stubborn fixture is late too.
+LATE = 'L = os.path.join(HERE, "late-once"); os.path.exists(L) or (open(L, "w").close(), time.sleep(5))'
+HANG_LATE = module(HANG_BODY % LATE)
+HANG_IGNORING_SIGTERM_LATE = module(HANG_BODY % (LATE + "; import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)"))
 
 
 def alive(pid):
@@ -147,6 +157,68 @@ class RunnerCase(unittest.TestCase):
         while time.monotonic() < deadline and any(alive(p) for p in pids):
             time.sleep(0.05)
         self.assertEqual([p for p in pids if alive(p)], [], "processes still running after the runner returned")
+
+    def run_until_started(self, root, *args, tries=3):
+        """Run the runner until a run leaves `pids`; returns (CompletedProcess, seconds) of that run.
+
+        A hanging fixture writes `pids` only once its test body runs, so a start slower than the limit
+        leaves no file and the run proves nothing about the kill. Such a run is done again in the same
+        root (a fixture's late-once marker holds), at most `tries` times in all, each rerun naming itself
+        on stderr. When no run leaves `pids`, the test fails.
+        """
+        limit = args[args.index("--timeout") + 1] if "--timeout" in args else "default"
+        for attempt in range(1, tries + 1):
+            started = time.monotonic()
+            got = self.run_runner(root, *args)
+            seconds = time.monotonic() - started
+            if (root / "tests" / "pids").exists():
+                return got, seconds
+            if attempt < tries:
+                sys.stderr.write("%s: the hanging fixture had not started when the %s s limit fired; run %d of %d\n"
+                                 % (self._testMethodName, limit, attempt + 1, tries))
+        self.fail("the hanging fixture never started in %d runs (%s)" % (tries, " ".join(args)))
+
+    def check_hang_killed(self, text):
+        root = self.fixture({"test_hang.py": text})
+        self.kill_pids_on_cleanup(root)
+        got, seconds = self.run_until_started(root, "--timeout", "3")
+        self.assertLess(seconds, 20)
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+        self.assertIn("ERROR: test_hang (timed out after 3s)", gate_lines(got.stdout))
+        self.assertIn("module test_hang: failed (timed out after 3s)", got.stdout)
+        pids = self.read_pids(root)
+        self.assertEqual(len(pids), 2)
+        self.assert_gone_within(pids)
+
+    def check_stubborn_killed(self, text):
+        root = self.fixture({"test_stubborn.py": text})
+        self.kill_pids_on_cleanup(root)
+        got, elapsed = self.run_until_started(root, "--timeout", "2")
+        self.assertLess(elapsed, 30)
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+        self.assertIn("ERROR: test_stubborn (timed out after 2s)", gate_lines(got.stdout))
+        self.assertGreaterEqual(elapsed, 2)
+        self.assert_gone_within(self.read_pids(root))
+
+    def check_failing_and_hanging(self, text):
+        root = self.fixture({
+            "test_bad.py": module("""
+                class T(unittest.TestCase):
+                    def test_a(self):
+                        self.assertTrue(False)
+            """),
+            "test_hang.py": text,
+            "test_good.py": passing(2),
+        })
+        self.kill_pids_on_cleanup(root)
+        got, seconds = self.run_until_started(root, "-j", "3", "--timeout", "3")
+        self.assertLess(seconds, 30)
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+        grep = gate_lines(got.stdout)
+        self.assertTrue(any(l.startswith("FAIL: test_a (test_bad.T") for l in grep), grep)
+        self.assertIn("ERROR: test_hang (timed out after 3s)", grep)
+        self.assertEqual(closing(got.stdout), (3, {"failures": 1, "errors": 1}, "FAILED"))
+        self.assert_gone_within(self.read_pids(root))
 
 
 class AllGoodTest(RunnerCase):
@@ -339,52 +411,94 @@ class FailureShapesTest(RunnerCase):
         self.assertRegex(got.stdout, r"(?m)^runner: 6 test files, 3 at a time, 5 failed$")
 
     def test_a_failing_file_and_a_hanging_file_in_one_run_both_report_and_the_rest_still_count(self):
-        root = self.fixture({
-            "test_bad.py": module("""
-                class T(unittest.TestCase):
-                    def test_a(self):
-                        self.assertTrue(False)
-            """),
-            "test_hang.py": HANG,
-            "test_good.py": passing(2),
-        })
-        self.kill_pids_on_cleanup(root)
-        started = time.monotonic()
-        got = self.run_runner(root, "-j", "3", "--timeout", "3")
-        self.assertLess(time.monotonic() - started, 30)
-        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
-        grep = gate_lines(got.stdout)
-        self.assertTrue(any(l.startswith("FAIL: test_a (test_bad.T") for l in grep), grep)
-        self.assertIn("ERROR: test_hang (timed out after 3s)", grep)
-        self.assertEqual(closing(got.stdout), (3, {"failures": 1, "errors": 1}, "FAILED"))
-        self.assert_gone_within(self.read_pids(root))
+        self.check_failing_and_hanging(HANG)
 
 
 class HangTest(RunnerCase):
     def test_a_hang_is_killed_with_its_stray_child_and_reported_as_a_timeout(self):
-        root = self.fixture({"test_hang.py": HANG})
-        self.kill_pids_on_cleanup(root)
-        started = time.monotonic()
-        got = self.run_runner(root, "--timeout", "3")
-        self.assertLess(time.monotonic() - started, 20)
-        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
-        self.assertIn("ERROR: test_hang (timed out after 3s)", gate_lines(got.stdout))
-        self.assertIn("module test_hang: failed (timed out after 3s)", got.stdout)
-        pids = self.read_pids(root)
-        self.assertEqual(len(pids), 2)
-        self.assert_gone_within(pids)
+        self.check_hang_killed(HANG)
 
     def test_a_child_that_ignores_sigterm_is_killed_after_the_grace_period(self):
-        root = self.fixture({"test_stubborn.py": HANG_IGNORING_SIGTERM})
-        self.kill_pids_on_cleanup(root)
-        started = time.monotonic()
-        got = self.run_runner(root, "--timeout", "2")
-        elapsed = time.monotonic() - started
-        self.assertLess(elapsed, 30)
-        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
-        self.assertIn("ERROR: test_stubborn (timed out after 2s)", gate_lines(got.stdout))
-        self.assertGreaterEqual(elapsed, 2)
-        self.assert_gone_within(self.read_pids(root))
+        self.check_stubborn_killed(HANG_IGNORING_SIGTERM)
+
+
+RERUN_LINE = re.compile(r"^test_\w+: the hanging fixture had not started when the (\d+) s limit fired; run (\d+) of 3$")
+
+
+class LateStartTest(RunnerCase):
+    def assert_first_rerun_is_run_2_of_3(self, check, text, limit):
+        """Run a check helper; at least one rerun happened, the first is `run 2 of 3`, every line has the rerun form."""
+        seen = io.StringIO()
+        with contextlib.redirect_stderr(seen):
+            check(text)
+        lines = seen.getvalue().splitlines()
+        self.assertGreaterEqual(len(lines), 1, "the 5 s late fixture was never run again")
+        matches = [RERUN_LINE.match(l) for l in lines]
+        self.assertNotIn(None, matches, lines)
+        self.assertEqual([m.group(1) for m in matches], [str(limit)] * len(lines))
+        self.assertEqual([m.group(2) for m in matches], [str(n) for n in range(2, 2 + len(lines))])
+
+    def test_a_hang_is_killed_with_its_stray_child_when_the_fixture_starts_5s_late(self):
+        self.assert_first_rerun_is_run_2_of_3(self.check_hang_killed, HANG_LATE, 3)
+
+    def test_a_child_that_ignores_sigterm_is_killed_when_the_fixture_starts_5s_late(self):
+        self.assert_first_rerun_is_run_2_of_3(self.check_stubborn_killed, HANG_IGNORING_SIGTERM_LATE, 2)
+
+    def test_a_failing_file_and_a_hanging_file_both_report_when_the_fixture_starts_5s_late(self):
+        self.assert_first_rerun_is_run_2_of_3(self.check_failing_and_hanging, HANG_LATE, 3)
+
+
+class RunUntilStartedTest(RunnerCase):
+    """The logic of run_until_started with run_runner faked: no real process, no clock, no waiting."""
+
+    def drive(self, writes_pids_on):
+        """Call run_until_started with a fake runner that writes `pids` on call number `writes_pids_on` (None: never)."""
+        root = self.fixture({})
+        calls = []
+
+        def fake(root_, *args, **kwargs):
+            calls.append(args)
+            if len(calls) == writes_pids_on:
+                (root_ / "tests" / "pids").write_text("1 2")
+            return subprocess.CompletedProcess(args, 1, "", "")
+
+        seen = io.StringIO()
+        result = error = None
+        with mock.patch.object(self, "run_runner", side_effect=fake), contextlib.redirect_stderr(seen):
+            try:
+                result = self.run_until_started(root, "--timeout", "1")
+            except AssertionError as e:
+                error = e
+        return result, error, len(calls), seen.getvalue().splitlines(), root
+
+    def test_a_fixture_that_starts_on_the_first_run_is_run_once_with_no_line(self):
+        result, error, calls, lines, _ = self.drive(1)
+        self.assertIsNone(error)
+        self.assertEqual((calls, lines), (1, []))
+        self.assertEqual(result[0].returncode, 1)
+
+    def test_a_fixture_that_starts_on_the_second_run_gives_one_line_saying_run_2_of_3(self):
+        result, error, calls, lines, _ = self.drive(2)
+        self.assertIsNone(error)
+        self.assertEqual(calls, 2)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertRegex(lines[0], r"the hanging fixture had not started when the 1 s limit fired; run 2 of 3$")
+
+    def test_a_fixture_that_starts_on_the_third_run_gives_lines_for_runs_2_and_3(self):
+        result, error, calls, lines, _ = self.drive(3)
+        self.assertIsNone(error)
+        self.assertEqual(calls, 3)
+        self.assertEqual(len(lines), 2, lines)
+        self.assertRegex(lines[0], r"run 2 of 3$")
+        self.assertRegex(lines[1], r"run 3 of 3$")
+
+    def test_a_fixture_that_never_starts_fails_saying_so_after_exactly_three_runs(self):
+        result, error, calls, lines, root = self.drive(None)
+        self.assertIsNotNone(error)
+        self.assertIn("the hanging fixture never started in 3 runs (--timeout 1)", str(error))
+        self.assertEqual(calls, 3)
+        self.assertEqual(len(lines), 2, lines)
+        self.assertFalse((root / "tests" / "pids").exists())
 
 
 class InterruptTest(RunnerCase):
