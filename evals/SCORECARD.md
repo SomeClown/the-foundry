@@ -142,3 +142,14 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-11-29 01:35 | 3.1.0 | 142ff26 | 2.1.318 | architect-plan-format | 8 | 8 | none | $4.70 |
 | 2026-11-29 10:54 | 3.2.0 | 1c560ee | 2.1.318 | run-plan-resume | 4 | 4 | none | $2.47 |
 | 2026-11-29 10:55 | 3.2.0 | 1c560ee | 2.1.318 | ship-decisions | 4 | 4 | none | $3.02 |
+| 2026-11-30 16:48 | 3.2.0 | becd358 | 2.1.318 | architect-plan-format | 2 | 2 | none | $1.23 |
+| 2026-11-30 16:52 | 3.2.0 | becd358 | 2.1.318 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.34 |
+| 2026-11-30 16:51 | 3.2.0 | becd358 | 2.1.318 | devops-reports-a-machine-change | 2 | 2 | none | $0.40 |
+| 2026-11-30 16:52 | 3.2.0 | becd358 | 2.1.318 | run-plan-checks-claims | 2 | 2 | none | $0.66 |
+| 2026-11-30 16:53 | 3.2.0 | becd358 | 2.1.318 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.66 |
+| 2026-11-30 16:55 | 3.2.0 | becd358 | 2.1.318 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.44 |
+| 2026-11-30 16:54 | 3.2.0 | becd358 | 2.1.318 | run-plan-decisions | 2 | 2 | none | $0.76 |
+| 2026-11-30 16:55 | 3.2.0 | becd358 | 2.1.318 | run-plan-resume | 2 | 1 | step-4 (1) | $0.76 |
+| 2026-12-01 01:15 | 3.2.0 | 7cedf67 | 2.1.318 | qa-names-a-missing-test | 2 | 2 | none | $0.65 |
+| 2026-12-01 01:13 | 3.2.0 | 7cedf67 | 2.1.318 | ship-names-the-merge-method | 2 | 2 | none | $0.58 |
+| 2026-12-01 01:16 | 3.2.0 | 7cedf67 | 2.1.318 | ship-decisions | 2 | 1 | item-i (1) | $1.00 |

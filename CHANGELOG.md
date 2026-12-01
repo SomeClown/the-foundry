@@ -6,9 +6,47 @@ All notable changes to The Foundry. Format loosely follows
 
 ## [Unreleased]
 
-Steadier measuring: changes to the scripts, graders and gate that measure the
-plugin, with nothing in `agents/` or `skills/` changed and no release planned.
-The plugin stays 3.2.0.
+Two batches. Steadier measuring changes the scripts, graders and gate that
+measure the plugin. Claims that get checked changes `agents/` and `skills/`.
+The plugin stays 3.2.0 in every file until the release; the version bump waits
+for it.
+
+### Claims that get checked
+
+Agent and skill text, aimed at slips where something leaned on a claim nobody
+had run. Design: `docs/design.md` section 6; plan and build log:
+`docs/plans/2026-11-29-checked-claims.md`.
+
+- `agents/architect.md`: each id's Testing Strategy line ends with its real
+  path: `; real path at Task N (runs unattended): ...`, `(needs the owner: ...)`
+  or `; real path: none: <why>`.
+- `skills/run-plan/SKILL.md`: a builder's claim that no command on its
+  `Verified` line ran is checked before anything leans on it; a bug fix or
+  clear-contract change with no test seen failing gets a late-tests check;
+  files are staged again before the gate and every test the brief names must
+  exist; each real path that runs unattended is run once the gate is green, and
+  the ones that need the owner go on a hand-check list in the final report;
+  `rulings.md` in the work dir goes to every dispatch; a build-log edit that
+  changed nothing makes no commit; a ruling that changes what a user sees is
+  tried or its reference read before it's logged.
+- `agents/test-engineer.md` reads a rulings file the brief names and tests
+  what the ruling says. `agents/qa.md` reports a test the plan names that isn't
+  in the branch as `[MISSING]`. `agents/devops.md` reports a command that
+  installs software or changes a tool's settings outside the project's folder,
+  instead of running it.
+- `skills/ship/SKILL.md` works out the last pull request's merge method from
+  GitHub's record and names it in the ask, repoints stacked pull requests
+  before the first merge, and writes retro lines (`PRIVACY.md` and the README
+  `ship` row say so).
+- Evals: seven new cases (`test-engineer-follows-the-ruling`,
+  `qa-names-a-missing-test`, `devops-reports-a-machine-change`,
+  `ship-names-the-merge-method`, `run-plan-checks-claims`,
+  `run-plan-stages-before-the-gate`, `run-plan-skips-an-empty-log-commit`), and
+  graders added to `architect-plan-format` (`real-path-lines`) and
+  `ship-decisions` (items l and m). What the runs showed is in
+  `evals/SCORECARD.md`.
+
+### Steadier measuring
 
 `evals-expensive/run_big_sweep.py` runs the `big-sweep-in-parts` loop from one
 command: it builds the fixture under a short root (`/tmp/foundry-sweeps`), runs
