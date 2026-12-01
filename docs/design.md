@@ -2627,3 +2627,245 @@ on `/usr/bin/python3`, per the build log).
   the build log sends the owner (whether the new rule makes the session hedge
   where the brief gives the value, and whether `item-l-heading` is left out for
   a reason in the text).
+
+## 7. The loader and the clocks (v3.3.0, approved 2026-11-30)
+
+Two faults turned up while the checked-claims batch was being built and
+merged, and neither is in anything that batch set out to change. One is in
+how a skill's text reaches the session. The other is in tests that time
+their own work with a wall clock. The owner agreed on 2026-11-30 to take
+them as a small batch of their own.
+
+The first: when a skill is loaded with arguments, the loader swaps `$0` in
+the skill's text for the first argument. `run-plan`'s brief command is an
+awk script that uses `$0` five times, so a session that loads the skill as
+`run-plan docs/plans/<plan>.md` is handed a command with the plan's path
+where the awk field should be. The command is meant to be run exactly as
+written. The last run noticed and cut its briefs from the file instead, which
+is luck, not a design.
+
+The second: some tests can fail on a busy machine with nothing wrong in the
+code. Most compare elapsed time with a tight limit, and one of those failed at
+the last batch's gate, at 1.31 s against a 1.0 s limit, while another
+session's stray busy loops had the machine's load average near 495. Another,
+a test of the test runner's own timeout, read a file its fixture hadn't
+written yet and errored on CI on 2026-11-30, then passed on a re-run.
+
+**Owner decisions (2026-11-30):**
+
+- The brief command, 1A: awk's whole-line field is written `$(0)`, in place.
+  The script stays in the skill.
+- Which timing tests change, 2A: the named ones and the others with a limit
+  of 5 s or under. The limits from 10 s to 120 s stay.
+- How a limit is measured, 3A: CPU time used by the work, limits unchanged.
+- The hang test, 4A: fix the test's own race, pinned first by a fixture that
+  starts late and fails today.
+- All four parts of the design below, approved as played back.
+
+**Goals.** A skill's text reaches the session as the file has it, whatever
+arguments it was loaded with. A timing test fails for a slow pattern or a
+slow script and not for a busy machine. The hang tests don't depend on how
+fast their fixture gets going.
+
+**Non-goals.** No change to any agent's text. No change to what the brief
+command cuts. No new eval case and no eval case re-run, since no agent text
+changes and the skill's one change is five tokens inside a command the tests
+already run. The wall-clock limits from 10 s to 120 s stay. No tag, no
+`dist` push, no release: it sits under Unreleased with section 6.
+
+**What would make it a failure even if it works.** A timing test that can
+no longer fail: a limit measured so that a slow pattern passes it. A hang
+test that passes without having seen the stray child killed. A pin so wide
+it stops a skill from using an ordinary shell variable.
+
+### What was found first
+
+All of this was read on Claude Code 2.1.318, from the session files of
+headless runs of a scratch plugin whose one skill held a line per spelling.
+The slash path and the Skill tool gave the same text.
+
+Loaded with two arguments, `$0` and `$1` became the arguments, in prose,
+in inline code and inside a fenced block alike. `$00` and `word$0` were
+swapped too. `$2` and up were left alone when there was no such argument,
+and so was a digit followed by a letter (`$0x`). The loader also:
+
+- swaps `$ARGUMENTS` for all the arguments, and for nothing when there are
+  none, and `$ARGUMENTS[0]` for the first;
+- swaps `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PLUGIN_ROOT}` and
+  `${CLAUDE_SESSION_ID}`, with or without arguments;
+- eats the backslash of `\$0` and `\$ARGUMENTS`, with or without arguments,
+  so the loaded text and the file differ by a character;
+- runs a command written as an exclamation mark followed by the command in
+  backticks, at load, and puts its output in the text.
+
+It left `$(0)`, `$ 0`, `${0}`, `${1}` and `${1:-x}` alone. It did not touch
+an agent's text: a scratch agent quoted `$0`, `$1` and `$ARGUMENTS` back
+from its own instructions intact.
+
+In this repo, the five `$0` in `run-plan`'s brief command are the only hits
+under `skills/`. `agents/investigate.md` has `$0` or `$1` in eight awk
+lines, which the loader doesn't reach.
+
+On the hang test: a fixture whose test body starts 5 s late gives CI's
+error at the same two lines, and fails the sibling test (a 2 s limit) the
+same way. So the mechanism is shown. The trigger is not. On this Mac the
+fixture wrote its file in 0.08 to 0.25 s over 85 trials on the stock
+Python, idle, beside 40 busy loops, and beside the full test runner. Why a
+CI machine took more than 3 s over it is not known, and the log can't say.
+
+### Part 1: the loader
+
+The five `$0` in the brief command in `skills/run-plan/SKILL.md` become
+`$(0)`. It is the same awk: the old command and the rewritten one cut the
+same bytes, with the same exit codes and messages, for 127 task cuts over
+the 19 plans in `docs/plans/`.
+
+A new test fails when any file under `skills/` holds a token the loader
+acts on: a dollar sign followed by a digit or by a brace and a digit,
+`$ARGUMENTS`, any of the three `${CLAUDE_...}` names, a backslash followed
+by a dollar sign, or an exclamation mark followed by a backtick. An
+ordinary shell variable (`$N`, `"$PLAN"`, `${f}`) and a command
+substitution pass.
+
+CONTRIBUTING gets a short rule: what a skill's text may not hold, why, and
+the CLI version this was read on, so whoever moves the pinned version knows
+the list may have moved with it.
+
+### Part 2: the clocks
+
+The tests compare elapsed wall-clock time with a limit in 25 places, in six
+files. Nine tests have a limit of 5 s or under, and each of them times a
+pattern match and nothing else. Each one measures CPU time instead: the
+process's own for a pattern matched in Python, node's own for one matched in
+node. The limits stay as they are.
+
+- `tests/test_eval_cases_adversarial.py`, `RollbackTriedTimingTest`: its
+  three 1.0 s tests.
+- The same file, `PollutedTestRanTheCheckAdversarialTest`: the 1.0 s test
+  and the two 5.0 s ones.
+- The same file, `DebugItemAEnginesAndTimeTest`: the 2.0 s test.
+- `tests/test_head_to_head.py`: the 2 s test of a long line with no closing
+  delimiter.
+- `tests/test_eval_cases.py`: the 5 s test of a long trace of release labels.
+
+Each changed test is shown to still fail: given a slow input, or a limit
+set below what the work takes, it goes red.
+
+The tenth test the build log named is the 20 s limit on the check script in
+`tests/test_rulings_reach_the_tester.py`. It is a different animal, and what
+happens to it is the one question under "Open".
+
+### Part 3: the hang tests
+
+Three tests run the hanging fixture under a short limit and then read the
+`pids` file it writes: the two in `HangTest` (3 s and 2 s) and one in
+`FailureShapesTest` (3 s, a failing file and a hanging file in one run).
+All three have the race.
+
+This part goes through `debug`. First a pinning test: each of the three,
+run against a fixture whose first start is 5 s late, fails on today's code
+with the missing `pids` file. Then the fix, through `implement`: the same
+late first start passes all three, and a fixture that never gets going in
+time fails with a message saying the fixture never started, not with a bare
+FileNotFoundError. A run in which the fixture never started says nothing
+about the kill, so the fix may run it again, a bounded number of times, or
+give it longer. It may not pass without having seen the stray child killed.
+
+The build log says plainly that CI's stall was not reproduced here.
+
+### Done when
+
+- **AC-1.** `run-plan`, loaded with an argument in a real session, holds
+  the brief command byte for byte as the file has it.
+- **AC-2.** The rewritten command cuts the same bytes as today's for every
+  task of every plan in `docs/plans/`.
+- **AC-3.** The pin fails when each token it lists is put into a skill, and
+  passes on the skills as they are.
+- **AC-4.** The changed timing tests are run 20 times beside the full
+  runner, on `main` first and then on the branch, and both counts are
+  logged whatever they are.
+- **AC-5.** Each changed timing test still fails on a slow input.
+- **AC-6.** The late-start pin fails before the fix and passes after, for
+  each of the three tests that read `pids` after a timed-out run.
+- **AC-7.** The gate is green on both Pythons, in both locales, with the
+  three validates.
+
+### Calls I made
+
+- The pin is wide: every token the probe showed the loader acting on, not
+  the dollar-digit alone. It is one test either way, and the backtick form
+  runs a command at load.
+- The pin reads everything under `skills/`, the debug skill's reference
+  file included, though that file is read on demand and not loaded.
+- Agents are left alone, the eight awk lines in `agents/investigate.md`
+  included. Nothing is broken there, and that file's text is what the
+  sweeps measured.
+- The pins the last batch added on single commands stay.
+- A backslash before the dollar sign was ruled out as the rewrite: the
+  loader eats it, so the file and the loaded text would differ, and the
+  tests and the last run both read the file.
+- AC-1's check is run once in this build, on the pinned CLI version, and
+  logged. It isn't kept as a script: it needs a signed-in session, so CI
+  couldn't run it.
+- `PollutedTestRanTheCheckAdversarialTest` has three timing tests, not the
+  two the build log named. All three are under the 5 s rule and change
+  together.
+- If the 20 runs on `main` show no failure, the log says so, and the case
+  for the change rests on what is measured, not on a count that moved.
+- It is built in a git worktree on the branch `fix/loader-and-clocks`,
+  because the main checkout is shared with other sessions.
+
+### Left to the builder
+
+- Where the new pin lives and how it lists its tokens.
+- How CPU time is read in each engine, and for a child process.
+- What slow input shows each changed timing test still fails.
+- How the hang tests stop depending on the fixture's start: running a run
+  again when the fixture never started, or a longer limit. The first keeps
+  the limits and the strings the tests pin; the second is simpler and costs
+  the tests that much time on every run.
+- How many times, or how much longer.
+- The wording of the CONTRIBUTING rule and the changelog entry.
+
+### Calls I made after the cold read (2026-11-30)
+
+An architect agent read this section cold and came back with eight
+questions. Two were finds, and both mean my first count was short.
+
+- `RollbackTriedTimingTest` has three 1.0 s tests of the same shape, which
+  my first search missed. The owner's rule (5 s or under) takes them in, so
+  nine pattern tests change, not six. The count of wall-clock limits is 25
+  in six files, not the twenty in five I told the owner.
+- A third test has the hang tests' race, in `FailureShapesTest`. Part 3
+  now covers all three, and the fix belongs where they share code.
+- The pin keeps the brace-and-digit form (`${1}`), which the loader on
+  2.1.318 leaves alone. The four pins from the last batch already ban it,
+  and it costs a skill nothing. CONTRIBUTING says it is a guard, not
+  something the loader swaps today.
+- AC-2 is a comparison run once and logged, against a72c314, the commit
+  before the rewrite. The brief tests that exist keep covering the command
+  from then on; the older test that compares two plans against 75ad32e
+  stays as it is.
+- AC-5's proofs are run once and logged, not kept. A kept proof has to
+  burn more CPU than its limit on every gate run.
+- `DebugItemAEnginesAndTimeTest`'s timing helper also serves its 10 s test.
+  The helper moves to CPU time whole, the 10 s number stays, and the log
+  says the 10 s test moved with it.
+- AC-1 loads the worktree's skill with `--plugin-dir` in a headless session
+  on 2.1.318, with every tool denied, and reads the session file.
+- AC-4: one run is the changed test files run once while a full pass of the
+  runner is going. `main` is run from a temporary detached worktree.
+
+### Open
+
+One question for the owner, from the cold read. The plan is drafted on the
+recommended answer.
+
+- The 20 s limit on the check script in
+  `tests/test_rulings_reach_the_tester.py`. The script takes 0.15 s, so a
+  machine would have to be more than a hundred times slower to fail it. It
+  runs child processes, and the likeliest way for it to go wrong is to hang,
+  which uses no CPU: measured in CPU time, the test could hardly fail at
+  all. Recommended: leave this one on its wall clock, as it is. The other
+  answer is CPU time as decided for the rest, with a note that waiting is no
+  longer caught.
