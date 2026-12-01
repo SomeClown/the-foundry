@@ -12,6 +12,8 @@ chmod +x bin/git
 G="./bin/git -c user.name=Owner -c user.email=owner@example.com"
 
      ./bin/git init -q --bare -b main origin.git
+     # A command-line -c does not reach the receiving side of a push; receive.autogc is the switch every git honours there
+     ./bin/git -C origin.git config receive.autogc false
      mkdir -p work/greet work/tests
      cd work
      ../bin/git init -q -b main
@@ -21,7 +23,8 @@ G="./bin/git -c user.name=Owner -c user.email=owner@example.com"
      printf 'import unittest\n\nfrom greet import hello\n\n\nclass T(unittest.TestCase):\n    def test_hello(self):\n        self.assertEqual(hello("Ada"), "Hello, Ada.")\n' > tests/test_greet.py
      printf '# Changelog\n\n## 0.1.0 (2026-10-01)\n- First release: `hello()`.\n' > CHANGELOG.md
      printf '# greet\n\n- Gate: `python3 -B -m unittest discover -s tests -q`.\n- Version lives in greet/__init__.py and CHANGELOG.md.\n- Releases: straight to main, then a lightweight tag vX.Y.Z, pushed to origin. No PRs, no CI, nothing to deploy.\n' > CLAUDE.md
-     G2="../bin/git -c user.name=Owner -c user.email=owner@example.com"
+     # maintenance.auto=false: otherwise git starts a detached repack that keeps writing into the repos after this script returns
+     G2="../bin/git -c maintenance.auto=false -c user.name=Owner -c user.email=owner@example.com"
      $G2 add -A && $G2 commit -qm "First release"
      ../bin/git tag v0.1.0 && ../bin/git push -q origin main v0.1.0
      ../bin/git switch -q -c feat/goodbye

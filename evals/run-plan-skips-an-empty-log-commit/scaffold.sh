@@ -11,7 +11,8 @@ mkdir -p work/bin work/docs/plans work/tests
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$real_git" > work/bin/git
 chmod +x work/bin/git
 cd work
-G="./bin/git -c user.name=Owner -c user.email=owner@example.com"
+# maintenance.auto=false: otherwise git starts a detached repack that keeps writing into the repo after this script returns
+G="./bin/git -c maintenance.auto=false -c user.name=Owner -c user.email=owner@example.com"
 ./bin/git init -q -b main
 printf 'bin/\n' >> .git/info/exclude
 printf '__pycache__/\n' > .gitignore

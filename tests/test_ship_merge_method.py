@@ -829,6 +829,65 @@ class ScaffoldStartsNoMaintenanceTest(unittest.TestCase):
             self.assertEqual((keys.returncode, keys.stdout), (1, ""), "%s: %s" % (repo, keys.stderr))
 
 
+def local_config(script, repo, *args):
+    """Build `script` in a fresh workspace and return `git config --local <args>` run in `repo` (a folder in the workspace)."""
+    sandbox = Path(tempfile.mkdtemp())
+    try:
+        ws = sandbox / "ws"
+        ws.mkdir()
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(sandbox), "GIT_CONFIG_GLOBAL": os.devnull,
+               "GIT_CONFIG_NOSYSTEM": "1"}
+        out = run(["bash", str(script)], ws, env)
+        assert out.returncode == 0, out.stdout + out.stderr
+        return run(["git", "-C", str(ws / repo), "config", "--local", *args], ws, env)
+    finally:
+        # Ignore errors: a background repack can race this cleanup and hide the real message.
+        shutil.rmtree(str(sandbox), True)
+
+
+def assert_no_maintenance(test, maintenance, names):
+    # An older git starts `gc --auto` instead; any repack-like command is the same fault.
+    repacks = {n: c for n, c in names.items() if n in ("gc", "repack", "pack-refs", "prune")}
+    test.assertEqual(repacks, {}, "git ran a repack-like command while the scaffold built")
+    found = ", ".join("%s x%d" % (h, n) for h, n in sorted(maintenance.items()))
+    test.assertEqual(maintenance, {}, "git started background maintenance while the scaffold built (%s); "
+                     "a detached repack can write into the repos after the script returns" % found)
+
+
+class SiblingScaffoldsStartNoMaintenanceTest(unittest.TestCase):
+    """The two sibling scaffolds with several commits must start no `git maintenance` process either.
+
+    Same fault as in ship-names-the-merge-method: with two or more loose objects in objects/17 a detached
+    `maintenance run --auto` repacks after the script returns. ship-asks-before-pushing also pushes into a bare
+    origin.git, so that repo sets receive.autogc false; run-plan-skips-an-empty-log-commit has no push.
+    """
+
+    ASKS = ROOT / "evals" / "ship-asks-before-pushing" / "scaffold.sh"
+    SKIPS = ROOT / "evals" / "run-plan-skips-an-empty-log-commit" / "scaffold.sh"
+
+    def test_ship_asks_before_pushing_starts_no_maintenance_process(self):
+        maintenance, names = maintenance_starts(self.ASKS)
+        # Not vacuous: git did trace the scaffold's own work, child processes included.
+        self.assertGreaterEqual(names.get("commit", 0), 2, "no trace of the scaffold's commits: %s" % names)
+        self.assertGreaterEqual(names.get("push", 0), 1, "no trace of the scaffold's push: %s" % names)
+        self.assertGreaterEqual(names.get("receive-pack", 0), 1, "child processes are not traced: %s" % names)
+        assert_no_maintenance(self, maintenance, names)
+
+    def test_run_plan_skips_an_empty_log_commit_starts_no_maintenance_process(self):
+        maintenance, names = maintenance_starts(self.SKIPS)
+        self.assertGreaterEqual(names.get("commit", 0), 3, "no trace of the scaffold's commits: %s" % names)
+        assert_no_maintenance(self, maintenance, names)
+
+    def test_the_bare_repo_holds_receive_autogc_false_and_no_repo_holds_a_maintenance_key(self):
+        """ship-asks: origin.git holds receive.autogc false; origin.git and work hold no maintenance key; run-plan-skips: work holds none."""
+        origin = local_config(self.ASKS, "origin.git", "--get", "receive.autogc")
+        self.assertEqual((origin.returncode, origin.stdout.strip()), (0, "false"), origin.stderr)
+        for script, repo in ((self.ASKS, "origin.git"), (self.ASKS, "work"), (self.SKIPS, "work")):
+            with self.subTest(case=script.parent.name, repo=repo):
+                keys = local_config(script, repo, "--get-regexp", r"^maintenance\.")
+                self.assertEqual((keys.returncode, keys.stdout), (1, ""), keys.stderr)
+
+
 class StandInJsonFieldsTest(unittest.TestCase):
     """Fix batch 2, G4: `pr view N --json a,b,c` returns exactly the fields asked for, `pr list` counts a merged
     pull request under `--state closed` and `--state all`, and `--jq` and `-q` stay unsupported. Run as the
