@@ -2869,3 +2869,64 @@ recommended answer.
   all. Recommended: leave this one on its wall clock, as it is. The other
   answer is CPU time as decided for the rest, with a note that waiting is no
   longer caught.
+
+### As built (2026-12-01)
+
+The owner answered the one open question on 2026-11-30 with "Approve, start
+build": the 20 s check-script test in `tests/test_rulings_reach_the_tester.py`
+stays on its wall clock.
+
+- **AC-1.** Run once on Claude Code 2.1.318, headless, every tool denied, from
+  an empty folder: the loaded block of the branch's `run-plan` was the file's
+  byte for byte, with `$(0)` five times and no path. The same load of `main`'s
+  text, which still has `$0`, differed and held the plan's path. Run once and
+  not kept, as the design said it would be: neither its script nor its output
+  is in the repo, and the build log's ruling records what it showed.
+- **AC-2.** `cuts 136 diffs 0`: the rewritten command cuts the same bytes as
+  a72c314's for every task of every plan in `docs/plans/`. Run once, not kept.
+- **AC-3.** The pin, `tests/test_skill_loader_tokens.py`, passes on the skills
+  as they are and fails on each token it lists, in six shapes.
+- **AC-4.** The loop of 20 runs, beside a full pass of the runner each time:
+  on a72c314, at least one of the ten changed tests failed in 9 of 20 runs,
+  two tests between them (one in eight runs, the other in one); on the branch,
+  in 0 of 20. The 20 s test failed in neither. This is not one test failing
+  nine times.
+- **AC-5.** With a slow pattern put inside each timed region and every limit
+  as it was, 10 of 10 changed tests went red. Run once, not kept: a kept proof
+  would burn more CPU than its limit on every gate run.
+- **AC-6.** Before the fix, the three `LateStartTest` tests errored with
+  `FileNotFoundError` on `pids`; after it they pass, and each assertion the
+  three old test bodies made is still made, on the run that wrote `pids`. CI's
+  stall was not reproduced here (the fixture wrote `pids` in 0.08 to 0.25 s
+  over 85 trials), and why that machine was slow that once is not known.
+- **AC-7.** The gate is green on both Pythons, in both locales, with the three
+  validates.
+
+No "Done when" item changed or was dropped. What differs from the design:
+
+- The pin reads the files git tracks under `skills/`, not everything under
+  it, so a stray `.DS_Store` can't crash it.
+- The pin's list grew after a second probe, prompted by the review: any brace
+  name starting `CLAUDE_` (the loader swaps six; any other is a guard), and a
+  fence line of three or more backticks and an exclamation mark, which the
+  loader runs at load. The bare forms are left alone.
+- The 10 s test in `DebugItemAEnginesAndTimeTest` moved to CPU time with its
+  helper, limit unchanged.
+- `test-engineer` wrote the hang tests' fix, not `implement`: it all sits in
+  `tests/test_run_tests.py`, a test file.
+- The fix is a rerun when the fixture never started, three runs at most, each
+  rerun saying so on stderr. The side-by-side runner shows a module's output
+  only when the module fails, so there a rerun that then passes leaves no
+  trace; CI's one-process leg shows the line.
+- The late fixture's first start is 60 s late, not 5 s: with 5 s against a 3 s
+  limit, a runner slow to kill could let the fixture write `pids` in the first
+  run and fail the test on timing alone.
+- The never-started case is tested with a fake runner, in `RunUntilStartedTest`
+  (four tests), not against a real process, whose fixture line depended on its
+  start time. `LateStartTest` has three tests.
+- AC-2 and AC-5 were run once and not kept, as the design said.
+
+Left for the owner: four short wall-clock limits that guard against a hang,
+not a slow pattern (`tests/test_run_big_sweep_adversarial.py` at 3 s and 8 s,
+`ConcurrencyTest`'s 6 s deadline, `assert_gone_within`'s 5 s). CPU time can't
+replace them, since a hang uses none; they are the 20 s test's kind.

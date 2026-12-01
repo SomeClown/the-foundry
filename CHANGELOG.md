@@ -104,11 +104,16 @@ Design: `docs/design.md` section 7; plan and build log:
   Loaded with arguments, the skill had them swapped for the plan's path, so
   the command differed from the file. `tests/test_skill_loader_tokens.py`
   scans the files git tracks under `skills/` and fails on a token the loader
-  swaps, eats or runs; CONTRIBUTING's step 2 lists them.
+  swaps, eats or runs, or one kept out as a guard: a dollar sign and digit,
+  `$ARGUMENTS`, any brace name starting `CLAUDE_` (the loader swaps six today),
+  a backslash before a dollar sign, an exclamation mark before a backtick, and
+  a fenced block opened with an exclamation mark. CONTRIBUTING's step 2 lists
+  them.
 - Ten timing tests measure CPU time, not wall time: nine with a limit of 5 s
   or under, and a 10 s test that shares a helper with one of them. Limits
-  unchanged. One of the ten failed in 9 of 20 runs on `main`'s commit beside a
-  full pass of the runner, and in 0 of 20 on the branch. The 20 s check-script
+  unchanged. On `main`'s commit at least one of the ten failed in 9 of 20 runs
+  beside a full pass of the runner, and none did in 20 runs on the branch. The
+  20 s check-script
   test in `tests/test_rulings_reach_the_tester.py` stays on its wall clock.
 - Three tests of the runner's timeout in `tests/test_run_tests.py` (two in
   `HangTest`, one in `FailureShapesTest`) run again when the hanging fixture
