@@ -59,6 +59,17 @@ per-project agent overrides — that's what `.claude/agents/` shadowing is for.
    `evals/`, `evals-expensive/`, `docs/plans/`, and `.github/` may be anything but Markdown,
    text, JSON, YAML, or an image, and agent and skill front matter takes only
    the keys the plugin directory accepts; the structural tests fail otherwise.
+   A skill's text may not hold a dollar sign followed by a digit, or by a brace
+   and a digit; `$ARGUMENTS`; `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PLUGIN_ROOT}` or
+   `${CLAUDE_SESSION_ID}`; a backslash before a dollar sign; or an exclamation
+   mark before a backtick. When a skill loads, the loader swaps the first
+   kinds for the arguments or a path, eats the backslash, and runs the command
+   the last one holds, so the session gets text the file doesn't have. An
+   ordinary shell variable and `$(...)` are fine, and awk's whole line is
+   written `$(0)`. The brace-and-digit form is a guard: the loader doesn't swap
+   it today. The list was read on Claude Code 2.1.318, the version
+   `.github/workflows/ci.yml` pins, so whoever moves that pin checks it again.
+   `tests/test_skill_loader_tokens.py` enforces it.
 3. If you changed what a skill does, run its behavior cases:
    `claude plugin eval . --tag <skill> --ablation none --scaffold --trust-plugin --allow-tools Bash Write Edit --judge-model sonnet --threshold 0.8 --no-publish`.
    The `debug` and `run-plan` cases reach the retro step, but the harness gives

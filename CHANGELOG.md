@@ -6,8 +6,10 @@ All notable changes to The Foundry. Format loosely follows
 
 ## [Unreleased]
 
-Two batches. Steadier measuring changes the scripts, graders and gate that
+Three batches. Steadier measuring changes the scripts, graders and gate that
 measure the plugin. Claims that get checked changes `agents/` and `skills/`.
+The loader and the clocks fixes a skill's text reaching the session swapped,
+and tests that time themselves on a busy machine.
 The plugin stays 3.2.0 in every file until the release; the version bump waits
 for it.
 
@@ -92,6 +94,28 @@ with the runner on 3.2.0's text: 0 of 4 lost to the harness, 4 of 4 proved.
 hand; no wrong reply is on record for either, so that shows only that the
 patterns take fresh right wording. Detail: `evals/README.md`, "The results,
 after steadier measuring", and `docs/design.md` section 5.
+
+### The loader and the clocks
+
+Design: `docs/design.md` section 7; plan and build log:
+`docs/plans/2026-11-30-loader-and-clocks.md`.
+
+- `skills/run-plan/SKILL.md`: the brief command's five `$0` are now `$(0)`.
+  Loaded with arguments, the skill had them swapped for the plan's path, so
+  the command differed from the file. `tests/test_skill_loader_tokens.py`
+  scans the files git tracks under `skills/` and fails on a token the loader
+  swaps, eats or runs; CONTRIBUTING's step 2 lists them.
+- Ten timing tests measure CPU time, not wall time: nine with a limit of 5 s
+  or under, and a 10 s test that shares a helper with one of them. Limits
+  unchanged. One of the ten failed in 9 of 20 runs on `main`'s commit beside a
+  full pass of the runner, and in 0 of 20 on the branch. The 20 s check-script
+  test in `tests/test_rulings_reach_the_tester.py` stays on its wall clock.
+- Three tests of the runner's timeout in `tests/test_run_tests.py` (two in
+  `HangTest`, one in `FailureShapesTest`) run again when the hanging fixture
+  never started, three runs at most, each rerun saying so on stderr. One of
+  the three errored on CI on 2026-11-30 with its fixture's `pids` file
+  missing; all three share the race. That stall was not reproduced here.
+  `LateStartTest` and `RunUntilStartedTest` are new.
 
 ## [3.2.0] — 2026-11-28
 
