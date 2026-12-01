@@ -1,12 +1,16 @@
 """Pin on the tokens the Claude Code skill loader acts on, in every file under skills/.
 
-The list was read on Claude Code 2.1.318 (design section 7, "What was found
-first"): the loader swaps a dollar sign and digit, $ARGUMENTS, and the
-CLAUDE_SKILL_DIR, CLAUDE_PLUGIN_ROOT and CLAUDE_SESSION_ID brace forms; it
-treats a backslash before a dollar sign as an escape; and it runs a bang
-followed by a backtick as a command. The brace-and-digit form (${1}) is a
-guard: the loader leaves it alone today, but it is kept out of the skills
-in case a later release starts to act on it.
+The list was read on Claude Code 2.1.318 in two probes (design section 7,
+"What was found first", and the qa pass's fix batch): the loader swaps a
+dollar sign and digit, $ARGUMENTS, and the brace forms of CLAUDE_SKILL_DIR,
+CLAUDE_PLUGIN_ROOT, CLAUDE_SESSION_ID, CLAUDE_EFFORT, CLAUDE_PROJECT_DIR and
+CLAUDE_PLUGIN_DATA; it treats a backslash before a dollar sign as an escape;
+it runs a bang followed by a backtick as a command; and it runs a fenced
+block opened with three backticks and a bang at load. Two forms are guards:
+the brace-and-digit form (${1}) and a CLAUDE_ brace name the loader doesn't
+know (${CLAUDE_OTHER_THING}). The loader leaves both alone today, but they
+are kept out of the skills in case a later release starts to act on them.
+The bare forms ($CLAUDE_EFFORT), $name and ${name} are left alone and pass.
 
 A hit is reported as file:line:token, so a failure says where.
 """
@@ -20,19 +24,32 @@ SKILLS = ROOT / "skills"
 RUN_PLAN = SKILLS / "run-plan" / "SKILL.md"
 
 LOADER_TOKENS = re.compile(
-    r"\$\{?[0-9]|\$ARGUMENTS|\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT|SESSION_ID)\}|\\\$|!`"
+    r"\$\{?[0-9]|\$ARGUMENTS|\$\{CLAUDE_[A-Z0-9_]+\}|\\\$|!`|^[ \t]*`{3,}!"
 )
 
 MUST_CATCH = [
     "$0", "$1", "$9", "${1}", "${1:-x}", "$00", "word$0", "$ARGUMENTS",
     "$ARGUMENTS[0]", "${CLAUDE_SKILL_DIR}", "${CLAUDE_PLUGIN_ROOT}",
-    "${CLAUDE_SESSION_ID}", "\\$0", "\\$ARGUMENTS", "\\$HOME", "!`date`",
+    "${CLAUDE_SESSION_ID}", "${CLAUDE_EFFORT}", "${CLAUDE_PROJECT_DIR}",
+    "${CLAUDE_PLUGIN_DATA}", "${CLAUDE_OTHER_THING}", "\\$0", "\\$ARGUMENTS", "\\$HOME", "!`date`",
 ]
 
 MUST_PASS = [
     "$N", '"$PLAN"', "${f}", "$(0)", '$(wc -l < "$B")', "$HOME", "${N:?}",
-    "$@", "$f1", "price 5$",
+    "$@", "$f1", "price 5$", "$CLAUDE_PROJECT_DIR", "$CLAUDE_EFFORT", "${CLAUDE}",
 ]
+
+# A fence line only means something at the start of a line, so these are whole texts, not the six shapes.
+FENCE_MUST_CATCH = {
+    "fence and bang alone": "```!\ndate\n```",
+    "fence and bang indented two spaces": "  ```!\ndate\n  ```",
+    "four backticks and bang": "````!\ndate\n````",
+}
+FENCE_MUST_PASS = {
+    "fence and bash": "```bash\ndate\n```",
+    "fence alone": "```\ndate\n```",
+    "bang after inline code in prose": "see `date`! then go",
+}
 
 
 def hits(text, name="text"):
@@ -69,6 +86,14 @@ def with_token(token, shape):
     return text + line + "\n"
 
 
+def with_text(block):
+    """Return the run-plan text with a block of lines added at the end, starting at a line start."""
+    text = RUN_PLAN.read_text(encoding="utf-8")
+    if not text.endswith("\n"):
+        text += "\n"
+    return text + block + "\n"
+
+
 class LoaderTokensTest(unittest.TestCase):
     def test_no_skill_file_holds_a_loader_token(self):
         """AC-3: the skills as they are hold none of the tokens."""
@@ -89,6 +114,15 @@ class LoaderTokensTest(unittest.TestCase):
                 with self.subTest(token=token, shape=shape):
                     found = hits(with_token(token, shape), "SKILL.md")
                     self.assertTrue(found, f"{token!r} in a {shape} line was not caught")
+
+    def test_a_fence_line_with_a_bang_is_caught_at_a_line_start_and_the_safe_fences_are_not(self):
+        """AC-3: three or more backticks and a bang at a line start are reported; a bash fence, a bare fence and a bang after inline code are not."""
+        for name, block in FENCE_MUST_CATCH.items():
+            with self.subTest(case=name):
+                self.assertTrue(hits(with_text(block), "SKILL.md"), f"{name} was not caught")
+        for name, block in FENCE_MUST_PASS.items():
+            with self.subTest(case=name):
+                self.assertEqual(hits(with_text(block), "SKILL.md"), [])
 
     def test_a_token_in_a_tracked_skill_file_is_found_and_an_untracked_file_is_not_read(self):
         """AC-3: in a temp git repo, a tracked skill file with a token is reported; a binary untracked file is skipped."""

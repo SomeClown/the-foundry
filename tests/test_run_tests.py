@@ -66,9 +66,10 @@ HANG_BODY = """
 HANG = module(HANG_BODY % "")
 HANG_IGNORING_SIGTERM = module(HANG_BODY % "import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)")
 
-# The first start in a fixture root is 5 s late; later starts in the same root are not.
+# The first start in a fixture root is 60 s late, far past any limit a test sets, so the first run is
+# killed before it can write `pids` however slow the kill is; later starts in the same root are not.
 # The delay comes before the SIGTERM-ignore line, so the stubborn fixture is late too.
-LATE = 'L = os.path.join(HERE, "late-once"); os.path.exists(L) or (open(L, "w").close(), time.sleep(5))'
+LATE = 'L = os.path.join(HERE, "late-once"); os.path.exists(L) or (open(L, "w").close(), time.sleep(60))'
 HANG_LATE = module(HANG_BODY % LATE)
 HANG_IGNORING_SIGTERM_LATE = module(HANG_BODY % (LATE + "; import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)"))
 
@@ -432,27 +433,33 @@ class LateStartTest(RunnerCase):
         with contextlib.redirect_stderr(seen):
             check(text)
         lines = seen.getvalue().splitlines()
-        self.assertGreaterEqual(len(lines), 1, "the 5 s late fixture was never run again")
+        self.assertGreaterEqual(len(lines), 1, "the late fixture was never run again")
         matches = [RERUN_LINE.match(l) for l in lines]
         self.assertNotIn(None, matches, lines)
         self.assertEqual([m.group(1) for m in matches], [str(limit)] * len(lines))
         self.assertEqual([m.group(2) for m in matches], [str(n) for n in range(2, 2 + len(lines))])
 
-    def test_a_hang_is_killed_with_its_stray_child_when_the_fixture_starts_5s_late(self):
+    def test_a_hang_is_killed_with_its_stray_child_when_the_fixture_starts_late(self):
         self.assert_first_rerun_is_run_2_of_3(self.check_hang_killed, HANG_LATE, 3)
 
-    def test_a_child_that_ignores_sigterm_is_killed_when_the_fixture_starts_5s_late(self):
+    def test_a_child_that_ignores_sigterm_is_killed_when_the_fixture_starts_late(self):
         self.assert_first_rerun_is_run_2_of_3(self.check_stubborn_killed, HANG_IGNORING_SIGTERM_LATE, 2)
 
-    def test_a_failing_file_and_a_hanging_file_both_report_when_the_fixture_starts_5s_late(self):
+    def test_a_failing_file_and_a_hanging_file_both_report_when_the_fixture_starts_late(self):
         self.assert_first_rerun_is_run_2_of_3(self.check_failing_and_hanging, HANG_LATE, 3)
 
 
 class RunUntilStartedTest(RunnerCase):
     """The logic of run_until_started with run_runner faked: no real process, no clock, no waiting."""
 
+    # time.monotonic, scripted: each run reads it twice (before and after), so the runs last 10, 3 and 7 s.
+    CLOCK = [0, 10, 10, 13, 13, 20]
+
     def drive(self, writes_pids_on):
-        """Call run_until_started with a fake runner that writes `pids` on call number `writes_pids_on` (None: never)."""
+        """Call run_until_started with a fake runner that writes `pids` on call number `writes_pids_on` (None: never).
+
+        The fake gives each call its own CompletedProcess (stdout "run <n>") and the clock is scripted.
+        """
         root = self.fixture({})
         calls = []
 
@@ -460,11 +467,12 @@ class RunUntilStartedTest(RunnerCase):
             calls.append(args)
             if len(calls) == writes_pids_on:
                 (root_ / "tests" / "pids").write_text("1 2")
-            return subprocess.CompletedProcess(args, 1, "", "")
+            return subprocess.CompletedProcess(args, 1, "run %d" % len(calls), "")
 
         seen = io.StringIO()
         result = error = None
-        with mock.patch.object(self, "run_runner", side_effect=fake), contextlib.redirect_stderr(seen):
+        with mock.patch.object(self, "run_runner", side_effect=fake), \
+                mock.patch.object(time, "monotonic", side_effect=self.CLOCK), contextlib.redirect_stderr(seen):
             try:
                 result = self.run_until_started(root, "--timeout", "1")
             except AssertionError as e:
@@ -476,6 +484,7 @@ class RunUntilStartedTest(RunnerCase):
         self.assertIsNone(error)
         self.assertEqual((calls, lines), (1, []))
         self.assertEqual(result[0].returncode, 1)
+        self.assertEqual((result[0].stdout, result[1]), ("run 1", 10))
 
     def test_a_fixture_that_starts_on_the_second_run_gives_one_line_saying_run_2_of_3(self):
         result, error, calls, lines, _ = self.drive(2)
@@ -483,6 +492,8 @@ class RunUntilStartedTest(RunnerCase):
         self.assertEqual(calls, 2)
         self.assertEqual(len(lines), 1, lines)
         self.assertRegex(lines[0], r"the hanging fixture had not started when the 1 s limit fired; run 2 of 3$")
+        # The result is the run that wrote `pids` (call 2), and its seconds are its own, not since call 1.
+        self.assertEqual((result[0].stdout, result[1]), ("run 2", 3))
 
     def test_a_fixture_that_starts_on_the_third_run_gives_lines_for_runs_2_and_3(self):
         result, error, calls, lines, _ = self.drive(3)
@@ -491,6 +502,7 @@ class RunUntilStartedTest(RunnerCase):
         self.assertEqual(len(lines), 2, lines)
         self.assertRegex(lines[0], r"run 2 of 3$")
         self.assertRegex(lines[1], r"run 3 of 3$")
+        self.assertEqual((result[0].stdout, result[1]), ("run 3", 7))
 
     def test_a_fixture_that_never_starts_fails_saying_so_after_exactly_three_runs(self):
         result, error, calls, lines, root = self.drive(None)
