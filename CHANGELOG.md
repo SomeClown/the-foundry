@@ -6,10 +6,11 @@ All notable changes to The Foundry. Format loosely follows
 
 ## [Unreleased]
 
-Three batches. Steadier measuring changes the scripts, graders and gate that
-measure the plugin. Claims that get checked changes `agents/` and `skills/`.
-The loader and the clocks fixes a skill's text reaching the session swapped,
-and tests that time themselves on a busy machine.
+Three batches and one fix outside them. Steadier measuring changes the scripts,
+graders and gate that measure the plugin. Claims that get checked changes
+`agents/` and `skills/`. The loader and the clocks fixes a skill's text
+reaching the session swapped, and tests that time themselves on a busy machine.
+The fix outside the batches is a scaffold that could race a test's cleanup.
 The plugin stays 3.2.0 in every file until the release; the version bump waits
 for it.
 
@@ -121,6 +122,26 @@ Design: `docs/design.md` section 7; plan and build log:
   the three errored on CI on 2026-11-30 with its fixture's `pids` file
   missing; all three share the race. That stall was not reproduced here.
   `LateStartTest` and `RunUntilStartedTest` are new.
+
+### A scaffold that raced its test's cleanup
+
+`evals/ship-names-the-merge-method/scaffold.sh` now turns git's background
+maintenance off: `-c maintenance.auto=false` on its commits, and
+`maintenance.auto false` in `origin.git`'s own config right after the bare
+init. Every commit and every push started a detached `git maintenance run
+--auto`, which does nothing unless two or more loose objects sit in
+`objects/17`; then it runs a real `git repack` that can still be writing into
+`origin.git/objects` after the script returns. At the final gate of the loader
+and clocks batch, `ScaffoldTest.test_every_scaffold_builds_with_exit_0` once
+failed with `OSError: [Errno 66] Directory not empty: 'objects'` while its temp
+folder was removed. The bare repo needs its own setting because git strips a
+command-line `-c` before it starts `receive-pack`, so the flag never reaches
+the receiving side of a local push. `ScaffoldStartsNoMaintenanceTest` in
+`tests/test_ship_merge_method.py` builds the scaffold under git's trace2 and
+fails if it starts `maintenance`, `gc`, `repack`, `pack-refs` or `prune`, or if
+the bare repo lacks the setting. Two sibling scaffolds have the same latent
+fault and are not fixed here: `evals/ship-asks-before-pushing` and
+`evals/run-plan-skips-an-empty-log-commit`.
 
 ## [3.2.0] — 2026-11-28
 

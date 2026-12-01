@@ -724,6 +724,13 @@ Two sandbox quirks the fixtures work around:
 - **pytest:** the sandbox's Python has no pytest, so the planted-bug fixtures
   use the standard library's `unittest`.
 
+A scaffold that commits or pushes turns git's auto-maintenance off: `-c
+maintenance.auto=false` on its own git commands and, for a repo that receives a
+push, `maintenance.auto false` in that repo's own config, since a command-line
+`-c` doesn't reach the receiving side. Otherwise a detached repack can still be
+writing after the script returns and fail the test's temp-folder cleanup (see
+`ScaffoldStartsNoMaintenanceTest` in `tests/test_ship_merge_method.py`).
+
 Cases that need the user to answer mid-conversation are written as "here's
 the conversation so far; send your next message", because the harness can't
 play the user. That's also how they were tested by hand, so nothing is lost.
