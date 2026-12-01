@@ -579,10 +579,8 @@ class RetroPinMutationTest(unittest.TestCase):
     def test_readme_and_privacy_lose_what_an_entry_holds(self):
         for rel in ("README.md", "PRIVACY.md"):
             with self.subTest(doc=rel):
-                # README's second paragraph still names two skills (Task 12's); PRIVACY.md names three (Task 7).
-                phrase = ("the date, the repo's top folder's name, the plan file's name, the bug's short name or what shipped, and one line per correction"
-                          if rel == "PRIVACY.md" else
-                          "the date, the repo's top folder's name, the plan file's name or the bug's short name, and one line per correction")
+                # Both documents name all three skills' entries (PRIVACY.md in Task 7, the README in the docs batch).
+                phrase = "the date, the repo's top folder's name, the plan file's name, the bug's short name or what shipped, and one line per correction"
                 self.assertCaughtBy(rel, lambda t: flat_sub(t, phrase, "some notes"),
                                     "test_readme_and_privacy_say_where_and_what")
 

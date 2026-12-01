@@ -1313,11 +1313,11 @@ class RetroTest(unittest.TestCase):
         self.assertNotIn("- none", self.raw("ship")[self.raw("ship").index("### The retro"):])
 
     def test_readme_and_privacy_say_where_and_what(self):
-        # PRIVACY.md names all three skills' entries (Task 7). The README's second retro paragraph still
-        # names two skills (Task 12's to update), so its phrase stays the old one until then.
+        # README.md and PRIVACY.md both name all three skills' entries (PRIVACY.md in Task 7, the README's
+        # second retro paragraph in the docs batch), so one phrase holds for both.
         what_an_entry_holds = {
-            "README.md": "the date, the repo's top folder's name, the plan file's name or the bug's short name, and one line per correction",
-            "PRIVACY.md": "the date, the repo's top folder's name, the plan file's name, the bug's short name or what shipped, and one line per correction",
+            name: "the date, the repo's top folder's name, the plan file's name, the bug's short name or what shipped, and one line per correction"
+            for name in ("README.md", "PRIVACY.md")
         }
         for path in (README, ROOT / "PRIVACY.md"):
             body = self.text(path)

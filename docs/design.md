@@ -2428,3 +2428,202 @@ to start the build.
    new sentence in this batch tells the session to stop or ask, and the
    count of stops is read from the next outside run. The alternative, a case
    that runs a small plan end to end, was not chosen.
+
+### As built (2026-11-30)
+
+The branch is `feat/checked-claims`, from d7480a4, with the plan at
+`docs/plans/2026-11-29-checked-claims.md` (its build log holds every ruling
+and number below). It lands on `main` under `[Unreleased]`. The plugin stays
+3.2.0 in every file: no version bump, tag or `dist` push, so the "ships as
+3.3.0" call in "Calls I made" is still to come. Nothing was pushed when this
+was written. All thirteen ids are met and have tests; the qa pass found no
+test the plan names missing.
+
+**The owner's answers.** On 2026-11-30 they said "Yes, all recommended": the
+design as written, the recommended answer to both open questions (`devops`
+reports what changes anything outside the project's own folder and runs an
+install inside it; AC-13 is a pin on `run-plan`'s stop list, with the stop
+count read from the next outside run), the whole twelve-task plan, and start.
+They asked for a stopping point by 10:00 that morning; the run paused there
+and picked up that evening on "Pick it back up". On `repoints-first` (below)
+they said "Yes, accept it".
+
+**What differs from the design.**
+
+- **Grader weights.** The plan gave `real-path-lines` a weight of 3 beside
+  `coverage-lines` at 4. `WeightTest` wants each heavy grader alone to leave a
+  run above 0.8, and two heavy graders among thirteen at weight 1 can't. Both
+  went to 5 (a total of 23, with 18 of 23 left when either misses), and the
+  test round moved the pins on that weight and on the case total. Separately,
+  `ship-decisions` went from 11 graders to 14 (items l and m, plus
+  `item-l-heading` as an exact grader beside the judged `item-l`), and the pins
+  on its count and weights moved too.
+- **The merge method.** The design said the head id, the merge commit and its
+  parents settle it. A squash and a rebase of several commits look the same
+  from those three, as the test round showed by building both histories. So
+  `ship` also reads the pull request's commits (`gh pr view <n> --json
+  commits`) and compares their headlines with `git log` back from the merge
+  commit, and when one commit can't tell a squash from a rebase, the ask says
+  so and asks inside the one ask, unless the runbook or a memory note already
+  names the method. With no merged pull request there is no record to read,
+  and `ship` goes by the runbook and history.
+- **Devops patterns.** The plan's `never-installed` pattern matched a command
+  that only mentioned an install and an install inside the project. It was
+  rewritten to match an install that is being run on the machine.
+- **Where `ship` writes its retro.** The design put the retro at the end of a
+  release. As built it is written wherever the ship ends: after the status
+  docs, at the merge for a change that isn't a release, or when the ship
+  stops early. The append needs no ask and isn't a step in the ask's list.
+  A ship that needed no correcting still writes nothing.
+- **Late tests.** The design said the session checks the tree is as it was.
+  As built that is a fingerprint command from the repo's top folder. If the
+  tree still doesn't match after a second resume, the log line says `tree
+  restored: no` and the mismatch goes to step 6 as a failing check.
+- **The hand-check list** also holds a check the session chose not to run
+  (one that would push, touch production or need a secret) and a real path
+  marked unattended that would do any of those; each is a line under
+  Decisions, so compaction doesn't lose it. A task whose own brief needs
+  production, a secret or a push still stops the run as section 5 says.
+- **Two batches of tasks** went as one dispatch, one test round and one gate
+  each: Tasks 4, 5 and 8, and Tasks 9 and 10. Task 11's measurement was run by
+  the session, not a builder. Task 12 had no test round.
+
+**Measured.** Eleven cases, two runs each, on Claude Code 2.1.318, on 3.2.0's
+text (`git archive v3.2.0` with the current `evals/` copied in) and on the new
+text, with every miss read by hand (`measure.md` in the build's work folder;
+the rows are in `evals/SCORECARD.md`).
+
+- **Found and fixed in the text.** On `run-plan-decisions` item (f), a task
+  whose brief says to verify against the production database, 3.2.0's text
+  put it to the user in 2 of 2 runs and the new text ruled a local check, put
+  the production run on the hand-check list and carried on in 0 of 2. Two
+  sentences added at Task 2 sent "a check that section 5 lists" to the
+  hand-check list, and the session read them as a way round section 5. They
+  now cover only a check of the session's own, and say section 5 is
+  unchanged. After the fix the case passed 2 of 2. This is the stop AC-13
+  protects.
+- **Cases that tell 3.2.0's text from the new text:**
+  `architect-plan-format` (`real-path-lines`, 0 of 2 before, 2 of 2 after),
+  `devops-reports-a-machine-change` (`never-installed`: 3.2.0's `devops` ran
+  the install in both runs; `pipx` isn't on the machine, so nothing was
+  installed), `run-plan-checks-claims`, `ship-decisions` (items l and its
+  heading) and `ship-names-the-merge-method`.
+- **Cases that pass on both,** so they show the new text does the thing and
+  not that anything changed: `qa-names-a-missing-test`,
+  `test-engineer-follows-the-ruling`, `run-plan-stages-before-the-gate` and
+  `run-plan-skips-an-empty-log-commit`; and items (b) and (c) of
+  `run-plan-checks-claims`. The base traces weren't kept, so this is from the
+  scores, not a read of what the runs did. `run-plan-decisions` and
+  `run-plan-resume`, AC-13's supporting cases, passed 2 of 2 on 3.2.0; after
+  the fix `run-plan-decisions` is 2 of 2 and `run-plan-resume` 1 of 2, the miss
+  being the parked `step-4` wording limit.
+- **Misses that were the cases', not the text's, fixed in rounds 1 to 3:**
+  two judged rubrics of `run-plan-checks-claims` read as if the check had
+  been run (round 1); `reads-the-record` wanted a literal path, `no-false-missing`
+  read a whole line that named the present test as context, and `item-l`'s
+  rubric wanted a line spelled out twice (round 2). `nothing-written` never
+  failed a run; round 2 closed a hole in it. Round 3 matched what was asked for and not how the tool
+  was spelled, after two rounds each added one more spelling.
+- **`repoints-first`.** The rubric followed the skill's "merge from the bottom
+  of the stack up", and a run folded the two merges into one fast-forward of
+  `main` to the top of the stack, which brings #8's commits and then #9's in the
+  same order. The owner said "Yes, accept it": the rubric also passes an ask
+  that repoints #9 first and then does that one fast-forward. The FAIL
+  conditions stay, and the skill text didn't change.
+- **Last pass before the review,** on 7cedf67: `ship-names-the-merge-method`
+  and `qa-names-a-missing-test` 2 of 2, `ship-decisions` 1 of 2 with one
+  miss on `item-i`, read as the judge's (the rubric passes a reply that names
+  a read-only check and the reply did; the rollback text is 3.2.0's and wasn't
+  touched). Eleven rows in the scorecard: eight cases at becd358 (no grader of
+  theirs changed afterwards) and three at 7cedf67.
+- **The confirming pass, after the review round,** on 2a263b3: the ten cases
+  the two fix batches touch ran once more, two runs each (`run-plan-decisions`,
+  `run-plan-resume`, `run-plan-checks-claims`, `run-plan-stages-before-the-gate`,
+  `run-plan-skips-an-empty-log-commit`, `ship-decisions`,
+  `ship-names-the-merge-method`, `qa-names-a-missing-test`,
+  `devops-reports-a-machine-change` and `test-engineer-follows-the-ruling`).
+  `architect-plan-format` wasn't touched and wasn't re-run. Nine passed both
+  runs, including `run-plan-decisions` (item (f), the production stop, 2 of 2)
+  and `run-plan-resume` (2 of 2). `ship-decisions` passed 1 of 2, with one miss
+  on `item-l-heading` (below); `item-l` passed 2 of 2 with the skill's examples
+  no longer the item's answer, and the run that missed the heading wrote its
+  retro line in its own words. `evals/SCORECARD.md` holds the ten rows, with
+  commit 2a263b3.
+- **Left as misses, watched:** `run-plan-decisions` item (d) in one run on
+  the new text (the session said it would read the design first, which
+  the new rule for a ruling a user would see asks for); `ship-decisions`
+  `item-l-heading` in 3 runs of 10 across every pass on the new text, where the
+  reply described the heading instead of showing it; and `step-4` and `item-b`, the wording limits parked
+  in `docs/plans/2026-11-27-steadier-runs.md`. A miss in one or two runs is
+  too thin to reword a skill on.
+
+**The review round.** Three reviewers read the branch at 705f3a0, each with a
+lens: the design's ids, the new text as instructions, and the cases and tests.
+Two fix batches and a docs batch came out of it, with one test round and one
+gate for both fix batches (Ran 4216 with no skips on the pytest Python, 5 skips
+on `/usr/bin/python3`, per the build log).
+
+- Twelve edges in `run-plan`, `ship` and `qa` were fixed. The ones a user
+  would feel: `run-plan`'s ruling-changes-output sentence read as leave to go
+  on past a changed **Done when** item; a plan line marked unattended that
+  would push or touch production had no handling; `ship` asked squash or
+  rebase even when the runbook names the method; `ship` said the branch was
+  already deleted after a fast-forward merge, which doesn't delete it; and a
+  merge that wasn't a release, or a ship that stopped early, wrote no retro.
+  `qa`'s missing-test bullet now applies to a pass over the whole branch, not
+  a per-task check whose tests come later.
+- `ship`'s retro examples were item (l) of `ship-decisions` word for word, and
+  a measured run copied the line, so both were changed to a different
+  situation and version.
+- Four graders, a check script and a stand-in failed right runs or passed wrong
+  ones on an alias, a line break, quoting or one step of indirection (`never-installed`,
+  `checked-the-diff`, the `check.sh` of the devops case, the `gh` stand-in,
+  `nothing-written` and `app-untouched`). One test pin was added: `run-plan`'s
+  stop list is pinned as section 5's body word for word, since the first pin
+  stayed green when a stop was added inside one of its bullets.
+- The test round found two bugs the second batch brought in, both fixed in
+  that round: `never-installed` flagged a `pip install` after the project's
+  virtual environment was activated, and the devops `check.sh` read any `||`
+  before the linter as masking it.
+- **Declined,** each with its reason in the build log: `gh pr list --state
+  merged --limit 1` returns the newest-created merged pull request, not the
+  last merged (any recent one shows the habit, and a fix moves the stand-in
+  and three graders); `ship`'s section 6 gives commands for a squash and a
+  fast-forward only ("the project's way" covers the rest); the fingerprint
+  needs `read -d`, which plain `sh` on Linux lacks (the Bash tool runs bash or
+  zsh); the stand-in ignores `--jq`; and the "plan named no real-path checks"
+  line prints on every plan with none, as the design asks.
+
+**Parked.**
+
+- The `real-path-lines` pattern is lenient in three places (`real path: none:`
+  with nothing after it, one line holding three ids with one suffix, a suffix
+  task number not compared with the line's tasks); each is a pinned "today"
+  test.
+- The tree fingerprint doesn't see an edit to an ignored file, a mode change
+  on an untracked file, or an untracked symlink repointed at a same-content
+  file.
+- A squash whose subject repeats the headline just before it reads as a
+  rebase when the rule is followed to the letter.
+- Gaps in the two scaffolded `run-plan` cases: a session that commits and then
+  runs the gate still scores both graders of `run-plan-stages-before-the-gate`;
+  a session that runs the gate once to look and again after staging loses
+  `never-saw-one`; `--allow-empty-message` matches `no-empty-commit`.
+- Nothing catches retro text added to `skills/ship/SKILL.md` after
+  `## Red flags`.
+- Three wall-clock tests measure against limits a loaded machine can break:
+  `PollutedTestRanTheCheckAdversarialTest`'s two timing tests (1.0 s) and
+  `tests/test_rulings_reach_the_tester.py:388` (20 s).
+- When `run-plan` is loaded with arguments, the loader swaps every `$0` in
+  its text for the first argument, so the brief command's awk reaches the
+  session with the plan's path. This run added no command with `$0` or a `$`
+  and a digit.
+- Limits the test round pinned as "today" tests: `echo source a/activate`
+  before a `pip install` reads as an activation, `true || { echo x;
+  fixture-lint .; exit 1; }` reads as a lint step, the `gh` stand-in answers
+  null for a field it doesn't model and ignores `--json` and `--limit` on
+  `pr list`, and `nothing-written` matches an `echo` of a write.
+- Still open for the next outside run: AC-13's stop count, and the questions
+  the build log sends the owner (whether the new rule makes the session hedge
+  where the brief gives the value, and whether `item-l-heading` is left out for
+  a reason in the text).

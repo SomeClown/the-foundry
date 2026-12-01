@@ -25,19 +25,20 @@ had run. Design: `docs/design.md` section 6; plan and build log:
   clear-contract change with no test seen failing gets a late-tests check;
   files are staged again before the gate and every test the brief names must
   exist; each real path that runs unattended is run once the gate is green, and
-  the ones that need the owner go on a hand-check list in the final report;
+  the ones that need the owner, or that would push or touch production or a
+  secret, go on a hand-check list in the final report, unrun;
   `rulings.md` in the work dir goes to every dispatch; a build-log edit that
   changed nothing makes no commit; a ruling that changes what a user sees is
   tried or its reference read before it's logged.
 - `agents/test-engineer.md` reads a rulings file the brief names and tests
   what the ruling says. `agents/qa.md` reports a test the plan names that isn't
-  in the branch as `[MISSING]`. `agents/devops.md` reports a command that
-  installs software or changes a tool's settings outside the project's folder,
-  instead of running it.
+  in the branch as `[MISSING]`, in a pass over the whole branch. `agents/devops.md`
+  reports a command that installs software or changes a tool's settings
+  outside the project's folder, and doesn't run it unless its brief says to.
 - `skills/ship/SKILL.md` works out the last pull request's merge method from
   GitHub's record and names it in the ask, repoints stacked pull requests
-  before the first merge, and writes retro lines (`PRIVACY.md` and the README
-  `ship` row say so).
+  before the first merge, and writes retro lines wherever the ship ends
+  (`PRIVACY.md` and the README `ship` row say so).
 - Evals: seven new cases (`test-engineer-follows-the-ruling`,
   `qa-names-a-missing-test`, `devops-reports-a-machine-change`,
   `ship-names-the-merge-method`, `run-plan-checks-claims`,

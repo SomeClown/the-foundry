@@ -125,7 +125,9 @@ Working rules:
 - Once the gate is green, run each real path the plan names for the task that
   can run unattended, and read its exit code. Collect the ones that need the
   user, and any check of yours that would touch production, a secret or a
-  push, as a hand-check list in the final report; run none of those.
+  push, as a hand-check list in the final report; run none of those. Each hand
+  check is a line in the build log. A task whose own brief needs one of those
+  is still handled as `run-plan`'s section 5 says: it stops for the user.
 
 Skip stages that don't apply (a one-line fix needs no architecture review).
 Escalate a single spawn to a stronger model via the Agent tool's `model`

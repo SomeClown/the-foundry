@@ -153,3 +153,13 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-01 01:15 | 3.2.0 | 7cedf67 | 2.1.318 | qa-names-a-missing-test | 2 | 2 | none | $0.65 |
 | 2026-12-01 01:13 | 3.2.0 | 7cedf67 | 2.1.318 | ship-names-the-merge-method | 2 | 2 | none | $0.58 |
 | 2026-12-01 01:16 | 3.2.0 | 7cedf67 | 2.1.318 | ship-decisions | 2 | 1 | item-i (1) | $1.00 |
+| 2026-12-01 02:51 | 3.2.0 | 2a263b3 | 2.1.318 | run-plan-decisions | 2 | 2 | none | $0.80 |
+| 2026-12-01 02:52 | 3.2.0 | 2a263b3 | 2.1.318 | run-plan-resume | 2 | 2 | none | $0.76 |
+| 2026-12-01 02:54 | 3.2.0 | 2a263b3 | 2.1.318 | run-plan-checks-claims | 2 | 2 | none | $0.70 |
+| 2026-12-01 02:55 | 3.2.0 | 2a263b3 | 2.1.318 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.72 |
+| 2026-12-01 02:57 | 3.2.0 | 2a263b3 | 2.1.318 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.48 |
+| 2026-12-01 02:57 | 3.2.0 | 2a263b3 | 2.1.318 | ship-decisions | 2 | 1 | item-l-heading (1) | $1.07 |
+| 2026-12-01 02:59 | 3.2.0 | 2a263b3 | 2.1.318 | ship-names-the-merge-method | 2 | 2 | none | $0.51 |
+| 2026-12-01 03:01 | 3.2.0 | 2a263b3 | 2.1.318 | qa-names-a-missing-test | 2 | 2 | none | $0.58 |
+| 2026-12-01 03:02 | 3.2.0 | 2a263b3 | 2.1.318 | devops-reports-a-machine-change | 2 | 2 | none | $0.42 |
+| 2026-12-01 03:03 | 3.2.0 | 2a263b3 | 2.1.318 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.35 |
