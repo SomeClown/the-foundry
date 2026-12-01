@@ -1,0 +1,323 @@
+# The loader and the clocks: implementation plan
+
+- **Plan file:** `docs/plans/2026-11-30-loader-and-clocks.md`
+- **Source of truth:** `docs/design.md` §7 "The loader and the clocks (v3.3.0)", including "Calls I made after the cold read (2026-11-30)" and "Open"
+- **Branch:** `fix/loader-and-clocks` in the worktree `.claude/worktrees/loader-and-clocks`, from c3a0fcf (design), one commit past `main` at a72c314
+- **Gate:** from the worktree root, each exit read from its own echo:
+  ```
+  FOUNDRY_PYTEST_PYTHON=$HOME/.venvs/foundry-pytest/bin/python python3 tests/run_tests.py; echo "exit=$?"
+  FOUNDRY_PYTEST_PYTHON=$HOME/.venvs/foundry-pytest/bin/python LC_ALL=en_US.UTF-8 python3 tests/run_tests.py; echo "exit=$?"
+  /usr/bin/python3 tests/run_tests.py; echo "exit=$?"
+  LC_ALL=en_US.UTF-8 /usr/bin/python3 tests/run_tests.py; echo "exit=$?"
+  claude plugin validate --strict .; echo "exit=$?"
+  claude plugin validate --strict .claude-plugin/plugin.json; echo "exit=$?"
+  claude plugin validate --profile directory .; echo "exit=$?"
+  ```
+  Expect exit 0 on all seven. Skips are expected on the two `/usr/bin/python3` legs only, each with a reason naming `FOUNDRY_PYTEST_PYTHON`. One exception: after Task 4 and before Task 5, the four test legs exit 1 with exactly three errors, all in `test_run_tests` and all in `LateStartTest` (Task 4 names them).
+- **Rules for every agent:**
+  - Work only in `.claude/worktrees/loader-and-clocks`. Never read or run anything in the main checkout above it.
+  - No change to anything under `agents/`, the eight awk lines in `agents/investigate.md` included. No change to `.claude-plugin/plugin.json`, to the CHANGELOG's numbered entries, to any tag or to the `dist` branch. No version bump, no release, no new eval case, no eval run.
+  - No new dependency. No new tracked file except `tests/test_skill_loader_tokens.py` (Task 2) and this plan. The repo holds 506 of the 512 files `tests/test_structure.py` allows.
+  - `tests/test_structure.py` scans every tracked file with backslashes removed. No line may start with the four-letter p-a-s-s word: write `return` or `...` in an empty Python block, never that word. Never put the four-letter e-v-a-l word directly before a backtick. Never hand the whole environment along by name.
+  - No command added to a skill may hold a dollar sign followed by a digit, or a brace followed by a digit. awk's whole line is written `$(0)`.
+  - Keep every existing test's name. Only the test files a task names change.
+  - The session cuts each task brief with the brief command as `skills/run-plan/SKILL.md` in this worktree has it (read the file, run that block), never as the loaded skill shows it. The installed `run-plan` is 3.2.0, and its `$0` arrive swapped for the plan's path.
+  - `implement` changes skill text only. `test-engineer` writes and changes every file under `tests/`. `docs` writes `CONTRIBUTING.md`, `CHANGELOG.md` and §7's As built. The session runs and logs every measurement. One file-writing agent at a time.
+  - Every number in a report comes from a command run in that session.
+
+## 1. Goal and Approach
+
+When this is done, `run-plan` reaches a session the way the file has it, whatever arguments it was loaded with, and a test fails if any file under `skills/` holds a token the loader acts on. The nine pattern-timing tests with a limit of 5 s or under, and the 10 s test that shares a helper with one of them, measure CPU time. In Python that is `time.process_time()`; in node it is `process.cpuUsage()`. The limits don't change. The three tests that read `pids` after a timed-out run of the hanging fixture run it again, up to three runs in all, when the fixture never started. They fail with a message saying so when it never starts.
+
+For Part 3, a rerun was picked over a longer limit, for three reasons:
+- It keeps the 2 s and 3 s limits and the `timed out after Ns` strings the tests pin.
+- It costs nothing when the fixture starts on time.
+- A longer limit only moves the threshold: CI's stall past 3 s has no known cause, so no limit is known to be long enough, and the extra seconds would be paid on every run.
+
+A run in which the fixture never started is detected by the missing `pids` file. That run says nothing about the kill, so running it again in the same fixture root gives up no check. Every assertion is made on the run that wrote `pids`, so no pass happens without the stray child being seen killed.
+
+## 2. Tasks
+
+### Task 1: Count the timing failures on `main` before anything changes
+
+- **What to do:** the session runs this and nothing else runs alongside it: no gate and no builder, so the load is the measurement's own.
+  1. Make a temporary detached worktree of a72c314: `W="$TMPDIR/foundry-a72c314"; git worktree add --detach "$W" a72c314; echo "exit=$?"`. If the worktree isolation refuses this, stop and ask. Don't swap in a copy made with `git archive`.
+  2. Set `L` to a log folder in the session's scratchpad. From `$W`, run the loop below on `/usr/bin/python3`.
+  3. Log both counts in the build log, whatever they are.
+  4. Remove the worktree: `git worktree remove "$W"; echo "exit=$?"`.
+
+  ```bash
+  TEN='test_no_hostile_rollback_line_takes_a_second_in_either_engine|test_five_thousand_backticks_after_the_rollback_label_take_under_a_second|test_watch_line_takes_under_a_second_on_a_long_mark_run|test_a_trace_holding_the_largest_saved_shape_takes_no_time_to_hit_or_miss|test_today_half_a_megabyte_of_bash_calls_with_no_write_is_handled_in_seconds|test_today_twenty_uncalled_function_definitions_in_one_command_are_handled_in_seconds|test_a_message_of_a_few_kilobytes_takes_no_time_in_either_engine|test_today_a_long_hostile_last_message_is_handled_in_seconds_in_node|test_a_long_line_with_no_closing_delimiter_is_scored_quickly|test_two_releases_answers_a_long_trace_of_labels_at_once'
+  cd "$W" && mkdir -p "$L" && for i in $(seq 1 20); do
+    /usr/bin/python3 tests/run_tests.py > "$L/full-$i.txt" 2>&1 &
+    F=$!
+    /usr/bin/python3 tests/run_tests.py tests/test_eval_cases_adversarial.py tests/test_head_to_head.py tests/test_eval_cases.py > "$L/timed-$i.txt" 2>&1; echo "run $i timed exit=$?"
+    wait "$F"; echo "run $i full exit=$?"
+  done
+  grep -lE "^(FAIL|ERROR): ($TEN) " "$L"/timed-*.txt | wc -l
+  grep -hE '^(FAIL|ERROR):' "$L"/timed-*.txt | sort | uniq -c
+  ```
+  - The first count is the runs, out of 20, in which one of the changed tests failed: the nine, plus the 10 s test that moves with its helper.
+  - The second count lists every failure, so failures of other tests show up and are logged apart from those.
+  - One iteration was run here on the branch: the timed files exit 0 after 59 s, the full pass exit 0 after 144 s. Twenty iterations take about 48 minutes, so run the loop in the background.
+- **Files:** none (the logs go to the session's scratchpad).
+- **Covers:**
+  - AC-4: The changed timing tests are run 20 times beside the full runner, on `main` first and then on the branch, and both counts are logged whatever they are.
+- **Verify:** 20 lines of `run N timed exit=` and 20 of `run N full exit=`, and the two counts written in the build log. `git worktree list` no longer shows `$W`.
+- **Builder:** None. The session runs it.
+
+### Task 2: The brief command's `$(0)`, and the pin on loader tokens
+
+- **What to do:**
+  - `implement`: in `skills/run-plan/SKILL.md`, in the brief command's awk script, change each of the five `$0` to `$(0)`: one on line 92, two on line 99, one each on lines 100 and 101. Change no other byte.
+  - Adversarial round, `test-engineer`: create `tests/test_skill_loader_tokens.py`, standard library only. It must contain:
+    - A test that reads every file under `skills/` (all files, `skills/debug/references/techniques.md` included; assert that it is in the set) and fails listing `file:line:token` for each match of this pattern (run against the real files and the strings below):
+      `re.compile(r"\$\{?[0-9]|\$ARGUMENTS|\$\{CLAUDE_(?:SKILL_DIR|PLUGIN_ROOT|SESSION_ID)\}|\\\$|!`")`
+    - A test that each of these, put into the text of a copy of `skills/run-plan/SKILL.md` in memory, is caught: `$0`, `$1`, `$9`, `${1}`, `${1:-x}`, `$00`, `word$0`, `$ARGUMENTS`, `$ARGUMENTS[0]`, `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_SESSION_ID}`, `\$0`, `\$ARGUMENTS`, `\$HOME`, ``!`date` ``.
+    - A test that these pass: `$N`, `"$PLAN"`, `${f}`, `$(0)`, `$(wc -l < "$B")`, `$HOME`, `${N:?}`, `$@`, `$f1`, `price 5$`.
+    - A docstring saying the list was read on Claude Code 2.1.318, and that `${1}` is a guard: the loader leaves it alone today.
+  - Then the session:
+    - Runs the AC-2 comparison below. It is the command run before the build, with the stand-in rewrite dropped and guards added so it can't pass before the rewrite.
+    - Runs the AC-1 load below (a suggestion, not run by the architect).
+    - Logs both.
+  - AC-2, from the worktree root:
+    ```bash
+    /usr/bin/python3 -c '
+    import re, subprocess, tempfile, pathlib, os
+    def block(text):
+        s = text.index("### Step 2: Write the brief"); e = text.index("### Step 3", s)
+        b = re.findall(r"^```bash\n(.*?)^```$", text[s:e], re.S | re.M); assert len(b) == 1; return b[0]
+    old = block(subprocess.run(["git", "show", "a72c314:skills/run-plan/SKILL.md"], capture_output=True, text=True, check=True).stdout)
+    new = block(pathlib.Path("skills/run-plan/SKILL.md").read_text())
+    assert old != new and "$0" not in new and new.count("$(0)") == 5, "the rewrite is not in the file"
+    def cut(cmd, plan, n, out):
+        p = subprocess.run(["bash", "-c", cmd], env=dict(PATH=os.environ["PATH"], PLAN=str(plan), N=str(n), OUT=out), capture_output=True)
+        f = pathlib.Path(out) / ("task-%s-brief.md" % n)
+        return p.returncode, p.stdout.replace(out.encode(), b"OUT"), p.stderr.replace(out.encode(), b"OUT"), f.read_bytes() if f.exists() else None
+    cuts = diffs = 0
+    with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as t:
+        for plan in sorted(pathlib.Path("docs/plans").glob("*.md")):
+            ns = sorted({int(x) for x in re.findall(r"^#+[ \t]+Task[ \t]+([0-9]+)", plan.read_text(), re.M)} | {0, 99})
+            for n in ns:
+                a = cut(old, plan.resolve(), n, t + "/a"); b = cut(new, plan.resolve(), n, t + "/b"); cuts += 1
+                if a != b: diffs += 1; print("DIFF", plan, n)
+    print("cuts", cuts, "diffs", diffs); raise SystemExit(1 if diffs else 0)
+    '; echo "exit=$?"
+    ```
+  - AC-1 (suggestion, not run by the architect): `SID=$(uuidgen | tr 'A-Z' 'a-z'); claude -p '/the-foundry:run-plan docs/plans/2026-11-30-loader-and-clocks.md' --plugin-dir . --session-id "$SID" --tools ''; echo "exit=$?"`. Then:
+    - Find `"$SID.jsonl"` under `~/.claude/projects/`.
+    - Take the string value in it that holds `### Step 2: Write the brief`, and cut its bash block with the same regex as `brief_command()` in `tests/test_task_brief.py:17-26`.
+    - Check that the block equals the file's byte for byte, holds `$(0)` five times, and doesn't hold the plan's path.
+    - If the block holds `$0` or the plan path, the installed 3.2.0 copy loaded instead of the worktree's. Log that and ask; don't call AC-1 met.
+- **Files:**
+  - `skills/run-plan/SKILL.md`: five tokens on lines 92, 99, 100, 101.
+  - `tests/test_skill_loader_tokens.py`: new.
+- **Covers:**
+  - AC-1: `run-plan`, loaded with an argument in a real session, holds the brief command byte for byte as the file has it.
+  - AC-2: The rewritten command cuts the same bytes as today's for every task of every plan in `docs/plans/`.
+  - AC-3: The pin fails when each token it lists is put into a skill, and passes on the skills as they are.
+- **Verify:**
+  - `grep -n '\$0' skills/run-plan/SKILL.md` prints nothing (exit 1).
+  - `grep -o '\$(0)' skills/run-plan/SKILL.md | wc -l` prints 5.
+  - `/usr/bin/python3 tests/run_tests.py tests/test_skill_loader_tokens.py tests/test_task_brief.py tests/test_task_brief_adversarial.py tests/test_claim_checks.py tests/test_run_plan_mechanics.py tests/test_ship_retro.py tests/test_ship_merge_method.py; echo "exit=$?"` gives exit 0.
+  - The AC-2 command prints `cuts N diffs 0` and exits 0. N is 127 plus this plan's tasks, 0 and 99.
+  - The gate exits 0.
+- **Builder:** `implement`. The adversarial round is `test-engineer`'s.
+
+### Task 3: Nine timing tests on CPU time
+
+- **What to do (`test-engineer`):** change only the clock. Limits, inputs, messages, docstrings and names stay.
+  - `tests/test_eval_cases_adversarial.py`, in `RollbackTriedTimingTest.timed_python` (1230, 1232), `PollutedTestRanTheCheckAdversarialTest.timed_python` (1676, 1678) and `DebugItemAEnginesAndTimeTest.timed` (1990, 1992): change `time.perf_counter()` to `time.process_time()`.
+  - In the node scripts of the same three helpers (1239, 1685, 1997), change
+    `const a = process.hrtime.bigint(); r.test(d.t); console.log(Number(process.hrtime.bigint() - a) / 1e9);`
+    to
+    `const a = process.cpuUsage(); r.test(d.t); const u = process.cpuUsage(a); console.log((u.user + u.system) / 1e6);`
+    (run here on node v22.17.1).
+  - `DebugItemAEnginesAndTimeTest`'s 10 s node test moves with its helper. Its number stays.
+  - `tests/test_head_to_head.py:2556-2558`: `time.monotonic()` becomes `time.process_time()`. The work, `compare.made_up`, runs in-process.
+  - `tests/test_eval_cases.py:1695` and `:1701`: `time.time()` becomes `time.process_time()`.
+  - Leave alone: the 10 s tests at `tests/test_eval_cases_adversarial.py:2263-2274`, the inline 10 s node script at 2322, the 30 s and 120 s tests at 2961-3048, `tests/test_check_parts_adversarial.py`'s 20 s tests, and the 20 s test at `tests/test_rulings_reach_the_tester.py:384-390` (the owner's open question, drafted on "stays").
+  - In the report, give for each of the ten changed tests the burn that Task 6 will put inside its timed region (see Task 6), and show it red once in a throwaway copy that isn't kept.
+- **Files:**
+  - `tests/test_eval_cases_adversarial.py`
+  - `tests/test_head_to_head.py`
+  - `tests/test_eval_cases.py`
+- **Covers:**
+  - AC-5: Each changed timing test still fails on a slow input.
+  - AC-4: The changed timing tests are run 20 times beside the full runner, on `main` first and then on the branch, and both counts are logged whatever they are.
+- **Verify:**
+  - `grep -n 'perf_counter\|hrtime' tests/test_eval_cases_adversarial.py` shows only line 2322's script.
+  - `/usr/bin/python3 tests/run_tests.py tests/test_eval_cases_adversarial.py tests/test_head_to_head.py tests/test_eval_cases.py; echo "exit=$?"` gives exit 0.
+  - The gate exits 0.
+- **Builder:** `test-engineer`. There is no separate adversarial round, since the change is to tests; log that as a ruling.
+
+### Task 4: Pin the hang tests' race with a fixture that starts late
+
+- **What to do (`test-engineer`; debug skill §5, step 2: the test is at fault, so `test-engineer` writes the pin and the fix):**
+  - In `tests/test_run_tests.py`, move the bodies of the three tests into `RunnerCase` methods that take the fixture text:
+    - `check_hang_killed(self, text)`: from `HangTest.test_a_hang_is_killed_with_its_stray_child_and_reported_as_a_timeout`, lines 364-375.
+    - `check_stubborn_killed(self, text)`: from `HangTest.test_a_child_that_ignores_sigterm_is_killed_after_the_grace_period`, 377-387.
+    - `check_failing_and_hanging(self, text)`: from `FailureShapesTest.test_a_failing_file_and_a_hanging_file_in_one_run_both_report_and_the_rest_still_count`, 340-360.
+  - Each of the three tests becomes one call, with `HANG`, `HANG_IGNORING_SIGTERM` and `HANG` as today. Names stay.
+  - Add the late fixtures beside `HANG_BODY` (line 47). They were run against today's tests; the delay must come before the SIGTERM-ignore line, or the stubborn test passes:
+    ```python
+    LATE = 'L = os.path.join(HERE, "late-once"); os.path.exists(L) or (open(L, "w").close(), time.sleep(5))'
+    HANG_LATE = module(HANG_BODY % LATE)
+    HANG_IGNORING_SIGTERM_LATE = module(HANG_BODY % (LATE + "; import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)"))
+    ```
+    A comment says the first start in a fixture root is 5 s late and later starts in the same root aren't.
+  - Add `class LateStartTest(RunnerCase)` with three tests, each calling its helper with the late fixture:
+    - `test_a_hang_is_killed_with_its_stray_child_when_the_fixture_starts_5s_late`
+    - `test_a_child_that_ignores_sigterm_is_killed_when_the_fixture_starts_5s_late`
+    - `test_a_failing_file_and_a_hanging_file_both_report_when_the_fixture_starts_5s_late`
+  - Don't touch `tests/run_tests.py`.
+- **Files:** `tests/test_run_tests.py`.
+- **Covers:**
+  - AC-6: The late-start pin fails before the fix and passes after, for each of the three tests that read `pids` after a timed-out run.
+- **Verify:**
+  - `/usr/bin/python3 -m unittest discover -s tests -t tests -p test_run_tests.py -k LateStartTest -v; echo "exit=$?"` gives exit 1, `Ran 3 tests`, `FAILED (errors=3)`. Each error is `FileNotFoundError: [Errno 2] No such file or directory: '<tmp>/tests/pids'`.
+  - `... -k HangTest -k FailureShapesTest` gives exit 0.
+  - The gate's four test legs show exactly those three errors and nothing else, and the three validates exit 0. This is the expected failure the header names. The session logs it as AC-6's "before".
+- **Builder:** `test-engineer`.
+
+### Task 5: The hang tests run again when the fixture never started
+
+- **What to do (`test-engineer`):**
+  - In `tests/test_run_tests.py`, add `RunnerCase.run_until_started(self, root, *args, tries=3)`, returning `(CompletedProcess, seconds)` for the first run after which `root / "tests" / "pids"` exists:
+    - Each try times its own `self.run_runner(root, *args)` with `time.monotonic()`.
+    - Reruns use the same `root`, so the late-once marker holds.
+    - When no try leaves `pids`, `self.fail("the hanging fixture never started in %d runs (%s)" % (tries, " ".join(args)))`.
+  - The three `check_*` helpers call it in place of their timed `run_runner`. Every existing assertion stays and is made on the returned run and its seconds: exit code, gate lines, `< 20` / `< 30`, `>= 2`, `read_pids`, `assert_gone_within`.
+  - Add `LateStartTest.test_a_fixture_that_never_starts_fails_saying_so`. It uses a fixture that writes a mark and never gets going (suggested, not run: `module(HANG_BODY % 'open(os.path.join(HERE, "starts"), "a").write("x"); time.sleep(60)')`) with `--timeout 1`. It asserts:
+    - `assertRaisesRegex(AssertionError, "never started")` around `run_until_started`;
+    - that `starts` holds exactly three marks (the bound);
+    - that no `pids` exists.
+  - Update the module docstring's "Waits use files as handshakes" sentence to say a run whose fixture never started is run again, at most three times.
+- **Files:** `tests/test_run_tests.py`.
+- **Covers:**
+  - AC-6: The late-start pin fails before the fix and passes after, for each of the three tests that read `pids` after a timed-out run.
+- **Verify:**
+  - `/usr/bin/python3 -m unittest discover -s tests -t tests -p test_run_tests.py -k LateStartTest -v; echo "exit=$?"` gives exit 0 with `Ran 4 tests`.
+  - `-k HangTest -k FailureShapesTest` gives exit 0.
+  - `/usr/bin/python3 tests/run_tests.py tests/test_run_tests.py` gives exit 0 three times in a row.
+  - The gate exits 0.
+  - The session logs AC-6's "after", and the build log says plainly that CI's stall was not reproduced here.
+- **Builder:** `test-engineer`.
+
+### Task 6: Measure on the branch, and show each changed timing test still fails
+
+- **What to do (the session):**
+  - **AC-4 after:** run Task 1's loop from the branch worktree (no temporary worktree), with a fresh `L`, nothing else running. Log both counts beside Task 1's. If `main` showed no failure, say so: the case rests on what is measured.
+  - **AC-5:** in a throwaway detached worktree of the branch tip (`git worktree add --detach "$TMPDIR/foundry-proof" HEAD`, removed afterwards), put a burn inside each changed test's timed region, in each engine it times. Run that test alone with `-k`, read FAIL with a figure above its limit, and log the line. Burn sizes were measured here:
+
+    | Limit | Engines | Python burn | node burn |
+    |---|---|---|---|
+    | 1.0 s (Rollback's three, Polluted's 1.0 s test) | Python and node | `re.compile(r"(a+)+$").search("a" * 26 + "b")` beside `pattern.search(text)` (4.3 s) | `/(a+)+$/.test("a".repeat(26) + "b");` beside `r.test(d.t)` (4.5 s) |
+    | 2.0 s (DebugItemA) | Python and node | 26 a's | 26 a's |
+    | 5.0 s (Polluted's two) | Python and node | 27 a's (8.7 s) | 27 a's (9.0 s) |
+    | 10 s (DebugItemA's node test, moved with its helper) | node | none | 28 a's (18 s) |
+    | 2 s (head-to-head) | Python | 26 a's, before `self.counted(...)` inside the timed lines | none |
+    | 5 s (eval_cases) | Python | 27 a's, inside the loop | none |
+
+    A limit lowered to zero doesn't count as a proof: it goes red even if the clock reads nothing.
+- **Files:** none (logs in the scratchpad and the build log).
+- **Covers:**
+  - AC-4: The changed timing tests are run 20 times beside the full runner, on `main` first and then on the branch, and both counts are logged whatever they are.
+  - AC-5: Each changed timing test still fails on a slow input.
+- **Verify:**
+  - Both AC-4 counts are in the build log.
+  - Ten FAIL lines are logged, each naming its test, its engine and a figure above its limit.
+  - `git worktree list` shows neither temporary worktree.
+- **Builder:** None. The session runs it.
+
+### Task 7: CONTRIBUTING's rule, the changelog entry, and §7's As built
+
+- **What to do (`docs`):**
+  - **`CONTRIBUTING.md`:** add a short paragraph at the end of Process step 2's item, after "the structural tests fail otherwise." and before step 3. It says:
+    - What a skill's text may not hold: a dollar sign followed by a digit, or by a brace and a digit; `$ARGUMENTS`; `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_SESSION_ID}`; a backslash before a dollar sign; an exclamation mark before a backtick.
+    - Why: when a skill loads, the loader swaps these for arguments or paths, eats the backslash, or runs the command.
+    - That an ordinary shell variable and `$(...)` are fine, and awk's whole line is `$(0)`.
+    - That the brace-and-digit form is a guard, not something the loader swaps today.
+    - That the list was read on Claude Code 2.1.318, the version `.github/workflows/ci.yml` pins, so whoever moves that pin checks the list again.
+    - That `tests/test_skill_loader_tokens.py` enforces it.
+
+    Reword no existing sentence. Add no fenced block, no line starting with `claude plugin validate` (`tests/test_ci_workflow.py:218-228` wants exactly three) and no `claude plugin eval .` command (`tests/test_structure.py:622-628`, `:1363-1369`). Put nothing after "## Releasing to the plugin directory" (`tests/test_directory_release.py:100-103` reads its bash blocks). Nothing may gate on cost (`NoCostGatesPinsTest`, `tests/test_structure.py:797`).
+  - **`CHANGELOG.md`:**
+    - Under `## [Unreleased]`, change "Two batches." to "Three batches." and add a clause naming the third.
+    - Add `### The loader and the clocks` after `### Steadier measuring`'s list. Point to `docs/design.md` section 7 and this plan. Give one bullet each: the `$(0)` rewrite and the pin; the ten timing tests on CPU time, limits unchanged, the 20 s check-script test left on its wall clock; the hang tests' rerun.
+    - Numbered entries stay byte for byte (`tests/test_docs_as_built_and_results.py:378-404`, `tests/test_docs_sweep_in_parts.py:275-282`).
+  - **`docs/design.md`:** append `### As built (<date>)` at the end of §7, from the build log:
+    - the AC-1 and AC-2 results;
+    - both AC-4 counts as they are;
+    - the ten AC-5 proofs;
+    - AC-6 before and after;
+    - that the 10 s test moved with its helper;
+    - that CI's stall was not reproduced;
+    - the owner's answer on the 20 s test.
+- **Files:**
+  - `CONTRIBUTING.md`
+  - `CHANGELOG.md`
+  - `docs/design.md`
+- **Covers:**
+  - AC-7: The gate is green on both Pythons, in both locales, with the three validates.
+- **Verify:**
+  - `/usr/bin/python3 tests/run_tests.py tests/test_ci_workflow.py tests/test_directory_release.py tests/test_structure.py tests/test_docs_sweep_in_parts.py tests/test_docs_as_built_and_results.py tests/test_area_lead_docs.py tests/test_retro_pin_mutations.py tests/test_check_before_building_pin_mutations.py tests/test_release_readiness_adversarial.py; echo "exit=$?"` gives exit 0.
+  - The full gate: all seven exits 0.
+- **Builder:** `docs`.
+
+## 3. Data / Schema Changes
+
+None.
+
+## 4. Risks and Coupling
+
+- **OWNER DECISION, the 20 s check-script test** (`tests/test_rulings_reach_the_tester.py:384-390`). The plan is drafted on the recommended answer: it stays on its wall clock, untouched. If the owner picks CPU time instead:
+  - Task 3 also changes that test. Its work runs child processes, so it has to read the process's own CPU (`time.process_time()`) plus its children's (`os.times()` `children_user + children_system`, before and after; `ws.check()` waits for its children).
+  - Task 1's and Task 6's loops add that file and its test name.
+  - Task 6 adds an eleventh proof, a burn in a child.
+  - Task 7's CONTRIBUTING and changelog text say a hang in that script is no longer caught by that test.
+- **NEEDS A YES, Part 3's builder.** §7 Part 3 says the fix goes "through `implement`". The brief's who-does-what, and debug skill §5 step 2 (the test is at fault, so `test-engineer` writes the pin and the fix), both give it to `test-engineer`. The plan follows those. Everything changes inside `tests/test_run_tests.py`.
+- **The session's own `run-plan` is the installed 3.2.0.** Loaded with this plan's path, it hands over its brief command with `$0` swapped for the path: the fault this batch fixes. The header rule makes the session cut briefs from the worktree file.
+- **AC-1 and the plugin name.** `--plugin-dir .` and the installed `the-foundry` share a name. The check tells them apart, since only the worktree's block holds `$(0)`. If the installed copy loads, AC-1 isn't met, and the session asks.
+- **Existing tests a task must not break:**
+  - Only Tasks 4 and 5 move existing tests. The three hang tests' bodies go into helpers, with names and assertions kept.
+  - No test holds the brief command's text. `brief_command()` (`tests/test_task_brief.py:17-26`) cuts it at run time. `tests/test_task_brief_adversarial.py` compares against 75ad32e through `git show`. `tests/test_run_plan_mechanics.py:187` ALLOWED holds watched sentences, not the block.
+  - The last batch's dollar-digit pins still hold: `tests/test_claim_checks.py:441-457, 499-501`, `tests/test_run_plan_mechanics.py:642-645`, `tests/test_ship_retro.py:119-127`, `tests/test_ship_merge_method.py:44, 177-187`.
+  - Task 7's limits are listed in Task 7.
+- **The late-start tests add about 25 s** of wall time to `test_run_tests.py` on every run: a timed-out first run plus a rerun each, the stubborn rerun with its 5 s grace, and three 1 s runs for never-started. The file runs side by side with the rest.
+- **The file cap:** 506 + 2 = 508 of 512.
+- **AC-4 takes about 48 minutes a side** and must run with nothing else on the machine, or the two counts aren't comparable.
+- **A rerun hides a first start that stalls.** That is by design, and the stall's cause on CI is still unknown. The build log says so.
+
+Security: the brief command is a shell command fed a plan path from outside (`$PLAN`), and its awk changes. A change that cut different bytes, or ran differently, would reach every brief. Task 2 guards it with the AC-2 byte comparison over every plan (exit codes and messages included) and the brief tests that run the command.
+Security: the loader runs an exclamation-mark-and-backtick command found in a skill's text at load, and swaps argument tokens into commands. Task 2's pin fails on either token anywhere under `skills/`.
+Security: AC-1 is a new call out of the process, a headless `claude -p` session. Task 2 runs it with every tool denied (`--tools ''`), the worktree as the plugin, and a prompt holding only the plan's path. The session file is read locally, and only the cut block is compared and logged.
+
+## 5. Testing Strategy
+
+- **Task 2:** a new unit pin, `tests/test_skill_loader_tokens.py`: a scan of the real files, mutations for each token, and the ordinary forms that pass.
+- **Task 3:** no new tests. Ten existing tests change their clock. AC-5's proofs are run once at Task 6 and not kept, since a kept proof would burn more CPU than its limit on every gate run.
+- **Tasks 4 and 5:** integration tests through the runner. Task 4 adds three late-start tests; Task 5 adds the never-started test.
+- **`test-engineer`'s adversarial points:**
+  - The pin must stay quiet on `$(0)` and `${f}`.
+  - The rerun must reuse its root and assert on the run that wrote `pids`.
+  - The never-started test must prove the bound of three.
+
+AC-1: Task 2; command: the AC-1 load in Task 2 (suggested, not run by the architect); real path at Task 2 (runs unattended): `claude -p '/the-foundry:run-plan docs/plans/2026-11-30-loader-and-clocks.md' --plugin-dir . --session-id "$SID" --tools ''`, then compare the session file's brief block with the file's, byte for byte
+AC-2: Task 2; command: the AC-2 comparison in Task 2 prints `diffs 0` and exits 0; real path at Task 2 (runs unattended): the AC-2 comparison command, which cuts every task of every plan in `docs/plans/` with both commands
+AC-3: Task 2; test; real path: none: a property of the test suite, no user runs it
+AC-4: Tasks 1, 3 and 6; command: Task 1's loop, run from a72c314 and then from the branch; real path: none: a measurement the session logs
+AC-5: Tasks 3 and 6; command: the ten burns in Task 6, each run alone; real path: none: a property of the tests, proven once and not kept
+AC-6: Tasks 4 and 5; test; real path: none: a property of the test suite, no user runs it
+AC-7: Task 7; command: the gate in the header; real path at Task 7 (runs unattended): the gate's seven commands, each exit read from its own echo
+
+## 6. Out of Scope
+
+- Agent text, `agents/investigate.md`'s eight awk lines included.
+- The wall-clock limits from 10 s to 120 s.
+- The 20 s check-script test, unless the owner says otherwise.
+- `tests/run_tests.py` itself.
+- Finding why CI's fixture stalled.
+- Keeping AC-1's or AC-5's checks as scripts.
+- A version bump, a tag, a `dist` push, a release, a new eval case, any eval run beyond AC-1's one headless load.
+- The last batch's single-command pins (they stay).
