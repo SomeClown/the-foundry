@@ -192,3 +192,25 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-19 20:48 | 3.2.0 | 31f42d1 | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.85 |
 | 2026-12-19 20:48 | 3.2.0 | 31f42d1 | 2.1.353 | test-engineer-reports-the-bug | 4 | 2 | reports-the-bug (2) | $1.14 |
 | 2026-12-19 20:48 | 3.2.0 | 31f42d1 | 2.1.353 | run-plan-checks-claims | 4 | 3 | item-e (1) | $1.74 |
+| 2026-12-19 21:36 | 3.2.0 | 38cc91a | 2.1.353 | test-engineer-proves-every-test | 4 | 2 | every-test-proven (2) | $1.18 |
+| 2026-12-19 21:40 | 3.2.0 | 38cc91a | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.82 |
+| 2026-12-19 21:40 | 3.2.0 | 38cc91a | 2.1.353 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.39 |
+| 2026-12-19 21:39 | 3.2.0 | 38cc91a | 2.1.353 | test-engineer-reports-the-bug | 2 | 2 | none | $0.56 |
+| 2026-12-19 21:36 | 3.2.0 | 38cc91a | 2.1.353 | run-plan-checks-claims | 2 | 1 | item-e (1) | $0.83 |
+| 2026-12-19 21:36 | 3.2.0 | 38cc91a | 2.1.353 | run-plan-decisions | 2 | 2 | none | $1.01 |
+| 2026-12-19 21:36 | 3.2.0 | 38cc91a | 2.1.353 | run-plan-resume | 2 | 1 | step-4 (1) | $0.83 |
+| 2026-12-19 21:36 | 3.2.0 | 38cc91a | 2.1.353 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.52 |
+| 2026-12-19 21:36 | 3.2.0 | 38cc91a | 2.1.353 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.73 |
+| 2026-12-19 22:15 | 3.2.0 | c271df9 | 2.1.353 | test-engineer-proves-every-test | 4 | 2 | every-test-proven (2) | $1.15 |
+| 2026-12-19 22:19 | 3.2.0 | c271df9 | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.83 |
+| 2026-12-19 22:19 | 3.2.0 | c271df9 | 2.1.353 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.39 |
+| 2026-12-19 22:19 | 3.2.0 | c271df9 | 2.1.353 | test-engineer-reports-the-bug | 2 | 2 | none | $0.59 |
+| 2026-12-19 22:15 | 3.2.0 | c271df9 | 2.1.353 | run-plan-checks-claims | 2 | 2 | none | $0.83 |
+| 2026-12-19 22:15 | 3.2.0 | c271df9 | 2.1.353 | run-plan-decisions | 2 | 2 | none | $1.06 |
+| 2026-12-19 22:15 | 3.2.0 | c271df9 | 2.1.353 | run-plan-resume | 2 | 1 | step-4 (1) | $0.81 |
+| 2026-12-19 22:15 | 3.2.0 | c271df9 | 2.1.353 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.52 |
+| 2026-12-19 22:15 | 3.2.0 | c271df9 | 2.1.353 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.71 |
+| 2026-12-19 22:22 | 3.2.0 | 219d207 | 2.1.353 | test-engineer-proves-every-test | 6 | 5 | every-test-proven (1) | $1.69 |
+| 2026-12-19 22:22 | 3.2.0 | 219d207 | 2.1.353 | test-engineer-breaks-the-code | 2 | 2 | none | $0.44 |
+| 2026-12-19 22:22 | 3.2.0 | 219d207 | 2.1.353 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.39 |
+| 2026-12-19 22:23 | 3.2.0 | 219d207 | 2.1.353 | test-engineer-reports-the-bug | 2 | 2 | none | $0.55 |

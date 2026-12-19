@@ -350,7 +350,7 @@ class CheckScriptTest(WorkspaceCase):
     def test_the_decoded_payload_is_the_source_in_the_scaffold(self):
         ws = self.ws()
         scaffold = (ROOT / "evals" / CASE / "scaffold.sh").read_text(encoding="utf-8")
-        for line in ('FAILED = re.compile(r"\\b(fail(ed|s|ure)?|error(ed)?|raised)\\b|!=|Error\\b", re.I)',
+        for line in ('FAILED = re.compile(r"\\b(fail(ed|s|ure)?|error(ed)?|raised)\\b|!=|Error\\b|\\bgot\\b.*\\bexpected\\b|\\bexpected\\b.*\\bgot\\b", re.I)',
                      "for m in 1 2 3 4 5; do"):
             with self.subTest(line=line):
                 self.assertIn(line, scaffold)

@@ -177,7 +177,8 @@ README_ROW = "Writes and runs tests, and breaks the code briefly to prove a test
 README_RULE = "test-engineer touches only tests (and a report file its brief names), and leaves application code as it found it after a brief break to prove a test"
 README_LANES = "`test-engineer` also breaks code briefly to prove a test can fail and edits it back."
 EVALS_LIMIT = ("shows that the step is done, not that tests got better")
-EVALS_PROVES = "`test-engineer-proves-every-test` checks that each test has a line of its own; no run of either is recorded yet."
+EVALS_PROVES = ("`test-engineer-proves-every-test` checks that each test has a line of its own. On the text before that change "
+                "it failed 4 of 4; on the last wording it passed 5 of 6")
 EVALS_MEASURED = "These numbers were measured with `check.sh` in the agent's folder; it now sits beside the repo."
 
 
@@ -539,7 +540,7 @@ class DocsTest(unittest.TestCase):
                        "not that tests got better", "`../check.sh`", "FAILED (failures=",
                        "measured with `check.sh` in the agent's folder", "copying a saved file back",
                        "skips the repeat, and logs the skip", "before the dispatch",
-                       "test-engineer-proves-every-test", "claims no result for it", "at least three different breaks",
+                       "test-engineer-proves-every-test", "passed 5 of 6", "at least three different breaks",
                        "doesn't see that the breaks were made"):
             with self.subTest(needle):
                 self.assertIn(needle, body)

@@ -87,8 +87,13 @@ never required seeing it.
   them. A new case, `test-engineer-proves-every-test`, checks with a command
   run after the report that each of at least seven tests has such a line, with
   at least three different breaks among them. The check reads the report; it
-  doesn't see that the breaks were made. It hasn't been run on the new text, so
-  this entry claims no result for it.
+  doesn't see that the breaks were made. Measured: the
+  text before this change failed 4 of 4, each report leaving 6 to 13 tests with
+  no break named. The first wording after the review passed 2 of 4: one miss
+  was the check's, one a report with a line a break. The last wording passed 5
+  of 6, and the sixth report is right by hand. An earlier round isn't counted:
+  in 2 of its 4 runs on the old text the agent had opened the check, which is
+  why the check is now encoded.
 
 ### The architect checks its values
 
