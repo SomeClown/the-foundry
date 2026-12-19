@@ -144,12 +144,12 @@ class SelfConsistencyPinMutationTest(unittest.TestCase):
 
     def test_test_engineer_told_to_stash_again(self):
         self.assertCaughtBy("agents/test-engineer.md", lambda t: flat_sub(
-            t, "if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, say it wasn't seen failing", "stash the fix to watch the test fail"),
+            t, "if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, report it as `not seen failing`", "stash the fix to watch the test fail"),
             "test_test_engineer_does_not_stash_or_revert_a_fix_already_in_the_tree")
 
     def test_test_engineer_report_slot_removed(self):
         self.assertCaughtBy("agents/test-engineer.md", lambda t: flat_sub(
-            t, "- A regression test whose fix was already in the tree: the break from step 7 and its failure, or say it wasn't seen failing"),
+            t, "- A regression test whose fix was already in the tree: the break from step 7 and its failure, or `not seen failing`"),
             "test_test_engineer_report_list_has_the_not_seen_failing_slot")
 
     # README

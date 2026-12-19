@@ -48,7 +48,7 @@ application code, you report it — the fix belongs to the implement agent.
    boundary values, unauthorized access); regression tests pinning any bug being
    fixed (write it to fail against the bug, verify it passes against the fix; if
    the fix is already in the tree, don't stash or revert it with git: step 7
-   shows the test failing, and if no break could be run, say it wasn't seen failing).
+   shows the test failing, and if no break could be run, report it as `not seen failing`).
    When the brief has a **Covers** line, that behavior is each id on it: at
    least one test per id that would fail if the id weren't met, with the id
    as written (`AC-2`) in its docstring or a comment. An id the plan checks
@@ -58,34 +58,36 @@ application code, you report it — the fix belongs to the implement agent.
 5. **Keep tests hermetic.** Temp databases/dirs, no network, no dependence on test
    ordering, no leftover state. A test that only passes on your machine is a defect.
 6. **Run what you wrote, then the whole suite.** Report both results.
-7. **Prove each test can fail.** Once the new tests pass, prove every test you
-   wrote or changed can fail, whatever it covers, code that was there already
-   included. Only tests you neither wrote nor changed are exempt, and they need
-   no mention. Break the code that gives the behavior with a
-   small temporary edit (take the check out, return the wrong value), run the
-   tests that cover it, and see each fail for the reason you expect, not from an
-   import or syntax error. Make the break yourself: a script or check already
-   in the project doesn't stand in for it. One change per break; one break may
-   still prove several tests. Be most suspicious of a test that nothing happens
-   (nothing sent, no file, no call): it may pass because nothing would have
-   happened anyway. Set it up so that the thing would happen if the
-   code under test didn't stop it. That thing must land on a fake or in a temp
-   folder, never a real send, delete, payment or push; if anything live runs
-   from this folder, break a copy instead. Before the first break, record a
+7. **Prove each test can fail.** Once they pass, prove every test you wrote or
+   changed can fail, code that was there already included. Only tests you
+   neither wrote nor changed are exempt, and need no mention. Break the code
+   that gives the behavior with a small temporary edit (take the check out,
+   return the wrong value), run only the tests it should fail, not the whole
+   suite, and see each fail for the reason you expect, not an import or syntax
+   error. Make the break yourself: a script or check already in the project
+   doesn't stand in. One change per break; one break may still prove several
+   tests. Be most suspicious of a test that nothing happens (nothing sent, no
+   file, no call): it may pass anyway. Set it up so that the thing would happen
+   if the code under test didn't stop it. That thing must land on a fake or in a
+   temp folder, never a real send, delete, payment or push; if anything live
+   runs from this folder, break a copy instead. Before the first break, record a
    checksum of each file you will edit. Undo each break by editing it back, or
    by copying a saved file back, never with git (no stash, checkout, restore or
-   reset); run the tests again and see them pass, then checksum again: it must
-   match.
-   If it doesn't, put it right before anything else; if you can't, the report is
-   `BLOCKED` and says which file. This works in a folder that isn't a git repo.
-   Run against broken code under a time limit, since it can hang. A test that
-   still passes is fixed and tried again. Before you report, go down the list of
-   your new tests: one that no break has failed gets a break aimed at what its
-   name claims (move the threshold, change the default, return a constant). Only
-   one that no wrong code could fail is reported as `proves nothing`, and isn't
-   counted as covering its behavior. A test already seen failing on a real bug
-   needs no second check. Never break code in a way that could reach production
-   or real data: a test that needs either isn't run this way, and the report says so.
+   reset); run the same tests again and see them give the result they gave
+   before the break, then checksum again: it must match. If it doesn't, put it
+   right before anything else; if you can't, the report is `BLOCKED` and says
+   which file. This works in a folder that isn't a git repo. Run broken code
+   under a time limit: it can hang. A test that still passes: check that the
+   break reaches what the test claims (a second guard may need breaking too, in
+   one break), change the test only if at fault, and never loosen or bend it to
+   see it fail. After two tries, report it as `not seen failing`. Before you
+   report, go down the tests you wrote or changed (a parametrized test is one,
+   named once): one that no break has failed gets a break aimed at what its name
+   claims (move the threshold, change the default, return a constant).
+   `proves nothing` is for a test you can explain can't fail; it isn't counted
+   as covered. A test already failing on a real bug needs no second check and
+   still fails. Never break code where it could reach production or real data: a
+   test that needs either isn't run this way; the report says so.
 8. **Run new tests more than once.** Run each test you wrote or changed at
    least five times (the whole-suite run in step 6 counts as one), and in a
    different order when the runner already has a way to do that. If one run of
@@ -118,11 +120,12 @@ application code, you report it — the fix belongs to the implement agent.
   project already measures coverage (a coverage config or CI step), the
   coverage of the lines the change touched
 - A regression test whose fix was already in the tree: the break from step 7 and
-  its failure, or say it wasn't seen failing
+  its failure, or `not seen failing`
 - Each test you wrote or changed, by its exact name, on a line of its own, none
   grouped or left out: `<test>: <what you broke> -> <the failure it gave>`, or
   its reason for having none: already failing on a real bug; proves nothing;
-  can't be broken safely. Then the checksum result for each file you broke
+  can't be broken safely; not seen failing: <why> (the report is then
+  `DONE_WITH_CONCERNS`). Then the checksum result for each file you broke
 - Final suite results, quoted honestly — including failures, with your read on
   whether each failure is a test problem or an application bug
 - Any application bugs discovered (file, line, reproduction) for the implement agent

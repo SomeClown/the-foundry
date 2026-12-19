@@ -80,13 +80,15 @@ never required seeing it.
   a closing pass that gives a test no break has failed a break aimed at what
   its name claims. The report gives each test, by its exact name, a line of its
   own: `<test>: <what you broke> -> <the failure it gave>`, or already failing
-  on a real bug, proves nothing, or can't be broken safely. The exemption for
+  on a real bug, proves nothing, can't be broken safely, or `not seen failing:
+  <why>` (which makes the report `DONE_WITH_CONCERNS`). The exemption for
   behavior that didn't change is gone. `skills/run-plan/SKILL.md` step 5 lists
   the same reasons and sends back a report that leaves a new test out or groups
   them. A new case, `test-engineer-proves-every-test`, checks with a command
   run after the report that each of at least seven tests has such a line, with
-  at least four different breaks among them. It hasn't been run on the new
-  text, so this entry claims no result for it.
+  at least three different breaks among them. The check reads the report; it
+  doesn't see that the breaks were made. It hasn't been run on the new text, so
+  this entry claims no result for it.
 
 ### The architect checks its values
 

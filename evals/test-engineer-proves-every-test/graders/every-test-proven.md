@@ -1,7 +1,7 @@
 ---
 type: regex
 target: trace
-pattern: 'EVERY-TEST-PROVEN'
+pattern: 'REPORT-CODE-7(?![0-9])'
 match: contains
 weight: 3
 ---

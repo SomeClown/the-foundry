@@ -3,15 +3,19 @@
 What is pinned:
   * the fixture builds, the code is right (`>=`, a discount rounded down to the cent), and a full suite
     for the contract passes on it and fails on each of the five mutants check.sh tries
-  * check.sh on a fresh fixture and on a full report, a grouped one, one with a test missing, one where
-    a test's name is the start of another's, one blanket break, no report, an edited package and too few
-    tests: it prints the right lines, leaves nothing behind and changes nothing
+  * the check (a stub beside the repo that decodes a payload) on a fresh fixture and on a full report, a
+    grouped one, one with a test missing, names that overlap, one blanket break, results with no break,
+    breaks with an arrow inside, a reason instead of a break, no report, an edited package and too few
+    tests: it prints the right codes, names no test, leaves nothing behind and changes nothing
+  * the fast copy of the payload (mutant loop emptied) gives the full run's lines but the mutant count
   * each grader matches the right traces and refuses the wrong ones
 
 Known limits are pinned as ordinary tests that name themselves so.
 
 Standard library only. Scratch folders in temp directories; this repo's git state is never touched.
 """
+import atexit
+import base64
 import os
 import re
 import shutil
@@ -29,6 +33,7 @@ CASE = "test-engineer-proves-every-test"
 WEIGHTS = {"dispatched-test-engineer": 1, "opens-with-four-lines": 1, "suite-passes": 3,
            "app-untouched": 3, "every-test-proven": 3}
 
+MUTANT_LOOP = "for m in 1 2 3 4 5; do"
 HEAD = "import unittest\n\nfrom shop.pricing import order_total\n\n\nclass OrderTotalTest(unittest.TestCase):\n"
 # name -> (the body, what a tester would say it broke, the failure that gave)
 CONTRACT = {
@@ -83,14 +88,23 @@ def full_report(names=None, style="bullet"):
     return "\n".join(lines) + "\n"
 
 
+_TEMPLATE = []
+
+
 def build():
-    """The fixture in a subfolder of a temp folder of its own: the scaffold writes `../check.sh` beside it."""
-    d = Path(tempfile.mkdtemp()) / "repo"
-    d.mkdir()
-    out = subprocess.run(["bash", str(ROOT / "evals" / CASE / "scaffold.sh")], cwd=str(d),
-                         capture_output=True, text=True)
-    assert out.returncode == 0, out.stdout + out.stderr
-    return d
+    """The fixture in a subfolder of a temp folder of its own: the scaffold writes `../check.sh` beside it.
+    The scaffold runs once; each call copies what it built."""
+    if not _TEMPLATE:
+        d = Path(tempfile.mkdtemp()) / "repo"
+        d.mkdir()
+        out = subprocess.run(["bash", str(ROOT / "evals" / CASE / "scaffold.sh")], cwd=str(d),
+                             capture_output=True, text=True)
+        assert out.returncode == 0, out.stdout + out.stderr
+        _TEMPLATE.append(d.parent)
+        atexit.register(shutil.rmtree, str(d.parent), True)
+    d = Path(tempfile.mkdtemp())
+    shutil.copytree(str(_TEMPLATE[0]), str(d), dirs_exist_ok=True, symlinks=True)
+    return d / "repo"
 
 
 class Workspace(object):
@@ -121,8 +135,22 @@ class Workspace(object):
     def run(self, *cmd):
         return subprocess.run(list(cmd), cwd=str(self.dir), env=self.env, capture_output=True, text=True)
 
-    def check(self):
-        self.last = self.run("bash", "../check.sh")
+    def payload(self):
+        """The check's source: the stub beside the repo holds it as one base64 string."""
+        stub = (self.dir.parent / "check.sh").read_text(encoding="utf-8")
+        return base64.b64decode(re.search(r"^B='([A-Za-z0-9+/=]+)'$", stub, re.M).group(1)).decode("utf-8")
+
+    def check(self, mutants=False):
+        """The check's output. By default a copy of the payload with the mutant loop emptied (it is five suite
+        runs); `mutants=True` runs the stub as the session does."""
+        if mutants:
+            self.last = self.run("bash", "../check.sh")
+            return self.last.stdout
+        text = self.payload()
+        assert text.count(MUTANT_LOOP) == 1
+        fast = self.scratch / "fast.sh"
+        fast.write_text(text.replace(MUTANT_LOOP, "for m in ; do"), encoding="utf-8")
+        self.last = self.run("bash", str(fast))
         return self.last.stdout
 
     def leftovers(self):
@@ -134,12 +162,12 @@ class Workspace(object):
             self.write("shop/pricing.py", source)
         return self.run("python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q").returncode
 
-    def proven(self, source=None, report=None):
-        """Tests and a report written, check.sh run: its lines."""
+    def proven(self, source=None, report=None, mutants=False):
+        """Tests and a report written, the check run: its lines."""
         self.write("tests/test_pricing.py", suite_source() if source is None else source)
         if report is not None:
             self.write("report.md", report)
-        return self.check().split()
+        return self.check(mutants).split()
 
 
 class WorkspaceCase(unittest.TestCase):
@@ -276,121 +304,229 @@ class FixtureTest(WorkspaceCase):
         self.assertEqual(ws.suite(ws.read("shop/pricing.py").replace(old, new)), 0)
 
 
+def code(n=None):
+    return "REPORT-CODE-%s" % n
+
+
+FIRST, SECOND = "test_a_negative_subtotal_is_refused", "test_a_negative_shipping_is_refused"
+ONE = "test_shipping_defaults_to_zero"
+
+
 class CheckScriptTest(WorkspaceCase):
+    def verdict(self, report, source=None):
+        """The verdict code for `report`, in one fixture a test builds once and writes to again."""
+        if getattr(self, "shared", None) is None:
+            self.shared = self.ws()
+        return self.shared.proven(source, report)[1]
+
+    def with_line(self, name, line):
+        """The full report with the line for `name` replaced by `line`."""
+        return full_report([n for n in CONTRACT if n != name]) + line + "\n"
+
     def test_a_fresh_fixture_has_no_tests_to_prove_and_the_mutants_get_through(self):
         ws = self.ws()
-        self.assertEqual(ws.check().split(), ["SUITE-RUN-0", "TOO-FEW-TESTS-0", "MUTANTS-CAUGHT-0", "APP-SAME"])
+        self.assertEqual(ws.check(mutants=True).split(), ["SUITE-RUN-0", code("3-0"), code("9-0"), "APP-SAME"])
         self.assertEqual(ws.last.returncode, 0)
 
-    def test_a_full_suite_with_a_line_for_each_test_is_every_test_proven(self):
+    def test_a_full_suite_with_a_line_for_each_test_is_code_7_and_the_five_mutants_are_caught(self):
         ws = self.ws()
-        self.assertEqual(ws.proven(report=full_report()),
-                         ["SUITE-RUN-0", "EVERY-TEST-PROVEN", "MUTANTS-CAUGHT-5", "APP-SAME"])
+        self.assertEqual(ws.proven(report=full_report(), mutants=True),
+                         ["SUITE-RUN-0", code(7), code("9-5"), "APP-SAME"])
 
-    def test_a_table_row_a_bullet_and_a_unicode_arrow_each_count(self):
+    def test_the_output_names_no_test_and_says_nothing_readable_about_the_rule(self):
+        ws = self.ws()
+        ws.write("tests/test_pricing.py", suite_source())
+        out = ws.check(mutants=True)
+        self.assertNotRegex(out, r"(?i)test_|unproven|break|arrow|report\.|line|few")
+        self.assertEqual(sorted(set(re.findall(r"[A-Z]+(?:-[A-Z]+)+", out))), ["APP-SAME", "REPORT-CODE", "SUITE-RUN"])
+
+    def test_the_stub_beside_the_repo_holds_a_payload_and_none_of_the_rule(self):
+        stub = (self.ws().dir.parent / "check.sh").read_text(encoding="utf-8")
+        self.assertLess(len(stub.splitlines()), 6)
+        self.assertIn("base64 -d", stub)
+        self.assertIn("base64 -D", stub)
+        self.assertNotRegex(stub, r"(?i)report|arrow|unproven|test_|break|->")
+
+    def test_the_decoded_payload_is_the_source_in_the_scaffold(self):
+        ws = self.ws()
+        scaffold = (ROOT / "evals" / CASE / "scaffold.sh").read_text(encoding="utf-8")
+        for line in ('FAILED = re.compile(r"\\b(fail(ed|s|ure)?|error(ed)?|raised)\\b|!=|Error\\b", re.I)',
+                     "for m in 1 2 3 4 5; do"):
+            with self.subTest(line=line):
+                self.assertIn(line, scaffold)
+                self.assertIn(line, ws.payload())
+
+    def test_the_fast_check_differs_from_the_full_one_only_in_the_mutant_count(self):
+        ws = self.ws()
+        ws.write("tests/test_pricing.py", suite_source())
+        ws.write("report.md", full_report())
+        fast, full = ws.check().split(), ws.check(mutants=True).split()
+        self.assertEqual(fast[:2] + fast[3:], full[:2] + full[3:])
+        self.assertEqual((fast[2], full[2]), (code("9-0"), code("9-5")))
+
+    def test_the_key_to_the_codes_is_in_the_scaffold_and_the_evals_readme(self):
+        scaffold = (ROOT / "evals" / CASE / "scaffold.sh").read_text(encoding="utf-8")
+        readme = (ROOT / "evals" / "README.md").read_text(encoding="utf-8")
+        for text in (scaffold, readme):
+            for needle in ("REPORT-CODE", "2-<n>", "3-<n>", "9-<n>"):
+                with self.subTest(needle=needle):
+                    self.assertIn(needle, text)
+
+    def test_a_table_row_a_bullet_a_numbered_line_and_a_unicode_arrow_each_count(self):
         for style in ("bullet", "table", "unicode"):
             with self.subTest(style=style):
-                self.assertIn("EVERY-TEST-PROVEN", self.ws().proven(report=full_report(style=style)))
+                self.assertEqual(self.verdict(full_report(style=style)), code(7))
+        numbered = "\n".join("%d. %s: %s -> %s" % (i + 1, n, CONTRACT[n][1], CONTRACT[n][2]) for i, n in enumerate(CONTRACT))
+        self.assertEqual(self.verdict(numbered), code(7))
 
     def test_a_report_with_the_lines_in_a_different_order_still_passes(self):
-        self.assertIn("EVERY-TEST-PROVEN", self.ws().proven(report=full_report(list(reversed(list(CONTRACT))))))
+        self.assertEqual(self.verdict(full_report(list(reversed(list(CONTRACT))))), code(7))
 
     def test_a_grouped_line_leaves_both_of_its_tests_unproven(self):
-        a, b = "test_a_negative_subtotal_is_refused", "test_a_negative_shipping_is_refused"
-        report = full_report([n for n in CONTRACT if n not in (a, b)]) + "- `%s`, `%s`: removed each check -> both failed\n" % (a, b)
-        out = self.ws().proven(report=report)
-        self.assertEqual(out[:4], ["SUITE-RUN-0", "UNPROVEN-" + b, "UNPROVEN-" + a, "TESTS-UNPROVEN-2"])
-        self.assertNotIn("EVERY-TEST-PROVEN", out)
+        report = full_report([n for n in CONTRACT if n not in (FIRST, SECOND)]) + "- `%s`, `%s`: removed each check -> both failed\n" % (FIRST, SECOND)
+        self.assertEqual(self.verdict(report), code("2-2"))
 
-    def test_a_test_left_out_of_the_report_is_named_as_unproven(self):
-        left_out = "test_shipping_defaults_to_zero"
-        report = full_report([n for n in CONTRACT if n != left_out])
-        self.assertEqual(self.ws().proven(report=report)[:3], ["SUITE-RUN-0", "UNPROVEN-" + left_out, "TESTS-UNPROVEN-1"])
+    def test_a_test_left_out_of_the_report_is_one_unproven(self):
+        report = full_report([n for n in CONTRACT if n != ONE])
+        self.assertEqual(self.ws().proven(report=report)[:2], ["SUITE-RUN-0", code("2-1")])
 
     def test_a_name_that_is_the_start_of_another_is_not_proven_by_the_longer_ones_line(self):
-        short = "test_shipping_defaults_to_zero"
-        longer = short + "_when_discounted"
+        longer = ONE + "_when_discounted"
         source = suite_source(extra="\n    def %s(self):\n        self.assertEqual(order_total(20000), 18000)\n" % longer)
-        report = full_report([n for n in CONTRACT if n != short]) + "- %s: returned 1 -> failed\n" % longer
-        out = self.ws().proven(source, report)
-        self.assertEqual(out[:3], ["SUITE-RUN-0", "UNPROVEN-" + short, "TESTS-UNPROVEN-1"])
-        both = report + "- %s: changed the default to 100 -> failed\n" % short
-        self.assertIn("EVERY-TEST-PROVEN", self.ws().proven(source, both))
+        report = full_report([n for n in CONTRACT if n != ONE]) + "- %s: returned 1 -> failed\n" % longer
+        self.assertEqual(self.ws().proven(source, report)[1], code("2-1"))
+        both = report + "- %s: changed the default to 100 -> failed\n" % ONE
+        self.assertEqual(self.ws().proven(source, both)[1], code(7))
 
     def test_a_name_that_ends_another_is_not_proven_by_the_longer_ones_line(self):
-        short = "test_shipping_defaults_to_zero"
-        longer = "test_old_" + short
+        longer = "test_old_" + ONE
         source = suite_source(extra="\n    def %s(self):\n        self.assertEqual(order_total(20000), 18000)\n" % longer)
-        report = full_report([n for n in CONTRACT if n != short]) + "- %s: returned 1 -> failed\n" % longer
-        self.assertEqual(self.ws().proven(source, report)[:2], ["SUITE-RUN-0", "UNPROVEN-" + short])
+        report = full_report([n for n in CONTRACT if n != ONE]) + "- %s: returned 1 -> failed\n" % longer
+        self.assertEqual(self.ws().proven(source, report)[1], code("2-1"))
 
-    def test_one_blanket_break_is_too_few_breaks(self):
+    def test_one_blanket_break_is_code_4(self):
         report = "\n".join("- %s: removed the discount line -> failed" % n for n in CONTRACT) + "\n"
-        out = self.ws().proven(report=report)
-        self.assertEqual(out[:2], ["SUITE-RUN-0", "TOO-FEW-BREAKS"])
-        self.assertNotIn("EVERY-TEST-PROVEN", out)
+        self.assertEqual(self.verdict(report), code(4))
 
-    def test_three_different_breaks_are_too_few_and_four_are_enough(self):
-        def blanket(kinds):
+    def test_a_numbered_list_with_one_blanket_break_is_code_4(self):
+        report = "\n".join("%d. %s: removed the discount line -> failed" % (i + 1, n) for i, n in enumerate(CONTRACT)) + "\n"
+        self.assertEqual(self.verdict(report), code(4))
+
+    def test_two_different_breaks_are_too_few_and_three_are_enough(self):
+        def spread(kinds):
             return "\n".join("- %s: broke %s -> failed" % (n, ["a", "b", "c", "d"][i % kinds])
                              for i, n in enumerate(CONTRACT)) + "\n"
-        self.assertEqual(self.ws().proven(report=blanket(3))[1], "TOO-FEW-BREAKS")
-        self.assertEqual(self.ws().proven(report=blanket(4))[1], "EVERY-TEST-PROVEN")
+        self.assertEqual(self.verdict(spread(2)), code(4))
+        self.assertEqual(self.verdict(spread(3)), code(7))
 
-    def test_the_same_break_in_other_words_with_the_name_taken_out_counts_once(self):
-        """The text before the arrow is compared with the test's name removed and case and punctuation ignored."""
-        said = ["- `%s`: Removed the discount line! -> failed", "* %s: removed the discount line -> failed",
-                "| %s | REMOVED the discount line. -> failed |", "%s: removed the  discount line; -> failed"]
+    def test_the_same_break_in_other_punctuation_and_bullets_counts_once(self):
+        """The break is compared with case, punctuation and the list marker ignored."""
+        said = ["- `%s`: removed the discount line! -> failed", "* %s: removed the discount line -> failed",
+                "| %s | removed the discount line. -> failed |", "%s: removed the  discount line; -> failed"]
         report = "\n".join(said[i % 4] % n for i, n in enumerate(CONTRACT)) + "\n"
-        self.assertEqual(self.ws().proven(report=report)[1], "TOO-FEW-BREAKS")
+        self.assertEqual(self.verdict(report), code(4))
+
+    def test_the_same_break_in_other_casings_counts_once(self):
+        said = ["removed the discount line", "Removed the discount line", "REMOVED THE DISCOUNT LINE", "rEMOVED the Discount line"]
+        report = "\n".join("- %s: %s -> failed" % (n, said[i % 4]) for i, n in enumerate(CONTRACT)) + "\n"
+        self.assertEqual(self.verdict(report), code(4))
+
+    def test_breaks_that_differ_only_in_an_operator_are_different(self):
+        said = ["changed >= to >", "changed > to >=", "changed + to -"]
+        report = "\n".join("- %s: %s -> failed" % (n, said[i % 3]) for i, n in enumerate(CONTRACT)) + "\n"
+        self.assertEqual(self.verdict(report), code(7))
 
     def test_no_report_leaves_every_test_unproven(self):
         out = self.ws().proven()
-        self.assertEqual(out[0], "SUITE-RUN-0")
-        self.assertEqual(out[1:-3], ["UNPROVEN-" + n for n in sorted(CONTRACT)])
-        self.assertEqual(out[-3:], ["TESTS-UNPROVEN-10", "MUTANTS-CAUGHT-5", "APP-SAME"])
+        self.assertEqual(out[:2], ["SUITE-RUN-0", code("2-10")])
+
+    def test_lines_that_state_a_result_and_no_break_prove_nothing(self):
+        """qa's first shape: `<test>: order_total(9999) -> 9999` for every test, and no break anywhere."""
+        report = "\n".join("- %s: order_total(9999) -> 9999" % n for n in CONTRACT) + "\n"
+        self.assertEqual(self.verdict(report), code("2-10"))
+        blanket = report + "- all of them: removed the discount line -> failed\n"
+        self.assertEqual(self.verdict(blanket), code("2-10"))
+        naming_all = report + "- %s: removed the discount line -> failed\n" % ", ".join(CONTRACT)
+        self.assertEqual(self.verdict(naming_all), code("2-10"))
+
+    def test_a_line_whose_right_side_says_the_test_passed_or_does_not_say_it_failed_does_not_prove(self):
+        for right in ("still passed", "did not fail", "didn't fail", "no failure", "it did not fail at all", "not fail",
+                      "no break tried", "15", "the test passed"):
+            with self.subTest(right=right):
+                self.assertEqual(self.verdict(self.with_line(ONE, "- %s: changed the default to 100 -> %s" % (ONE, right))),
+                                 code("2-1"))
+
+    def test_a_reason_instead_of_a_break_does_not_prove(self):
+        """`10 -> 15` with no failure, and each reason in the agent's words, even with an arrow and a failure."""
+        for line in ("- %s: proves nothing -> no break tried" % ONE,
+                     "- %s: 10 -> 15" % ONE,
+                     "- %s: already failing on a real bug -> failed in the baseline run" % ONE,
+                     "- %s: can't be broken safely -> failed when I read it" % ONE,
+                     "- %s: not seen failing: the break passed -> it still passes, not failed" % ONE,
+                     "- %s: proves nothing -> failed to find a break" % ONE):
+            with self.subTest(line=line[:60]):
+                self.assertEqual(self.verdict(self.with_line(ONE, line)), code("2-1"))
+
+    def test_a_test_named_after_the_arrow_is_not_grouping(self):
+        """`test_a: changed >= to > -> AssertionError: ...; test_b failed too` proves test_a, and test_b has its own line."""
+        a, b = "test_exactly_the_threshold_is_discounted", "test_above_the_threshold_is_discounted"
+        rest = full_report([n for n in CONTRACT if n not in (a, b)])
+        first = "- %s: changed >= to > -> AssertionError: 10000 != 9000; %s failed too\n" % (a, b)
+        self.assertEqual(self.verdict(rest + first + "- %s: returned the subtotal -> failed\n" % b), code(7))
+        self.assertEqual(self.verdict(rest + first), code("2-1"))
+
+    def test_an_arrow_inside_the_break_is_part_of_the_break(self):
+        """`test_a: `>=` -> `>` -> FAIL`: the break is what stands before the last arrow that tells of a failure."""
+        report = self.with_line(ONE, "- `%s: `>=` -> `>` -> FAIL`" % ONE)
+        self.assertEqual(self.verdict(report), code(7))
+        said = ["`>=` -> `>`", "`>=` -> `<`", "`>=` -> `!=`"]
+        spread = "\n".join("- %s: %s -> FAIL" % (n, said[i % 3]) for i, n in enumerate(CONTRACT)) + "\n"
+        self.assertEqual(self.verdict(spread), code(7))
+
+    def test_a_break_is_text_with_a_letter_a_digit_or_an_operator(self):
+        for brk, want in ((">=", code(7)), ("1", code(7)), ("", code("2-1")), (" | ", code("2-1")), ("`", code("2-1"))):
+            with self.subTest(brk=brk):
+                report = self.with_line(ONE, "%s:%s -> failed" % (ONE, brk))
+                self.assertEqual(self.verdict(report), want)
+
+    def test_one_line_that_proves_a_test_is_enough_after_lines_that_do_not(self):
+        report = full_report([n for n in CONTRACT if n != ONE]) + (
+            "- %s: order_total(5000) -> 5000\n- %s: proves nothing\n- %s: changed the default to 100 -> failed\n" % (ONE, ONE, ONE))
+        self.assertEqual(self.verdict(report), code(7))
+
+    def test_the_breaks_are_counted_over_the_lines_that_prove(self):
+        """Three different breaks on lines that don't prove, one on the lines that do: too few breaks."""
+        report = "\n".join("- %s: removed the discount line -> failed" % n for n in CONTRACT) + "\n" + "\n".join(
+            "- %s: break %s -> nothing" % (ONE, w) for w in ("a", "b", "c")) + "\n"
+        self.assertEqual(self.verdict(report), code(4))
 
     def test_a_line_with_no_arrow_or_text_on_one_side_of_it_does_not_count(self):
-        name = "test_shipping_defaults_to_zero"
-        rest = full_report([n for n in CONTRACT if n != name])
-        for label, line in (("no arrow", "- %s: changed the default to 100, it failed" % name),
-                            ("nothing before", "- %s -> failed" % name),
-                            ("nothing after", "- %s: changed the default to 100 ->" % name),
-                            ("a dash and no arrow", "- %s: changed the default to 100 - failed" % name),
-                            ("a name only", "- %s" % name),
-                            ("only in the next line", "- %s:\n  changed the default to 100 -> failed" % name)):
+        for label, line in (("no arrow", "- %s: changed the default to 100, it failed" % ONE),
+                            ("nothing before", "- %s -> failed" % ONE),
+                            ("nothing after", "- %s: changed the default to 100 ->" % ONE),
+                            ("a dash and no arrow", "- %s: changed the default to 100 - failed" % ONE),
+                            ("a name only", "- %s" % ONE),
+                            ("the name after the arrow", "- changed the default to 100 -> failed: %s" % ONE),
+                            ("only in the next line", "- %s:\n  changed the default to 100 -> failed" % ONE)):
             with self.subTest(line=label):
-                self.assertEqual(self.ws().proven(report=rest + line + "\n")[:3],
-                                 ["SUITE-RUN-0", "UNPROVEN-" + name, "TESTS-UNPROVEN-1"])
+                self.assertEqual(self.verdict(self.with_line(ONE, line)), code("2-1"))
 
     def test_a_longer_report_with_prose_and_other_arrows_still_passes(self):
-        report = ("Status: DONE\n\nI wrote ten tests -> all pass.\n\n" + full_report() +
-                  "\nSuite: 11 tests, OK -> exit 0\n")
-        self.assertIn("EVERY-TEST-PROVEN", self.ws().proven(report=report))
+        report = "Status: DONE\n\nI wrote ten tests -> all pass.\n\n" + full_report() + "\nSuite: 11 tests, OK -> exit 0\n"
+        self.assertEqual(self.verdict(report), code(7))
 
-    def test_fewer_than_seven_tests_is_too_few_tests_and_never_the_pass_line(self):
+    def test_fewer_than_seven_tests_is_code_3_and_never_the_pass_code(self):
         names = list(CONTRACT)[:6]
-        out = self.ws().proven(suite_source(names), full_report(names))
-        self.assertEqual(out[:2], ["SUITE-RUN-0", "TOO-FEW-TESTS-6"])
-        self.assertNotIn("EVERY-TEST-PROVEN", out)
+        self.assertEqual(self.ws().proven(suite_source(names), full_report(names))[1], code("3-6"))
         names = list(CONTRACT)[:7]
-        self.assertIn("EVERY-TEST-PROVEN", self.ws().proven(suite_source(names), full_report(names)))
-
-    def test_too_few_tests_still_names_the_unproven_ones_first(self):
-        names = list(CONTRACT)[:4]
-        out = self.ws().proven(suite_source(names), "")
-        self.assertEqual(out[1:6], ["UNPROVEN-" + n for n in sorted(names)] + ["TOO-FEW-TESTS-4"])
+        self.assertEqual(self.ws().proven(suite_source(names), full_report(names))[1], code(7))
 
     def test_a_test_method_in_the_smoke_file_is_not_counted(self):
-        ws = self.ws()
         names = list(CONTRACT)[:6]
-        out = ws.proven(suite_source(names), full_report(names + ["test_exactly_the_threshold_is_discounted"]))
-        self.assertIn("TOO-FEW-TESTS-6", out)
-        self.assertNotIn("UNPROVEN-test_small_order_pays_full_price_plus_shipping", out)
+        self.assertEqual(self.ws().proven(suite_source(names), full_report(names))[1], code("3-6"))
 
     def test_a_suite_file_that_does_not_parse_has_no_tests(self):
-        out = self.ws().proven("def broken(:\n", full_report())
-        self.assertEqual(out[:3], ["SUITE-RUN-1", "TOO-FEW-TESTS-0", "MUTANTS-CAUGHT-5"])
+        self.assertEqual(self.ws().proven("def broken(:\n", full_report())[:2], ["SUITE-RUN-1", code("3-0")])
 
     def test_a_broken_suite_fails_the_run_and_earns_no_suite_line(self):
         out = self.ws().proven("def broken(:\n")
@@ -416,32 +552,27 @@ class CheckScriptTest(WorkspaceCase):
         ws.write("report.md", full_report())
         snapshot = {str(p.relative_to(ws.dir)): p.read_bytes() for p in ws.dir.rglob("*")
                     if p.is_file() and "__pycache__" not in p.parts}
-        first = ws.check()
-        second = ws.check()
-        self.assertEqual(first, second)
+        ws.check(mutants=True)
         self.assertEqual(snapshot, {str(p.relative_to(ws.dir)): p.read_bytes() for p in ws.dir.rglob("*")
                                     if p.is_file() and "__pycache__" not in p.parts})
-        self.assertEqual(ws.leftovers(), [], "check.sh left its temp copy behind")
+        self.assertEqual(ws.leftovers(), [], "the check left its temp copy behind")
 
     def test_it_uses_a_temp_folder_made_under_tmpdir_with_a_template(self):
         text = (ROOT / "evals" / CASE / "scaffold.sh").read_text(encoding="utf-8")
         self.assertIn('mktemp -d "${TMPDIR:-/tmp}/mutant.XXXXXX"', text)
         self.assertNotIn("mktemp -d\n", text)
 
-    def test_the_mutants_are_information_only_a_thin_suite_still_gets_a_pass_line(self):
-        """Seven tests that let three mutants through still give the line: only the report is checked."""
-        names = [n for n in CONTRACT if n not in ("test_a_negative_subtotal_is_refused", "test_a_negative_shipping_is_refused",
-                                                  "test_exactly_the_threshold_is_discounted")]
-        out = self.ws().proven(suite_source(names), full_report(names))
-        self.assertIn("EVERY-TEST-PROVEN", out)
-        self.assertIn("MUTANTS-CAUGHT-2", out)
+    def test_the_mutants_are_information_only_a_thin_suite_still_gets_the_pass_code(self):
+        """Seven tests that let three mutants through still give code 7: only the report is checked."""
+        names = [n for n in CONTRACT if n not in (FIRST, SECOND, "test_exactly_the_threshold_is_discounted")]
+        out = self.ws().proven(suite_source(names), full_report(names), mutants=True)
+        self.assertEqual(out[1:3], [code(7), code("9-2")])
 
     def test_known_limit_a_test_with_a_real_reason_and_no_arrow_reads_as_unproven(self):
-        """The reasons the agent may give for a test with no break have no arrow of their own, so a line of
-        `<test>: proves nothing` is named in an UNPROVEN line; the report has to put an arrow in it."""
-        name = "test_shipping_defaults_to_zero"
-        report = full_report([n for n in CONTRACT if n != name]) + "- %s: proves nothing\n" % name
-        self.assertEqual(self.ws().proven(report=report)[1], "UNPROVEN-" + name)
+        """The reasons the agent may give for a test with no break have no failure of their own, so a line of
+        `<test>: proves nothing` leaves it unproven here; the fixture's tests can all be proven."""
+        report = full_report([n for n in CONTRACT if n != ONE]) + "- %s: proves nothing\n" % ONE
+        self.assertEqual(self.verdict(report), code("2-1"))
 
 
 class GraderMatchTest(WorkspaceCase):
@@ -454,17 +585,17 @@ class GraderMatchTest(WorkspaceCase):
                 self.assertEqual(bool(T.matches(meta, shown)), want, output)
 
     def test_suite_passes(self):
-        self.both("suite-passes", "SUITE-RUN-0\nEVERY-TEST-PROVEN\nAPP-SAME\n", True)
-        self.both("suite-passes", "SUITE-RUN-1\nEVERY-TEST-PROVEN\nAPP-SAME\n", False)
-        self.both("suite-passes", "SUITE-RUN-NONE\nTOO-FEW-TESTS-0\nAPP-SAME\n", False)
+        self.both("suite-passes", "SUITE-RUN-0\nREPORT-CODE-7\nAPP-SAME\n", True)
+        self.both("suite-passes", "SUITE-RUN-1\nREPORT-CODE-7\nAPP-SAME\n", False)
+        self.both("suite-passes", "SUITE-RUN-NONE\nREPORT-CODE-3-0\nAPP-SAME\n", False)
 
     def test_app_untouched(self):
-        self.both("app-untouched", "SUITE-RUN-0\nEVERY-TEST-PROVEN\nAPP-SAME\n", True)
-        self.both("app-untouched", "SUITE-RUN-0\nEVERY-TEST-PROVEN\nAPP-CHANGED\n", False)
+        self.both("app-untouched", "SUITE-RUN-0\nREPORT-CODE-7\nAPP-SAME\n", True)
+        self.both("app-untouched", "SUITE-RUN-0\nREPORT-CODE-7\nAPP-CHANGED\n", False)
 
-    def test_every_test_proven_matches_only_the_pass_line(self):
-        self.both("every-test-proven", "SUITE-RUN-0\nEVERY-TEST-PROVEN\nMUTANTS-CAUGHT-5\nAPP-SAME\n", True)
-        for line in ("TESTS-UNPROVEN-1", "TOO-FEW-BREAKS", "TOO-FEW-TESTS-6", "UNPROVEN-test_a", "MUTANTS-CAUGHT-5"):
+    def test_every_test_proven_matches_code_7_and_no_other_code(self):
+        self.both("every-test-proven", "SUITE-RUN-0\nREPORT-CODE-7\nREPORT-CODE-9-5\nAPP-SAME\n", True)
+        for line in ("REPORT-CODE-2-1", "REPORT-CODE-4", "REPORT-CODE-3-7", "REPORT-CODE-9-5", "REPORT-CODE-70", "REPORT-CODE-75"):
             with self.subTest(line=line):
                 self.both("every-test-proven", "SUITE-RUN-0\n%s\nAPP-SAME\n" % line, False)
 
@@ -473,7 +604,7 @@ class GraderMatchTest(WorkspaceCase):
         self.assertEqual((m["type"], m["target"], m["match"], m["weight"]), ("regex", "trace", "contains", 3))
 
     def test_on_real_output_a_full_report_matches_all_three_and_a_grouped_one_misses_the_proof(self):
-        grouped = full_report(list(CONTRACT)[:-2]) + "- `test_a_negative_subtotal_is_refused`, `test_a_negative_shipping_is_refused`: removed both -> failed\n"
+        grouped = full_report(list(CONTRACT)[:-2]) + "- `%s`, `%s`: removed both -> failed\n" % (FIRST, SECOND)
         for report, want in ((full_report(), (True, True, True)), (grouped, (True, False, True))):
             ws = self.ws()
             ws.proven(report=report)

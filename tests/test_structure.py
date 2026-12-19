@@ -542,12 +542,12 @@ class SelfConsistencyPinsTest(unittest.TestCase):
         self.assertIn("You modify only test files, test configuration, and any report file your brief names", self.body("test-engineer"))
 
     def test_test_engineer_does_not_stash_or_revert_a_fix_already_in_the_tree(self):
-        self.assertIn("if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, say it wasn't seen failing",
+        self.assertIn("if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, report it as `not seen failing`",
                       self.body("test-engineer"))
 
     def test_test_engineer_report_list_has_the_not_seen_failing_slot(self):
         report = self.after(self.body("test-engineer"), "What to Report Back")
-        self.assertIn("A regression test whose fix was already in the tree: the break from step 7 and its failure, or say it wasn't seen failing", report)
+        self.assertIn("A regression test whose fix was already in the tree: the break from step 7 and its failure, or `not seen failing`", report)
 
     # README: bug-fix order; test-engineer cell and rule agree with the agent; investigate is the orchestrator's.
     def test_readme_bug_fix_order_is_pin_then_fix(self):
