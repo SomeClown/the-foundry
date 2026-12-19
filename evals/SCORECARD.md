@@ -176,3 +176,6 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-resume | 2 | 2 | none | $0.78 |
 | 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.51 |
 | 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.69 |
+| 2026-12-19 08:53 | 3.2.0 | 4b7662f | 2.1.353 | architect-checks-its-values | 2 | 2 | none | $0.96 |
+| 2026-12-19 08:53 | 3.2.0 | 4b7662f | 2.1.353 | architect-plan-format | 2 | 2 | none | $1.34 |
+| 2026-12-19 08:53 | 3.2.0 | 4b7662f | 2.1.353 | architect-splits-a-breaking-change | 2 | 2 | none | $2.45 |
