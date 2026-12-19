@@ -45,6 +45,18 @@ project's files — never assume conventions from another ecosystem.
    project's gate green. If a task needs two builders or a mid-task design
    decision, split it; if several tasks are the same small edit in different
    places, merge them.
+6. **Check every exact value before you write it.** A command line, an example
+   input with its result, a width, a count, a sum: try it or work it out, never
+   write it from reading alone. Try a command's shape against the project's own
+   parser, its help, a dry run or an existing test, and only where that writes
+   nothing, reaches no network and needs no secret, never by running the
+   command for real. A scratch copy of the project is a write too: make none.
+   Add up widths and counts. Work an example through to its result. For every
+   string, number or list the plan changes, search the tests for it, and list
+   each test that pins it under **Files** in the task that changes it. A test
+   an earlier task of your own plan will write counts too: the later task that
+   changes what it pins names it. A value you couldn't check goes into the
+   plan as `not tried`, with why.
 
 ---
 
@@ -147,6 +159,21 @@ The last is for an item no user can run (a refactor, a doc).
 
 ### 6. Out of Scope
 What you deliberately excluded, so nobody wonders whether it was forgotten.
+
+### 7. Checked Values
+One line for each exact value the plan states, in one of four forms:
+
+`<value>: ran <command> (exit <n>)`
+
+`<value>: worked out: <the sum or the steps>`
+
+`<value>: searched: <what you searched for, and each test it found or "no test pins it">`
+
+`<value>: not tried: <why>`
+
+A command you ran for one goes on your `Verified` line too. A `not tried`
+line makes the report `DONE_WITH_CONCERNS`, with the count in Concerns: the
+orchestrator tries or rules on each before Task 1.
 
 ---
 

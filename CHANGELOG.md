@@ -11,8 +11,44 @@ graders and gate that measure the plugin. Claims that get checked changes
 `agents/` and `skills/`. The loader and the clocks fixes a skill's text
 reaching the session swapped, and tests that time themselves on a busy machine.
 The fix outside the batches is three scaffolds that could race a test's cleanup.
+One change came after them, from the retro file: the architect checks the exact
+values it writes.
 The plugin stays 3.2.0 in every file until the release; the version bump waits
 for it.
+
+### The architect checks its values
+
+`~/.foundry/retro.md` holds 33 `architect` lines. About a dozen are one of two
+slips: an exact value written from reading alone (a command line whose words
+were in the wrong order, a status text 85 columns wide for an 80-column screen,
+an example date the plan said must be refused and that parses), or a test that
+pins what the plan changes and that no task lists, so a task came back blocked.
+`agents/architect.md` said to read every file the plan touches and never said
+to check the plan's own values. The owner asked for the fix on 2026-12-18; its
+shape is the session's, and there is no design section for it.
+
+- `agents/architect.md`, How to Work step 6: an exact value is tried or worked
+  out before it is written. A command's shape is tried against the project's
+  parser, its help, a dry run or an existing test, never by running the
+  command for real and never in a scratch copy, which is a write. Every string, number or list the plan changes is searched
+  for in the tests, and each test that pins it is listed under **Files** in
+  the task that changes it, a test an earlier task of the same plan will write
+  included.
+- The plan gains `### 7. Checked Values`: a line a value, `ran`, `worked out`,
+  `searched` or `not tried`. A command run for one goes on the report's
+  existing `Verified` line, and a `not tried` line makes the report
+  `DONE_WITH_CONCERNS`. The report's four opening lines are unchanged.
+- `skills/run-plan/SKILL.md`, Before Task 1, step 7: each `not tried` value is
+  tried or ruled on before Task 1's brief is written, and a wrong one is
+  corrected by ruling. It adds no stop for the user. Design section 6 found
+  that a self-check rule on an agent didn't hold by itself, which is why the
+  skill reads the list.
+- Evals: one new case, `architect-checks-its-values`. Its fixture pins a help
+  block, a command count and a 40-column width in tests the brief never names;
+  its one grader wants all three named in the plan and a Checked Values line.
+  It is one grader, and its tests sit in `tests/test_real_path_checks.py`,
+  because the repo is held to 512 tracked files and this change takes it from
+  508 to 512.
 
 ### Claims that get checked
 

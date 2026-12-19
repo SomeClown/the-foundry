@@ -57,6 +57,11 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    of tiny same-shape tasks (section 3). Record either as a ruling.
    A split task's ruling says which ids each part covers; a merged one
    covers all of theirs.
+   Then read the plan's Checked Values. Each `not tried` value is tried now,
+   with nothing that writes or reaches the network, or ruled on, before Task
+   1's brief is written. A value that turns out wrong is corrected by ruling.
+   A plan with no such list came from an older architect: say so in the build
+   log and go on.
 8. **Start or resume the build log** (section 6).
 
 ## 2. The loop, per task
