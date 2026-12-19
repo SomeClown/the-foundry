@@ -1528,8 +1528,18 @@ class EvalLibraryTest(unittest.TestCase):
                 self.assertIn(name, tagged, f"no eval case is tagged {name}")
 
 
+# The folders `dist` leaves out of `main`; CONTRIBUTING's `git rm` line names the same ones.
+DEV_ONLY = ("tests/", "evals/", "evals-expensive/", "docs/plans/", ".github/")
+
+
+def shipped_count(paths):
+    """How many of these paths the plugin directory sees: all but the dev-only folders."""
+    return sum(1 for p in paths if not p.startswith(DEV_ONLY))
+
+
 class RepoSizeLimitTest(unittest.TestCase):
-    """The limits the plugin directory sets, held for the whole repo so `dist` can never exceed them."""
+    """The limits the plugin directory sets. The file count holds for the shipped files (`dist`);
+    the size limit holds for every tracked file, so `dist` can never exceed it."""
 
     def tracked(self):
         out = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True)
@@ -1540,8 +1550,20 @@ class RepoSizeLimitTest(unittest.TestCase):
             with self.subTest(file=rel):
                 self.assertLessEqual((ROOT / rel).stat().st_size, 256 * 1024)
 
-    def test_at_most_512_tracked_files(self):
-        self.assertLessEqual(len(self.tracked()), 512)
+    def test_at_most_512_shipped_files(self):
+        self.assertLessEqual(shipped_count(self.tracked()), 512)
+
+    def test_512_shipped_paths_pass_and_513_fail(self):
+        self.assertLessEqual(shipped_count(["skills/f%d.md" % i for i in range(512)]), 512)
+        self.assertGreater(shipped_count(["skills/f%d.md" % i for i in range(513)]), 512)
+
+    def test_paths_under_the_dev_only_folders_are_not_counted(self):
+        shipped = ["agents/f%d.md" % i for i in range(512)]
+        extra = ["evals/case%d/prompt.md" % i for i in range(600)]
+        self.assertLessEqual(shipped_count(shipped + extra), 512)
+        for folder in DEV_ONLY:
+            with self.subTest(folder=folder):
+                self.assertEqual(shipped_count([folder + "x.md"]), 0)
 
 
 class DirectoryScannerTest(unittest.TestCase):
@@ -1585,7 +1607,7 @@ class DirectoryScannerTest(unittest.TestCase):
 class DirectoryFileRulesTest(unittest.TestCase):
     """The plugin directory takes only some file types; `dist` is `main` minus the dev-only folders."""
 
-    DEV_ONLY = ("tests/", "evals/", "evals-expensive/", "docs/plans/", ".github/")
+    DEV_ONLY = DEV_ONLY
     ALLOWED_SUFFIXES = {".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
     ALLOWED_NAMES = {"LICENSE", ".gitignore"}
 
