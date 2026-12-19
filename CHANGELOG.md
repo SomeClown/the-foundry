@@ -64,11 +64,16 @@ never required seeing it.
   `bites` passed 4 of 4, so its tests did catch the broken code, and two harder
   fixtures (a silent skip of a user with no address, a draft never written
   without unsaved changes) gave the same in 4 runs each. Those numbers were
-  measured with `check.sh` in the agent's folder: in one run the agent found it
+  measured with `check.sh` in the agent's folder: in one run of the new text the agent found it
   and ran it instead of making its own break, so it now sits beside the repo
   (`../check.sh`). `saw-it-fail` wants `FAILED (failures=` (an error alone can be
   a syntax error in the break) and takes more shapes of a write to `notify.py`.
-  No result for the new text is claimed here.
+  With the script moved, the text before the change failed 4 of 4 again and the
+  new text passed 4 of 4, twice, with the package unchanged each time. On a
+  bigger set of tests the step is done in part: in four runs of
+  `test-engineer-reports-the-bug` every report named tests it hadn't broken
+  anything for. That case's `reports-the-bug` rubric now allows a break that was
+  undone; it still failed 2 of those 4 runs, and both reports meet it by hand.
 
 ### The architect checks its values
 

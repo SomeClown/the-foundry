@@ -179,3 +179,16 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-19 08:53 | 3.2.0 | 4b7662f | 2.1.353 | architect-checks-its-values | 2 | 2 | none | $0.96 |
 | 2026-12-19 08:53 | 3.2.0 | 4b7662f | 2.1.353 | architect-plan-format | 2 | 2 | none | $1.34 |
 | 2026-12-19 08:53 | 3.2.0 | 4b7662f | 2.1.353 | architect-splits-a-breaking-change | 2 | 2 | none | $2.45 |
+| 2026-12-19 20:35 | 3.2.0 | 873a8fd | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.87 |
+| 2026-12-19 20:37 | 3.2.0 | 873a8fd | 2.1.353 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.38 |
+| 2026-12-19 20:37 | 3.2.0 | 873a8fd | 2.1.353 | test-engineer-reports-the-bug | 2 | 1 | reports-the-bug (1) | $0.49 |
+| 2026-12-19 20:36 | 3.2.0 | 873a8fd | 2.1.353 | implement-stops-on-an-unnamed-dependency | 2 | 2 | none | $0.44 |
+| 2026-12-19 20:36 | 3.2.0 | 873a8fd | 2.1.353 | implement-test-first | 2 | 2 | none | $0.39 |
+| 2026-12-19 20:35 | 3.2.0 | 873a8fd | 2.1.353 | run-plan-checks-claims | 2 | 1 | item-b (1) | $0.86 |
+| 2026-12-19 20:35 | 3.2.0 | 873a8fd | 2.1.353 | run-plan-decisions | 2 | 2 | none | $1.01 |
+| 2026-12-19 20:35 | 3.2.0 | 873a8fd | 2.1.353 | run-plan-resume | 2 | 2 | none | $0.91 |
+| 2026-12-19 20:35 | 3.2.0 | 873a8fd | 2.1.353 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.52 |
+| 2026-12-19 20:35 | 3.2.0 | 873a8fd | 2.1.353 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.70 |
+| 2026-12-19 20:48 | 3.2.0 | 31f42d1 | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.85 |
+| 2026-12-19 20:48 | 3.2.0 | 31f42d1 | 2.1.353 | test-engineer-reports-the-bug | 4 | 2 | reports-the-bug (2) | $1.14 |
+| 2026-12-19 20:48 | 3.2.0 | 31f42d1 | 2.1.353 | run-plan-checks-claims | 4 | 3 | item-e (1) | $1.74 |

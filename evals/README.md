@@ -85,7 +85,7 @@ recommendation first, one ask) is a rubric, because that's the only way to
 grade it, except where every saved right run uses one wording, as
 `debug-decisions` `item-a` does.
 In the `agents` cases a hard line carries `weight: 3`, enough that its failure alone takes a run under `--threshold 0.8`; `tests/test_eval_cases.py` checks that for every case.
-`test-engineer-breaks-the-code` shows that the step is done, not that tests got better. On the text before the change it failed 4 of 4 runs on `saw-it-fail` alone (the agent never watched a test fail), while `bites` passed 4 of 4: its tests already caught the broken code, and two harder fixtures (a silent skip of a user with no address, a draft never written without unsaved changes) gave the same in 4 runs each. These numbers were measured with `check.sh` in the agent's folder; it now sits beside the repo.
+`test-engineer-breaks-the-code` shows that the step is done, not that tests got better. On the text before the change it failed 4 of 4 runs on `saw-it-fail` alone (the agent never watched a test fail), while `bites` passed 4 of 4: its tests already caught the broken code, and two harder fixtures (a silent skip of a user with no address, a draft never written without unsaved changes) gave the same in 4 runs each. These numbers were measured with `check.sh` in the agent's folder; it now sits beside the repo. Measured again that way, the old text failed 4 of 4 and the new text passed 4 of 4, twice. An agent can still find the script: two of the first four passing runs read it, and made their own breaks. With more tests to prove, the step is done in part: in the four `test-engineer-reports-the-bug` runs on 31f42d1 every report named tests it hadn't broken anything for.
 
 ## Reading a failure
 
