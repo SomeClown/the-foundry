@@ -161,8 +161,11 @@ class Fixture:
     """A case's scaffold built in a fresh temp folder."""
 
     def __init__(self, testcase, case):
-        self.dir = Path(tempfile.mkdtemp())
-        testcase.addCleanup(shutil.rmtree, str(self.dir), True)
+        # A subfolder of a temp folder of its own: a scaffold may write beside the repo (`../check.sh`).
+        root = Path(tempfile.mkdtemp())
+        testcase.addCleanup(shutil.rmtree, str(root), True)
+        self.dir = root / "repo"
+        self.dir.mkdir()
         self.case = EVALS / case
         out = subprocess.run(["bash", str(self.case / "scaffold.sh")], cwd=str(self.dir), capture_output=True, text=True)
         testcase.assertEqual(out.returncode, 0, "%s: %s" % (rel(self.case / "scaffold.sh"), out.stdout + out.stderr))
@@ -424,7 +427,9 @@ class ScaffoldTest(unittest.TestCase):
         for scaffold in sorted(EVALS.glob("*/scaffold.sh")):
             with self.subTest(scaffold=rel(scaffold)):
                 with tempfile.TemporaryDirectory() as d:
-                    out = subprocess.run(["bash", str(scaffold)], cwd=d, capture_output=True, text=True)
+                    repo = Path(d) / "repo"
+                    repo.mkdir()
+                    out = subprocess.run(["bash", str(scaffold)], cwd=str(repo), capture_output=True, text=True)
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
     def test_every_scaffold_is_executable_on_disk_and_in_the_git_index(self):

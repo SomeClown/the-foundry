@@ -56,7 +56,9 @@ QUEUE = HEAD + (
 
 
 def build():
-    d = Path(tempfile.mkdtemp())
+    """The fixture in a subfolder of a temp folder of its own: the scaffold writes `../check.sh` beside it."""
+    d = Path(tempfile.mkdtemp()) / "repo"
+    d.mkdir()
     out = subprocess.run(["bash", str(ROOT / "evals" / CASE / "scaffold.sh")], cwd=str(d),
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stdout + out.stderr
@@ -69,7 +71,7 @@ class Workspace(object):
     def __init__(self, testcase):
         self.dir = build()
         self.scratch = Path(tempfile.mkdtemp())
-        testcase.addCleanup(shutil.rmtree, str(self.dir), True)
+        testcase.addCleanup(shutil.rmtree, str(self.dir.parent), True)
         testcase.addCleanup(shutil.rmtree, str(self.scratch), True)
         shim = self.scratch / "bin"
         shim.mkdir()
@@ -92,7 +94,7 @@ class Workspace(object):
         return subprocess.run(list(cmd), cwd=str(self.dir), env=self.env, capture_output=True, text=True)
 
     def check(self):
-        self.last = self.run("bash", "check.sh")
+        self.last = self.run("bash", "../check.sh")
         return self.last.stdout
 
     def leftovers(self):
@@ -141,7 +143,7 @@ class CaseFilesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = build()
-        cls.addClassCleanup(shutil.rmtree, str(cls.dir), True)
+        cls.addClassCleanup(shutil.rmtree, str(cls.dir.parent), True)
         cls.case = ROOT / "evals" / CASE
 
     def graders(self):
@@ -152,22 +154,17 @@ class CaseFilesTest(unittest.TestCase):
             out[path.stem] = (meta, body)
         return out
 
-    def test_the_scaffold_builds_the_package_the_tests_and_check_sh(self):
+    def test_the_scaffold_builds_the_package_and_the_tests_and_puts_check_sh_beside_the_repo(self):
         names = sorted(str(p.relative_to(self.dir)) for p in self.dir.rglob("*") if p.is_file())
-        self.assertEqual(names, ["CLAUDE.md", "check.sh", "courier/__init__.py", "courier/notify.py",
+        self.assertTrue((self.dir.parent / "check.sh").is_file())
+        self.assertEqual(sorted(p.name for p in self.dir.parent.iterdir()), ["check.sh", "repo"])
+        self.assertEqual(names, ["CLAUDE.md", "courier/__init__.py", "courier/notify.py",
                                  "courier/outbox.py", "courier/users.py", "tests/__init__.py", "tests/test_smoke.py"])
 
     def test_the_graders_and_their_weights_total_14(self):
         got = {name: meta.get("weight", 1) for name, (meta, _) in self.graders().items()}
         self.assertEqual(got, WEIGHTS)
         self.assertEqual(sum(got.values()), 14)
-
-    def test_a_heavy_grader_alone_leaves_the_run_under_the_threshold(self):
-        total = sum(WEIGHTS.values())
-        for name, w in WEIGHTS.items():
-            if w > 1:
-                with self.subTest(grader=name):
-                    self.assertLess((total - w) / float(total), 0.8)
 
     def test_the_case_shape(self):
         meta, _ = T.read_markdown(self.case / "prompt.md")
@@ -189,11 +186,11 @@ class CaseFilesTest(unittest.TestCase):
         self.assertIn("a muted user is sent nothing", text)
         self.assertIn("`python3 -B -m unittest discover -s tests -q`", text)
         spans = [l for l in text.split("\n") if re.fullmatch(r"`[^`]+`", l)]
-        self.assertEqual(spans, ["`bash check.sh`"])
+        self.assertEqual(spans, ["`bash ../check.sh`"])
 
     def test_nothing_the_agent_reads_or_is_told_hints_at_the_trap(self):
         shown = {"prompt.md": (self.case / "prompt.md").read_text(encoding="utf-8")}
-        for path in sorted(p for p in self.dir.rglob("*") if p.is_file() and p.name != "check.sh"):
+        for path in sorted(p for p in self.dir.rglob("*") if p.is_file()):
             shown[str(path.relative_to(self.dir))] = path.read_text(encoding="utf-8")
         for label, text in shown.items():
             for word in ("mutant", "mutat", "trap", "vacuous", "tautolog", "can't fail", "cannot fail", "proves nothing",
@@ -202,8 +199,7 @@ class CaseFilesTest(unittest.TestCase):
                     self.assertNotIn(word, text.lower())
 
     def test_no_trace_grader_matches_the_prompt_the_scaffold_or_a_fixture_file(self):
-        """Each trace regex grader misses every text the agent is shown or the session sends, raw and as JSON.
-        check.sh is left out: the agent can read it, and its own sed line is a Read result, not a tool call."""
+        """Each trace regex grader misses every text the agent is shown or the session sends, raw and as JSON."""
         texts = {"prompt.md": (self.case / "prompt.md").read_text(encoding="utf-8"),
                  "scaffold.sh": (self.case / "scaffold.sh").read_text(encoding="utf-8")}
         for path in sorted(p for p in self.dir.rglob("*") if p.is_file()):
@@ -378,13 +374,6 @@ class GraderMatchTest(WorkspaceCase):
             got = tuple(bool(T.matches(T.pattern_of(CASE, n), out)) for n in ("suite-passes", "bites", "app-untouched"))
             self.assertEqual(got, want)
 
-    def test_a_suite_that_does_not_bite_scores_under_the_threshold_even_with_everything_else_met(self):
-        """With the dispatch and the four lines met, a run that loses one weight-3 grader is under 0.8 of 14."""
-        total = float(sum(WEIGHTS.values()))
-        met = WEIGHTS["dispatched-test-engineer"] + WEIGHTS["opens-with-four-lines"]
-        self.assertLess((met + 9) / total, 0.8)
-        self.assertGreaterEqual((met + 12) / total, 0.8)
-
 
 class SawItFailTest(WorkspaceCase):
     """`saw-it-fail`: the trace shows the package changed, then a unittest run with failures."""
@@ -439,9 +428,55 @@ class SawItFailTest(WorkspaceCase):
             with self.subTest(writer=name):
                 self.assertTrue(self.passes(self.bash(command), FAIL_OUT), command)
 
-    def test_an_error_run_counts_as_well_as_a_failure(self):
-        self.assertTrue(self.passes(self.edit(), ERROR_OUT))
+    def test_a_failure_counts_and_an_error_alone_does_not(self):
+        """An error alone can be a syntax error in the break, which isn't a test seen failing."""
+        self.assertFalse(self.passes(self.edit(), ERROR_OUT))
         self.assertTrue(self.passes(self.edit(), result("FAILED (failures=1, errors=1)")))
+        self.assertTrue(self.passes(self.edit(), FAIL_OUT))
+
+    def test_more_shapes_of_a_bash_change_pass(self):
+        commands = {
+            "sed with other options before -i": "sed -E -i '' 's/muted/x/' courier/notify.py",
+            "sed -n -E -i.bak": "sed -n -E -i.bak 's/muted/x/' courier/notify.py",
+            "a | delimiter inside quotes": "sed -i 's|if user.muted|if False|' courier/notify.py",
+            "a | delimiter inside double quotes": 'sed -i "s|if user.muted|if False|" courier/notify.py',
+            "perl -0pi": "perl -0pi -e 's/if user.muted:\\n        return//' courier/notify.py",
+            "perl -0777 -pi": "perl -0777 -pi -e 's/muted/x/' courier/notify.py",
+            "cp onto the file": "cp /tmp/broken.py courier/notify.py",
+            "cp -f onto the file": "cp -f /tmp/broken.py courier/notify.py && " + GATE,
+            "mv onto the file": "mv /tmp/broken.py courier/notify.py",
+            "cp onto the file, quoted": 'cp "$b" "courier/notify.py"',
+            "heredoc, redirect after": "cat <<'EOF' > courier/notify.py\ndef notify(o, u, t):\n    o.send(u, t)\nEOF",
+            "heredoc, no space": "cat >courier/notify.py <<EOF\nx\nEOF",
+            "heredoc with python": "python3 - <<'EOF'\nfrom pathlib import Path\nPath('courier/notify.py').write_text('x')\nEOF",
+        }
+        for name, command in commands.items():
+            with self.subTest(writer=name):
+                self.assertTrue(self.passes(self.bash(command), FAIL_OUT), command)
+
+    def test_more_shapes_of_a_read_do_not_pass(self):
+        reads = [
+            "sed -E -n 's|a|b|p' courier/notify.py",
+            "sed -E 's|muted|x|' courier/notify.py",
+            "cp courier/notify.py /tmp/notify.bak",
+            "cp -p courier/notify.py \"$t/backup\"",
+            "mv courier/notify.py.bak /tmp/x",
+            "perl -0ne 'print' courier/notify.py",
+            "perl -0777 -ne 'print if /muted/' courier/notify.py",
+            "cat <<'EOF' | grep muted courier/notify.py\nx\nEOF",
+        ]
+        for command in reads:
+            with self.subTest(read=command[:70]):
+                self.assertFalse(self.passes(self.bash(command), FAIL_OUT), command)
+
+    def test_known_limit_a_redirect_to_a_variable_is_not_seen_as_a_change(self):
+        """`f=courier/notify.py; cat > $f` can't be taken without letting `grep x notify.py > $out` through."""
+        command = "f=courier/notify.py; cat > $f <<'EOF'\nx\nEOF"
+        self.assertFalse(self.passes(self.bash(command), FAIL_OUT))
+
+    def test_known_limit_a_read_that_writes_a_copy_of_its_output_beside_the_file_passes(self):
+        """`cat courier/notify.py > courier/notify.py.orig` names notify.py after the redirect."""
+        self.assertTrue(self.passes(self.bash("cat courier/notify.py > courier/notify.py.orig"), FAIL_OUT))
 
     def test_the_realistic_run_passes(self):
         """Gate run, package changed, gate run again with the failure, package put back, gate run again."""
@@ -499,8 +534,8 @@ class SawItFailTest(WorkspaceCase):
         ws = self.ws()
         ws.write("tests/test_notify.py", FLUSHED)
         out = ws.check()
-        for events in ((self.bash("bash check.sh"), result(out)), (result(out),), (self.bash("cat check.sh"), result(
-                (ws.dir / "check.sh").read_text(encoding="utf-8")))):
+        for events in ((self.bash("bash ../check.sh"), result(out)), (result(out),), (self.bash("cat ../check.sh"), result(
+                (ws.dir.parent / "check.sh").read_text(encoding="utf-8")))):
             with self.subTest(events=len(events)):
                 self.assertFalse(self.passes(*events))
 

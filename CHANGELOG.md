@@ -25,21 +25,35 @@ never required seeing it.
 
 - `agents/test-engineer.md`: a new How to Work step 7. Once the new tests pass,
   it breaks the code behind each new or changed behavior with a small temporary
-  edit and watches the tests fail for the reason it expects. It checksums each
-  file before and after, undoes by editing and never with git, runs under a time
-  limit, and is most suspicious of a test that nothing happens. A test that
+  edit of its own (a script already in the project isn't one) and watches the
+  tests fail for the reason it expects. It checksums each file before and
+  after, undoes by editing or copying a saved file back and never with git,
+  runs the tests again after each undo, works under a time limit, and is most
+  suspicious of a test that nothing happens, which must land on a fake or in a
+  temp folder, never a real send, delete, payment or push. It doesn't stage or
+  commit. A test that
   still passes is fixed; one that can't fail is reported as proving nothing.
   Its report gives one line a test (`<test>: <what you broke> -> <the failure>`)
   and the checksum result. It still writes only tests; application code ends as
   found.
 - `agents/implement.md`: a test that already passed, or that came after the
-  change, is seen failing by breaking the change and undoing it by editing.
-- `skills/run-plan/SKILL.md`, step 5: the test round's report gives each break
-  and its failure or goes back. The session repeats one break itself, on a test
-  that nothing happens if there is one, under a time limit, with step 3's
-  fingerprint before and after, and logs `Break check (Task N)`. It also lists
-  what the round touched, before and after, and sends anything that isn't a
-  test file, test configuration or the report back to be put right.
+  change, is seen failing by breaking the code it covers with a small edit,
+  under a time limit, never where it could reach production or real data, with
+  a checksum before and after, and undoing it by editing.
+- `skills/run-plan/SKILL.md`, step 5: the session lists what is changed
+  before the dispatch (one command, with the base sha written in) and again
+  after the report, before anything else; a line in only one list is a
+  difference, and anything that isn't a test file, test configuration or the
+  report goes back to test-engineer once, then the session restores it by
+  editing. The report gives each new test's break and failure, or why it has
+  none, and goes back once if it doesn't. The session then repeats one break
+  itself, on a test that nothing happens if there is one, under a time limit,
+  with step 3's fingerprint before and after and a run after the undo, and logs
+  `Break check (Task N)`. It skips the repeat, and logs the skip, when the
+  break would touch production, a secret or a push, would carry out a real
+  send, delete or payment, or when something live runs from the folder. Step 3's
+  "Make late tests bite" now applies when the report shows no test seen
+  failing before the change or by a break after it.
 - The file limit: 512 files is a limit on what ships, so the test now counts
   the shipped files (what `dist` holds), 28 files today, and no longer the
   whole repo. The line above that says the repo is held to 512 tracked files
@@ -49,8 +63,12 @@ never required seeing it.
   4 of 4 runs, on `saw-it-fail` alone: the agent never watched a test fail.
   `bites` passed 4 of 4, so its tests did catch the broken code, and two harder
   fixtures (a silent skip of a user with no address, a draft never written
-  without unsaved changes) gave the same in 4 runs each. No result for the new
-  text is claimed here.
+  without unsaved changes) gave the same in 4 runs each. Those numbers were
+  measured with `check.sh` in the agent's folder: in one run the agent found it
+  and ran it instead of making its own break, so it now sits beside the repo
+  (`../check.sh`). `saw-it-fail` wants `FAILED (failures=` (an error alone can be
+  a syntax error in the break) and takes more shapes of a write to `notify.py`.
+  No result for the new text is claimed here.
 
 ### The architect checks its values
 

@@ -42,8 +42,9 @@ density.
    test you never saw fail proves nothing. Exploratory and purely structural
    changes can skip this; say so in your report. A new test that already passed
    before the change, or that came after it, hasn't been seen failing: break the
-   change with a small edit, watch the test fail, undo it by editing (not git),
-   and run it again. A test that still passes is fixed or reported as proving
+   code it covers with a small edit, under a time limit and never where it could
+   reach production or real data, with a checksum of the file before and after,
+   watch the test fail, undo it by editing (not git), and run it again. A test that still passes is fixed or reported as proving
    nothing.
    When the brief has a **Covers** line, put each id a test checks, as
    written (`AC-2`), in the test's docstring or a comment, so a search for

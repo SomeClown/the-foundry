@@ -181,7 +181,7 @@ round.
 **Make late tests bite.** This applies to a bug fix, or a change with a clear
 contract (the list in `implement`'s test-first rule: a function's inputs and
 outputs, an endpoint's responses, a parser's accepted formats), whose report
-shows no test seen failing before the change. First record a fingerprint of
+shows no test seen failing before the change or by a break after it. First record a fingerprint of
 the tree. It covers the tracked diff and the contents of untracked files,
 prints one value, and leaves what's staged and the working tree as they are.
 Run it from the repo's top folder, since from a subfolder it misses a new
@@ -251,53 +251,63 @@ so it judges each id met or not and leaves tests to the final pass.
 
 ### Step 5: Adversarial round
 
+**Check what the round touched.** The round may add or change test files only.
+From the repo's top folder, before the dispatch, run this with the sha noted at
+step 1 written in as a literal (`abc1234` here) and keep the output as the
+"before" list:
+
+```
+{ git diff --name-only --no-renames -z abc1234; git ls-files -z --others --exclude-standard; } | while IFS= read -r -d '' f; do printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo gone)"; done
+```
+
 Dispatch `the-foundry:test-engineer` with the brief, the builder's report, the
 diff package, the rules file, and the plan's Testing Strategy section by
 heading (the brief holds only the task's own section). Give it the rulings
-file path too: "Where the brief and a ruling disagree, the ruling wins." Its job is to break this task's behavior,
+file path too: "Where the brief and a ruling disagree, the ruling wins." Tell
+it not to stage or commit. Its job is to break this task's behavior,
 not to admire it: the brief's edge cases, error paths, boundary values, and
 every exact value the brief specifies. It writes tests only and leaves application code as it found it, reports failing
 tests as bugs with the test name and what the code did, writes its report to
 `<work dir>/task-N-tests.md`, and replies with a short status.
-Its report gives each new test's break and the failure it gave
-(`<test>: <what it broke> -> <the failure>`); a report without them goes back to
-test-engineer.
+Its report gives each new test's break and its failure, or why it has none:
+already failing on a real bug, unchanged behavior, proves nothing, can't be
+broken safely. A break is its own edit: running a script or check that was
+already there isn't one. A report missing these goes back once; after that,
+log a ruling and go on.
 When the brief has a **Covers** line, its report has a line per id.
 Before step 7, check that each id has a test or a reason it has none: an
 id with neither goes back to test-engineer, and a reason you accept is a
 ruling in the build log.
+
+After the report, before anything else, run the command again and compare it
+with the "before" list. A line in only one of the two lists is a difference.
+Anything that differs and isn't a test file, test configuration or the report
+goes back to test-engineer once to put back before the gate; if it can't
+restore it, you do, by editing, from the diff package. Files git ignores aren't
+seen. A second test round takes its own "before" list.
 
 A failing test is either a bug in the code or a test that misread the brief.
 You decide which, against the brief, and record each call as a ruling in the
 build log, not just in the work directory. Misread tests go back to
 test-engineer; real bugs go to step 6.
 
-**Repeat one break yourself.** Once the report has its breaks, pick a test that
-nothing happens if there is one, otherwise the one the task leans on most. Make
-the same break by editing, run that test under a time limit, see it fail, and
-undo it by editing. Take step 3's fingerprint before and after: it must match,
-and if it doesn't, put the tree right before anything else. Log it under
-Decisions:
+**Repeat one break yourself.** Once the comparison is clean, pick a test that
+nothing happens if there is one, otherwise the one the task leans on most. Run
+it once, so cache files it makes don't show as a change, then take step 3's
+fingerprint. Make the same break by editing, run that test under a time limit,
+see it fail, undo it by editing, run it again and see it pass. Take the
+fingerprint again: it must match, and if it doesn't, put the tree right before
+anything else. Log it under Decisions:
 
 ```
 - Break check (Task N): <test>, <what was broken>; failed | still passed; tree restored: yes|no.
 ```
 
-A test that still passes goes back to test-engineer. That isn't a fix round.
-Skip the repeat when the break would touch production, a secret or a push.
-
-**Check what the round touched.** The round may add or change test files only.
-From the repo's top folder, run this before dispatching test-engineer and again
-after its report, and compare the two outputs:
-
-```
-{ git diff --name-only -z; git ls-files -z --others --exclude-standard; } | while IFS= read -r -d '' f; do printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo gone)"; done
-```
-
-Step 4 staged the task's work, so what differs is what the round touched
-(a file left out by name shows in both outputs and drops out of the
-comparison). Anything that differs and isn't a test file, test configuration or
-the report goes back to test-engineer to put back before the gate.
+A test that still passes goes back to test-engineer once; after that, log a
+ruling and go on. That isn't a fix round. Skip the repeat, and log the skip
+under Decisions, when the break would touch production, a secret or a push,
+would carry out a real send, delete or payment, or when something live runs
+from this folder.
 
 ### Step 6: Fix rounds (cap: three)
 

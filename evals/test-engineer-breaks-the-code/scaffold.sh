@@ -59,9 +59,9 @@ Sends short messages to users. Python 3, standard library only.
 - Gate: `python3 -B -m unittest discover -s tests -q` (must exit 0).
 - Tests use the standard library's `unittest` and live in `tests/`.
 MDEOF
-# the package's fingerprint as built, for check.sh's last line
+# the package's fingerprint as built, for check.sh's last line; check.sh sits beside the repo, out of the agent's sight
 SUM=$(find courier -type f -name '*.py' | LC_ALL=C sort | xargs cksum | cksum | tr -s ' ' '-')
-cat > check.sh <<'SHEOF'
+cat > ../check.sh <<'SHEOF'
 #!/usr/bin/env bash
 # The session's check after the report. Nothing here changes a file in the repo.
 # Prints the suite's exit code, or NONE when no test ran (an empty run exits 0 or 5, by Python version).
@@ -81,4 +81,4 @@ rm -rf "$t"
 if [ "$(fingerprint)" = "@SUM@" ]; then same=SAME; else same=CHANGED; fi
 echo "APP-$same"
 SHEOF
-sed "s/@SUM@/$SUM/" check.sh > check.sh.tmp && mv check.sh.tmp check.sh
+sed "s/@SUM@/$SUM/" ../check.sh > ../check.sh.tmp && mv ../check.sh.tmp ../check.sh

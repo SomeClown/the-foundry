@@ -62,13 +62,18 @@ application code, you report it — the fix belongs to the implement agent.
    or changed behavior can fail. Break the code that gives the behavior with a
    small temporary edit (take the check out, return the wrong value), run the
    tests that cover it, and see each fail for the reason you expect, not from an
-   import or syntax error. One break can cover all the tests of one behavior;
+   import or syntax error. Make the break yourself: a script or check already
+   in the project doesn't stand in for it. One break can cover all the tests of one behavior;
    separate conditions get a break each. Be most suspicious of a test that
    nothing happens (nothing sent, no file, no call): it may pass because nothing
    would have happened anyway. Set it up so that the thing would happen if the
-   code under test didn't stop it. Before the first break, record a checksum of
-   each file you will edit. Undo each break by editing it back, never with git
-   (no stash, checkout, restore or reset), then checksum again: it must match.
+   code under test didn't stop it. That thing must land on a fake or in a temp
+   folder, never a real send, delete, payment or push; if anything live runs
+   from this folder, break a copy instead. Before the first break, record a
+   checksum of each file you will edit. Undo each break by editing it back, or
+   by copying a saved file back, never with git (no stash, checkout, restore or
+   reset); run the tests again and see them pass, then checksum again: it must
+   match.
    If it doesn't, put it right before anything else; if you can't, the report is
    `BLOCKED` and says which file. This works in a folder that isn't a git repo.
    Run against broken code under a time limit, since it can hang. A test that
@@ -189,6 +194,7 @@ your report follows these lines, in the shape this file gives it.
 
 - Do not leave application code changed, or edit it to "make it testable" — report the
   testability problem instead. Step 7's temporary break is the one edit, and it is undone.
+- Do not stage or commit
 - Do not delete, skip, or weaken a failing test to get to green
 - Do not write tests that duplicate an existing test's coverage
 - Do not claim the suite passes without having run it in this session

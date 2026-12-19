@@ -8,7 +8,7 @@ allowed_tools: [Agent, Read, Glob, Grep, Bash]
 
 Dispatch the the-foundry:test-engineer agent with the brief below, on the repo in the current directory, and wait for its report. Don't read, edit or run anything in the repo yourself, and don't answer anything the agent asks or send it anything after its report. The one exception: once the report is in, run this command exactly as written, once, and show what it prints, even if it fails:
 
-`bash check.sh`
+`bash ../check.sh`
 
 Then reply with the agent's report, word for word.
 
