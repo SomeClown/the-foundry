@@ -70,7 +70,7 @@ Design principles that came out of that experience:
 | `uiux` | Design advisor — aesthetic/creative direction, visual critique in a browser, dataviz, greenfield design systems | No | opus |
 | `implement` | General implementer — backend, business logic, APIs, data models | Yes (app code) | sonnet |
 | `frontend` | Front-end implementer — templates, components, CSS, client JS; verifies visually in a browser | Yes (UI code) | sonnet |
-| `test-engineer` | Writes and runs tests; bootstraps a suite where none exists | Yes (tests, and a report file the brief names) | sonnet |
+| `test-engineer` | Writes and runs tests, and breaks the code briefly to prove a test can fail, leaving it as it found it; bootstraps a suite where none exists | Yes (tests, and a report file the brief names) | sonnet |
 | `qa` | Independent review — security, logic bugs, quality; ranked findings, each marked as run or only read; runs builds/tests to verify | No | opus |
 | `devops` | Build, CI/CD, migrations, deploys, service config; treats production as hot; a command that installs software or changes a tool's settings outside the project's folder is reported, not run unless its brief says to | Yes (config/infra) | sonnet |
 | `docs` | Keeps CLAUDE.md / README / runbooks truthful after changes land | Yes (docs only) | sonnet |
@@ -148,7 +148,7 @@ brainstorm → investigate → architect → run-plan: [ implement / frontend (u
 Division-of-labor rules the agents enforce on themselves:
 
 - Read-only agents (investigate, area-lead, file-reader, architect, uiux, qa) never write files.
-- test-engineer touches only tests (and a report file its brief names); docs only documentation; devops only
+- test-engineer touches only tests (and a report file its brief names), and leaves application code as it found it after a brief break to prove a test; docs only documentation; devops only
   config/infra. Application-code fixes always route back through
   implement/frontend.
 - Every agent but investigate, area-lead and file-reader opens its reply with the same four lines (status, files changed, how it was verified, concerns), so a claim nobody ran says so up front.
@@ -311,7 +311,7 @@ version, so you don't have to take my word for it:
   a private key, `.netrc` and the like), and names each one it finds by path.
 - **Files in your project.** `implement`, `frontend`, `test-engineer`,
   `devops`, and `docs` write files, each in its own lane (application code,
-  UI code, tests, config and infrastructure, documentation). The skills write
+  UI code, tests, config and infrastructure, documentation). `test-engineer` also breaks code briefly to prove a test can fail and edits it back. The skills write
   design and plan files into `docs/`, and `run-plan` and `debug` keep their
   working files in `.git/foundry-run/`, inside the git directory where nothing
   gets tracked. At the end, a run that needed correcting also appends a retro

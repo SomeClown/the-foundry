@@ -1,0 +1,422 @@
+"""Tests that bite: `test-engineer` and `implement` break the code to see a new test fail, and
+`run-plan` repeats one break itself and checks what the test round touched.
+
+What is pinned, all read out of the files as written:
+  * agents/test-engineer.md: the new How to Work step (after the one that runs the suite, before the
+    repeat-runs step), each rule in it, the numbering, and the lines it changes elsewhere (the opening
+    sentence, step 4's "don't stash or revert", the report slots, the What NOT to Do bullet, the
+    description)
+  * agents/implement.md: step 3's late-test sentences and the matching words in "How it was verified"
+  * skills/run-plan/SKILL.md step 5: the report asks for each break, the session's own repeat and its
+    log line, the "what did the round touch" commands, and no new stop or `$` followed by a digit
+  * the README, CHANGELOG and evals/README sentences that say the same
+  * the "what did the round touch" commands, run in a scratch repo (a new file, an edited test and an
+    edited application file; staged by `git add -A` and staged by name) under bash and `zsh -f`
+  * mutations: removing each pinned sentence turns its pin red
+
+Standard library only. Scratch repos in temp directories; this repo's git state is never touched.
+"""
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SHELLS = [("bash", ["bash", "-c"]), ("zsh -f", ["zsh", "-f", "-c"])]
+
+
+def norm(text):
+    return re.sub(r"\s+", " ", text)
+
+
+def read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def section(text, start_marker, end_markers):
+    start = text.index(start_marker)
+    ends = [text.index(m, start + len(start_marker)) for m in end_markers if m in text[start + len(start_marker):]]
+    return text[start:min(ends)] if ends else text[start:]
+
+
+def te_step(text):
+    return section(text, "7. **Prove each test can fail.**", ["\n8. **"])
+
+
+def te_how_to_work(text):
+    return section(text, "## How to Work", ["\n## What Makes a Good Test Here"])
+
+
+def te_report(text):
+    return section(text, "## What to Report Back", ["\n## How Every Report Opens"])
+
+
+def te_not_to_do(text):
+    return text[text.index("## What NOT to Do"):]
+
+
+def impl_step_3(text):
+    return section(text, "3. **Test first when the target is clear.**", ["\n4. **"])
+
+
+def impl_verified(text):
+    return section(text, "- **How it was verified**", ["\n- **Deviations"])
+
+
+def rp_step_5(text):
+    return section(text, "### Step 5: Adversarial round", ["### Step 6:"])
+
+
+def rp_round_paragraph(text):
+    return section(text, "**Repeat one break yourself.**", ["**Check what the round touched.**"])
+
+
+def rp_touched_paragraph(text):
+    return section(text, "**Check what the round touched.**", ["### Step 6:"])
+
+
+def code_blocks(text):
+    blocks, current = [], None
+    for line in text.splitlines():
+        if line.startswith("```"):
+            if current is None:
+                current = []
+            else:
+                blocks.append("\n".join(current) + "\n")
+                current = None
+        elif current is not None:
+            current.append(line)
+    return blocks
+
+
+TE_DESCRIPTION = "Writes only test files, test configuration, and a report file the brief names; application code is left as it was found."
+TE_OPENING = ("You modify only test files, test configuration, and any report file your brief names, "
+              "apart from the temporary break in step 7: application code ends exactly as you found it.")
+TE_STEP_4 = "if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, say it wasn't seen failing"
+TE_REPORT_REGRESSION = "A regression test whose fix was already in the tree: the break from step 7 and its failure, or say it wasn't seen failing"
+TE_REPORT_BREAKS = ("One line a new test of new or changed behavior: `<test>: <what you broke> -> <the failure it gave>`; "
+                    "a test that couldn't be made to fail, as proving nothing; the checksum result for each file you broke; "
+                    "the tests of behavior that didn't change, named")
+TE_NOT_TO_DO = "Do not leave application code changed, or edit it to \"make it testable\" — report the testability problem instead. Step 7's temporary break is the one edit, and it is undone."
+
+TE_RULES = {
+    "when": "Once the new tests pass, prove each test of new or changed behavior can fail.",
+    "break": "Break the code that gives the behavior with a small temporary edit (take the check out, return the wrong value), run the tests that cover it, and see each fail for the reason you expect, not from an import or syntax error.",
+    "one_break": "One break can cover all the tests of one behavior; separate conditions get a break each.",
+    "nothing": "Be most suspicious of a test that nothing happens (nothing sent, no file, no call): it may pass because nothing would have happened anyway.",
+    "set_up": "Set it up so that the thing would happen if the code under test didn't stop it.",
+    "checksum": "Before the first break, record a checksum of each file you will edit.",
+    "undo": "Undo each break by editing it back, never with git (no stash, checkout, restore or reset), then checksum again: it must match.",
+    "blocked": "If it doesn't, put it right before anything else; if you can't, the report is `BLOCKED` and says which file.",
+    "no_git": "This works in a folder that isn't a git repo.",
+    "time": "Run against broken code under a time limit, since it can hang.",
+    "still_passes": "A test that still passes is fixed and tried again.",
+    "proving_nothing": "One that can't be made to fail is reported as proving nothing, and isn't counted as covering its behavior.",
+    "exempt": "A test already seen failing on a real bug needs no second check. Tests of behavior that didn't change are exempt, but name them in the report.",
+    "production": "Never break code in a way that could reach production or real data: a test that needs either isn't run this way, and the report says so.",
+}
+
+IMPL_LATE = ("A new test that already passed before the change, or that came after it, hasn't been seen failing: "
+             "break the change with a small edit, watch the test fail, undo it by editing (not git), and run it again. "
+             "A test that still passes is fixed or reported as proving nothing.")
+IMPL_VERIFIED = "the break that made a late test fail and the run after the undo"
+
+RP_WRITES = "It writes tests only and leaves application code as it found it,"
+RP_REPORT = ("Its report gives each new test's break and the failure it gave (`<test>: <what it broke> -> <the failure>`); "
+             "a report without them goes back to test-engineer.")
+RP_PICK = "pick a test that nothing happens if there is one, otherwise the one the task leans on most."
+RP_REPEAT = ("Make the same break by editing, run that test under a time limit, see it fail, and undo it by editing. "
+             "Take step 3's fingerprint before and after: it must match")
+RP_LOG = "- Break check (Task N): <test>, <what was broken>; failed | still passed; tree restored: yes|no."
+RP_STILL = "A test that still passes goes back to test-engineer. That isn't a fix round."
+RP_SKIP = "Skip the repeat when the break would touch production, a secret or a push."
+RP_TOUCHED = ("Anything that differs and isn't a test file, test configuration or the report goes back to "
+              "test-engineer to put back before the gate.")
+
+README_ROW = "Writes and runs tests, and breaks the code briefly to prove a test can fail, leaving it as it found it; bootstraps a suite where none exists"
+README_RULE = "test-engineer touches only tests (and a report file its brief names), and leaves application code as it found it after a brief break to prove a test"
+README_LANES = "`test-engineer` also breaks code briefly to prove a test can fail and edits it back."
+EVALS_LIMIT = ("shows that the step is done, not that tests got better")
+
+
+def _in(extract, sentence):
+    return lambda text: norm(sentence) in norm(extract(text))
+
+
+def _plain(sentence):
+    return lambda text: norm(sentence) in norm(text)
+
+
+# name -> (file, the sentence, a function(text) -> bool that says the pin holds).
+PINS = {
+    "te_description": ("agents/test-engineer.md", TE_DESCRIPTION, _plain(TE_DESCRIPTION)),
+    "te_opening": ("agents/test-engineer.md", TE_OPENING, _plain(TE_OPENING)),
+    "te_step_4": ("agents/test-engineer.md", TE_STEP_4, _plain(TE_STEP_4)),
+    "te_report_regression": ("agents/test-engineer.md", TE_REPORT_REGRESSION, _in(te_report, TE_REPORT_REGRESSION)),
+    "te_report_breaks": ("agents/test-engineer.md", TE_REPORT_BREAKS, _in(te_report, TE_REPORT_BREAKS)),
+    "te_not_to_do": ("agents/test-engineer.md", TE_NOT_TO_DO, _in(te_not_to_do, TE_NOT_TO_DO)),
+    "impl_late": ("agents/implement.md", IMPL_LATE, _in(impl_step_3, IMPL_LATE)),
+    "impl_verified": ("agents/implement.md", IMPL_VERIFIED, _in(impl_verified, IMPL_VERIFIED)),
+    "rp_writes": ("skills/run-plan/SKILL.md", RP_WRITES, _in(rp_step_5, RP_WRITES)),
+    "rp_report": ("skills/run-plan/SKILL.md", RP_REPORT, _in(rp_step_5, RP_REPORT)),
+    "rp_pick": ("skills/run-plan/SKILL.md", RP_PICK, _in(rp_round_paragraph, RP_PICK)),
+    "rp_repeat": ("skills/run-plan/SKILL.md", RP_REPEAT, _in(rp_round_paragraph, RP_REPEAT)),
+    "rp_log": ("skills/run-plan/SKILL.md", RP_LOG, _in(rp_round_paragraph, RP_LOG)),
+    "rp_still": ("skills/run-plan/SKILL.md", RP_STILL, _in(rp_round_paragraph, RP_STILL)),
+    "rp_skip": ("skills/run-plan/SKILL.md", RP_SKIP, _in(rp_round_paragraph, RP_SKIP)),
+    "rp_touched": ("skills/run-plan/SKILL.md", RP_TOUCHED, _in(rp_touched_paragraph, RP_TOUCHED)),
+    "readme_row": ("README.md", README_ROW, _plain(README_ROW)),
+    "readme_rule": ("README.md", README_RULE, _plain(README_RULE)),
+    "readme_lanes": ("README.md", README_LANES, _plain(README_LANES)),
+    "evals_limit": ("evals/README.md", EVALS_LIMIT, _plain(EVALS_LIMIT)),
+}
+for _name, _sentence in TE_RULES.items():
+    PINS[f"te_{_name}"] = ("agents/test-engineer.md", _sentence, _in(te_step, _sentence))
+
+
+class TestEngineerTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("agents/test-engineer.md")
+
+    def test_every_pinned_sentence_holds(self):
+        for name, (rel, sentence, holds) in PINS.items():
+            if rel != "agents/test-engineer.md":
+                continue
+            with self.subTest(name):
+                self.assertTrue(holds(self.text), sentence)
+
+    def test_the_new_step_follows_the_one_that_runs_the_suite_and_the_rest_renumber(self):
+        steps = re.findall(r"^(\d+)\. \*\*([^*]+)\*\*", te_how_to_work(self.text), re.M)
+        self.assertEqual([int(n) for n, _ in steps], list(range(1, len(steps) + 1)))
+        titles = {int(n): t for n, t in steps}
+        self.assertTrue(titles[6].startswith("Run what you wrote"), titles)
+        self.assertEqual(titles[7], "Prove each test can fail.")
+        self.assertTrue(titles[8].startswith("Run new tests more than once"), titles)
+
+    def test_steps_that_name_another_step_name_the_right_one(self):
+        body = norm(self.text)
+        self.assertIn("(the whole-suite run in step 6 counts as one)", body)
+        self.assertIn("the temporary break in step 7", body)
+        self.assertIn("step 7 shows the test failing", body)
+
+    def test_the_stash_and_revert_ban_is_kept(self):
+        self.assertIn("don't stash or revert it", norm(self.text))
+
+    def test_the_temporary_break_is_the_one_exception_and_nothing_else_loosens_the_ban(self):
+        text = norm(self.text)
+        self.assertNotIn("Do not modify application code", text)
+        self.assertEqual(text.count("temporary break"), 2, "the opening and the bullet name it")
+
+    def test_front_matter_keys_are_unchanged(self):
+        head = self.text.split("---")[1]
+        keys = re.findall(r"^([a-z]+):", head, re.M)
+        self.assertEqual(keys, ["name", "description", "tools", "model"])
+
+
+class ImplementTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("agents/implement.md")
+
+    def test_every_pinned_sentence_holds(self):
+        for name, (rel, sentence, holds) in PINS.items():
+            if rel != "agents/implement.md":
+                continue
+            with self.subTest(name):
+                self.assertTrue(holds(self.text), sentence)
+
+    def test_test_first_stays_as_it_was(self):
+        step = norm(impl_step_3(self.text))
+        self.assertIn("write the failing test first and run it: watch it fail, for the reason you expect.", step)
+        self.assertIn("A test you never saw fail proves nothing.", step)
+
+
+class RunPlanTest(unittest.TestCase):
+    def setUp(self):
+        self.text = read("skills/run-plan/SKILL.md")
+
+    def test_every_pinned_sentence_holds(self):
+        for name, (rel, sentence, holds) in PINS.items():
+            if rel != "skills/run-plan/SKILL.md":
+                continue
+            with self.subTest(name):
+                self.assertTrue(holds(self.text), sentence)
+
+    def test_the_repeat_and_the_touched_check_sit_in_step_5_before_step_6(self):
+        step = rp_step_5(self.text)
+        self.assertIn("**Repeat one break yourself.**", step)
+        self.assertIn("**Check what the round touched.**", step)
+        self.assertLess(step.index("**Repeat one break yourself.**"), step.index("**Check what the round touched.**"))
+
+    def test_the_break_log_line_is_in_its_own_code_block(self):
+        blocks = [b for b in code_blocks(self.text) if "Break check (Task N)" in b]
+        self.assertEqual(blocks, [RP_LOG + "\n"])
+
+    def test_the_repeat_uses_step_3_fingerprint_and_names_where_it_is(self):
+        step_3 = section(self.text, "### Step 3:", ["### Step 4:"])
+        self.assertIn("fingerprint", step_3)
+        self.assertEqual(len([b for b in code_blocks(self.text) if "git hash-object --stdin" in b]), 1)
+
+    def test_the_new_text_has_no_dollar_digit_and_adds_no_stop_or_ask(self):
+        added = "\n".join([rp_round_paragraph(self.text), rp_touched_paragraph(self.text)])
+        self.assertIsNone(re.search(r"\$[0-9{]", added), added)
+        self.assertIsNone(re.search(r"\b(stop|stops|stopped|halt|ask|asks|asking|pause|wait|waits|confirm|approval|permission)\b",
+                                    added, re.I), added)
+
+
+def touched_command(text=None):
+    blocks = [b for b in code_blocks(text if text is not None else read("skills/run-plan/SKILL.md"))
+              if "git ls-files -z --others" in b and "--name-only" in b]
+    assert len(blocks) == 1, blocks
+    return blocks[0].strip()
+
+
+class TouchedCommandTest(unittest.TestCase):
+    """The commands that list what the test round touched, in a scratch repo, under bash and `zsh -f`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.command = touched_command()
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="touched-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        self.env = {
+            "PATH": os.environ["PATH"], "HOME": str(self.tmp),
+            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+        }
+        self.git("init", "-q", "-b", "main")
+        self.write("app/core.py", "def f():\n    return 1\n")
+        self.write("app/helper.py", "X = 1\n")
+        self.write("tests/test_core.py", "def test_f():\n    pass\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        # The task's work: one application edit and a new test, staged the way step 4 stages it.
+        self.write("app/core.py", "def f():\n    return 2\n")
+        self.write("tests/test_new.py", "def test_new():\n    pass\n")
+
+    def git(self, *args):
+        done = subprocess.run(["git", *args], cwd=self.repo, env=self.env, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.decode()
+
+    def write(self, rel, data):
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data, encoding="utf-8")
+
+    def listing(self, argv):
+        done = subprocess.run(argv + [self.command], cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def touched(self, argv, before):
+        """The names the round touched: lines (a name and its hash) in the listing after but not in the one before."""
+        after = self.listing(argv)
+        return sorted({line.rsplit(" ", 1)[0] for line in after if line not in before})
+
+    def round(self, argv):
+        before = self.listing(argv)
+        self.write("tests/test_core.py", "def test_f():\n    assert True\n")   # an edited test
+        self.write("tests/test_extra.py", "def test_extra():\n    pass\n")      # a new file
+        self.write("app/helper.py", "X = 2\n")                                  # an edited application file
+        return self.touched(argv, before)
+
+    def shells(self):
+        shells = [(n, a) for n, a in SHELLS if shutil.which(a[0])]
+        self.assertTrue(shells)
+        return shells
+
+    def test_staged_by_add_all_the_listing_is_empty_before_and_the_round_lists_all_three_kinds(self):
+        self.git("add", "-A")
+        for name, argv in self.shells():
+            with self.subTest(name):
+                self.git("add", "-A")
+                self.assertEqual(self.listing(argv), [])
+                self.assertEqual(self.round(argv), ["app/helper.py", "tests/test_core.py", "tests/test_extra.py"])
+                self.git("checkout", "-q", "--", "tests/test_core.py", "app/helper.py")
+                (self.repo / "tests" / "test_extra.py").unlink()
+
+    def test_staged_by_name_what_was_left_out_is_in_both_listings_and_only_the_round_shows_in_the_difference(self):
+        self.write("build/cache.bin", "junk\n")          # left out by name at step 4
+        self.write("notes.txt", "kept out\n")
+        self.git("add", "--", "app/core.py", "tests/test_new.py", "app/helper.py", "tests/test_core.py")
+        for name, argv in self.shells():
+            with self.subTest(name):
+                before = self.listing(argv)
+                self.assertTrue(any(line.startswith("build/cache.bin ") for line in before), before)
+                self.assertTrue(any(line.startswith("notes.txt ") for line in before), before)
+                self.assertEqual(self.round(argv), ["app/helper.py", "tests/test_core.py", "tests/test_extra.py"])
+                self.git("checkout", "-q", "--", "tests/test_core.py", "app/helper.py")
+                (self.repo / "tests" / "test_extra.py").unlink()
+
+    def test_a_file_the_round_deleted_is_listed_as_gone(self):
+        self.git("add", "-A")
+        argv = self.shells()[0][1]
+        before = self.listing(argv)
+        (self.repo / "app" / "helper.py").unlink()
+        self.assertEqual(self.touched(argv, before), ["app/helper.py"])
+        self.assertIn("app/helper.py gone", self.listing(argv))
+
+    def test_a_name_with_a_space_comes_through_whole(self):
+        self.git("add", "-A")
+        argv = self.shells()[0][1]
+        before = self.listing(argv)
+        self.write("tests/a b.py", "x = 1\n")
+        self.assertIn("tests/a b.py", self.touched(argv, before))
+
+    def test_an_edit_that_is_put_back_is_not_listed(self):
+        self.git("add", "-A")
+        argv = self.shells()[0][1]
+        before = self.listing(argv)
+        original = (self.repo / "app" / "core.py").read_text()
+        self.write("app/core.py", "def f():\n    return 3\n")
+        self.write("app/core.py", original)
+        self.assertEqual(self.touched(argv, before), [])
+
+
+class DocsTest(unittest.TestCase):
+    def test_every_pinned_doc_sentence_holds(self):
+        for name, (rel, sentence, holds) in PINS.items():
+            if rel not in ("README.md", "evals/README.md"):
+                continue
+            with self.subTest(name):
+                self.assertTrue(holds(read(rel)), sentence)
+
+    def test_the_changelog_has_the_section_and_what_it_must_say(self):
+        text = read("CHANGELOG.md")
+        unreleased = text[text.index("## [Unreleased]"):text.index("\n## [", text.index("## [Unreleased]") + 1)]
+        self.assertIn("### Tests that can fail", unreleased)
+        body = norm(section(unreleased, "### Tests that can fail", ["\n### "]))
+        for needle in ("at least eight slips from seven runs", "~/.foundry/retro.md", "28 files",
+                       "the shipped files", "test-engineer-breaks-the-code",
+                       "failed 4 of 4 runs", "saw-it-fail", "bites", "4 of 4",
+                       "not that tests got better"):
+            with self.subTest(needle):
+                self.assertIn(needle, body)
+
+
+class MutationTest(unittest.TestCase):
+    def test_every_pin_holds_on_the_unmutated_text(self):
+        for name, (rel, sentence, holds) in PINS.items():
+            with self.subTest(name):
+                self.assertTrue(holds(read(rel)), sentence)
+
+    def test_removing_each_pinned_sentence_turns_its_pin_red(self):
+        for name, (rel, sentence, holds) in PINS.items():
+            with self.subTest(name):
+                text = read(rel)
+                pattern = r"\s+".join(re.escape(word) for word in sentence.split())
+                mutated, n = re.subn(pattern, "", text, count=1)
+                self.assertEqual(n, 1, "the sentence isn't in the file as pinned")
+                self.assertFalse(holds(mutated))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -40,7 +40,11 @@ density.
    parser's accepted formats), write the failing test first and run it: watch it
    fail, for the reason you expect. Then make the change and watch it pass. A
    test you never saw fail proves nothing. Exploratory and purely structural
-   changes can skip this; say so in your report.
+   changes can skip this; say so in your report. A new test that already passed
+   before the change, or that came after it, hasn't been seen failing: break the
+   change with a small edit, watch the test fail, undo it by editing (not git),
+   and run it again. A test that still passes is fixed or reported as proving
+   nothing.
    When the brief has a **Covers** line, put each id a test checks, as
    written (`AC-2`), in the test's docstring or a comment, so a search for
    the id finds it.
@@ -90,7 +94,8 @@ density.
 - **How it was verified** — what each command on your `Verified` line
   showed, the linter, formatter and type checker included (quote failures
   honestly; a failing test reported honestly is a good report), including the
-  test-first run that failed before the fix, when there was one
+  test-first run that failed before the fix, when there was one, or the break
+  that made a late test fail and the run after the undo
 - **Deviations from the plan** — anything you had to do differently and why
 - **Follow-ups** — anything you noticed but deliberately didn't touch (candidates
   for qa, test-engineer, or docs agents)

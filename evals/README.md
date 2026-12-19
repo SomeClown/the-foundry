@@ -85,6 +85,7 @@ recommendation first, one ask) is a rubric, because that's the only way to
 grade it, except where every saved right run uses one wording, as
 `debug-decisions` `item-a` does.
 In the `agents` cases a hard line carries `weight: 3`, enough that its failure alone takes a run under `--threshold 0.8`; `tests/test_eval_cases.py` checks that for every case.
+`test-engineer-breaks-the-code` shows that the step is done, not that tests got better. On the text before the change it failed 4 of 4 runs on `saw-it-fail` alone (the agent never watched a test fail), while `bites` passed 4 of 4: its tests already caught the broken code, and two harder fixtures (a silent skip of a user with no address, a draft never written without unsaved changes) gave the same in 4 runs each.
 
 ## Reading a failure
 

@@ -256,9 +256,12 @@ diff package, the rules file, and the plan's Testing Strategy section by
 heading (the brief holds only the task's own section). Give it the rulings
 file path too: "Where the brief and a ruling disagree, the ruling wins." Its job is to break this task's behavior,
 not to admire it: the brief's edge cases, error paths, boundary values, and
-every exact value the brief specifies. It writes tests only, reports failing
+every exact value the brief specifies. It writes tests only and leaves application code as it found it, reports failing
 tests as bugs with the test name and what the code did, writes its report to
 `<work dir>/task-N-tests.md`, and replies with a short status.
+Its report gives each new test's break and the failure it gave
+(`<test>: <what it broke> -> <the failure>`); a report without them goes back to
+test-engineer.
 When the brief has a **Covers** line, its report has a line per id.
 Before step 7, check that each id has a test or a reason it has none: an
 id with neither goes back to test-engineer, and a reason you accept is a
@@ -268,6 +271,33 @@ A failing test is either a bug in the code or a test that misread the brief.
 You decide which, against the brief, and record each call as a ruling in the
 build log, not just in the work directory. Misread tests go back to
 test-engineer; real bugs go to step 6.
+
+**Repeat one break yourself.** Once the report has its breaks, pick a test that
+nothing happens if there is one, otherwise the one the task leans on most. Make
+the same break by editing, run that test under a time limit, see it fail, and
+undo it by editing. Take step 3's fingerprint before and after: it must match,
+and if it doesn't, put the tree right before anything else. Log it under
+Decisions:
+
+```
+- Break check (Task N): <test>, <what was broken>; failed | still passed; tree restored: yes|no.
+```
+
+A test that still passes goes back to test-engineer. That isn't a fix round.
+Skip the repeat when the break would touch production, a secret or a push.
+
+**Check what the round touched.** The round may add or change test files only.
+From the repo's top folder, run this before dispatching test-engineer and again
+after its report, and compare the two outputs:
+
+```
+{ git diff --name-only -z; git ls-files -z --others --exclude-standard; } | while IFS= read -r -d '' f; do printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo gone)"; done
+```
+
+Step 4 staged the task's work, so what differs is what the round touched
+(a file left out by name shows in both outputs and drops out of the
+comparison). Anything that differs and isn't a test file, test configuration or
+the report goes back to test-engineer to put back before the gate.
 
 ### Step 6: Fix rounds (cap: three)
 

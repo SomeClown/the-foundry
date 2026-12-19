@@ -16,6 +16,42 @@ values it writes.
 The plugin stays 3.2.0 in every file until the release; the version bump waits
 for it.
 
+### Tests that can fail
+
+`~/.foundry/retro.md` holds at least eight slips from seven runs that come to
+one thing: a test that couldn't fail, or one that kept passing with the code
+broken. A test nobody saw fail proves nothing, and `test-engineer` and `run-plan`
+never required seeing it.
+
+- `agents/test-engineer.md`: a new How to Work step 7. Once the new tests pass,
+  it breaks the code behind each new or changed behavior with a small temporary
+  edit and watches the tests fail for the reason it expects. It checksums each
+  file before and after, undoes by editing and never with git, runs under a time
+  limit, and is most suspicious of a test that nothing happens. A test that
+  still passes is fixed; one that can't fail is reported as proving nothing.
+  Its report gives one line a test (`<test>: <what you broke> -> <the failure>`)
+  and the checksum result. It still writes only tests; application code ends as
+  found.
+- `agents/implement.md`: a test that already passed, or that came after the
+  change, is seen failing by breaking the change and undoing it by editing.
+- `skills/run-plan/SKILL.md`, step 5: the test round's report gives each break
+  and its failure or goes back. The session repeats one break itself, on a test
+  that nothing happens if there is one, under a time limit, with step 3's
+  fingerprint before and after, and logs `Break check (Task N)`. It also lists
+  what the round touched, before and after, and sends anything that isn't a
+  test file, test configuration or the report back to be put right.
+- The file limit: 512 files is a limit on what ships, so the test now counts
+  the shipped files (what `dist` holds), 28 files today, and no longer the
+  whole repo. The line above that says the repo is held to 512 tracked files
+  describes the earlier change and was true then.
+- Evals: one new case, `test-engineer-breaks-the-code`. It shows that the step
+  is done, not that tests got better. On the text before the change it failed
+  4 of 4 runs, on `saw-it-fail` alone: the agent never watched a test fail.
+  `bites` passed 4 of 4, so its tests did catch the broken code, and two harder
+  fixtures (a silent skip of a user with no address, a draft never written
+  without unsaved changes) gave the same in 4 runs each. No result for the new
+  text is claimed here.
+
 ### The architect checks its values
 
 `~/.foundry/retro.md` holds 33 `architect` lines. About a dozen are one of two

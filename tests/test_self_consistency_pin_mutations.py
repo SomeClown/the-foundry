@@ -132,24 +132,24 @@ class SelfConsistencyPinMutationTest(unittest.TestCase):
     # test-engineer
     def test_test_engineer_description_back_to_tests_only(self):
         self.assertCaughtBy("agents/test-engineer.md", lambda t: flat_sub(
-            t, "Writes only test files, test configuration, and a report file the brief names, never application code.",
+            t, "Writes only test files, test configuration, and a report file the brief names; application code is left as it was found.",
             "Writes only test files and test configuration, never application code."),
             "test_test_engineer_may_write_the_report_file_its_brief_names")
 
     def test_test_engineer_body_back_to_tests_only(self):
         self.assertCaughtBy("agents/test-engineer.md", lambda t: flat_sub(
-            t, "You modify only test files, test configuration, and any report file your brief names.",
+            t, "You modify only test files, test configuration, and any report file your brief names, apart from the temporary break in step 7: application code ends exactly as you found it.",
             "You modify only test files and test configuration."),
             "test_test_engineer_may_write_the_report_file_its_brief_names")
 
     def test_test_engineer_told_to_stash_again(self):
         self.assertCaughtBy("agents/test-engineer.md", lambda t: flat_sub(
-            t, "if the fix is already in the tree, don't stash or revert it to watch the test fail: say it wasn't seen failing", "stash the fix to watch the test fail"),
+            t, "if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, say it wasn't seen failing", "stash the fix to watch the test fail"),
             "test_test_engineer_does_not_stash_or_revert_a_fix_already_in_the_tree")
 
     def test_test_engineer_report_slot_removed(self):
         self.assertCaughtBy("agents/test-engineer.md", lambda t: flat_sub(
-            t, "- A regression test whose fix was already in the tree: say it wasn't seen failing"),
+            t, "- A regression test whose fix was already in the tree: the break from step 7 and its failure, or say it wasn't seen failing"),
             "test_test_engineer_report_list_has_the_not_seen_failing_slot")
 
     # README
@@ -166,7 +166,7 @@ class SelfConsistencyPinMutationTest(unittest.TestCase):
 
     def test_readme_test_engineer_rule_back_to_tests_only(self):
         self.assertCaughtBy("README.md", lambda t: flat_sub(
-            t, "test-engineer touches only tests (and a report file its brief names);", "test-engineer touches only tests;"),
+            t, "test-engineer touches only tests (and a report file its brief names),", "test-engineer touches only tests,"),
             "test_readme_test_engineer_cell_and_rule_agree_with_the_agent_file")
 
     def test_readme_investigate_bullet_back_in_the_self_enforced_list(self):

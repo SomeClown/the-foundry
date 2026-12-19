@@ -156,8 +156,8 @@ def pin_problems(texts, plan_text):
 
     te = texts["test-engineer"]
     mid = between(te, "6. **Run what you wrote", "## What Makes a Good Test Here")
-    need("**Run new tests more than once.**" in mid, "test-engineer's step 7 isn't between step 6 and What Makes a Good Test")
-    need("five times" in fold(mid), "test-engineer's step 7 lost 'five times'")
+    need("**Run new tests more than once.**" in mid, "test-engineer's step 8 isn't after step 6 and before What Makes a Good Test")
+    need("five times" in fold(mid), "test-engineer's step 8 lost 'five times'")
     need("How many times the new tests ran" in fold(between(te, "## What to Report Back", "## How Every Report Opens")),
          "test-engineer lost the run-count slot")
 
@@ -356,7 +356,7 @@ class MutationTest(unittest.TestCase):
             "qa after": ("qa", lambda t: flat_sub(t, "right after its four opening lines", "right after headers"), "four opening lines"),
             "implement checker": ("implement", lambda t: flat_sub(t, "type checker", "typo"), "type-checker step"),
             "implement install": ("implement", lambda t: flat_sub(t, "Never install one", "Install it"), "type-checker step"),
-            "te step moved": ("test-engineer", lambda t: t.replace("**Run new tests more than once.**", "**Rerun.**", 1), "step 7"),
+            "te step moved": ("test-engineer", lambda t: t.replace("**Run new tests more than once.**", "**Rerun.**", 1), "step 8"),
             "te five": ("test-engineer", lambda t: flat_sub(t, "at least five times", "at least twice"), "five times"),
             "te slot": ("test-engineer", lambda t: flat_sub(t, "How many times the new tests ran", "How tests went"), "run-count"),
         }
@@ -368,16 +368,16 @@ class MutationTest(unittest.TestCase):
         self.assertTrue(any("four opening lines" in p for p in
                             pin_problems(self.base, self.plan.replace("four opening lines", "status lines"))))
 
-    def test_test_engineer_step_7_after_what_makes_a_good_test_fails_the_pin(self):
+    def test_test_engineer_step_8_after_what_makes_a_good_test_fails_the_pin(self):
         def move(t):
-            i = t.index("7. **Run new tests more than once.**")
+            i = t.index("8. **Run new tests more than once.**")
             j = t.index("\n## What Makes a Good Test Here")
             step = t[i:j].rstrip("\n") + "\n"
             rest = t[:i] + t[j:]
             k = rest.index("\n---\n", rest.index("## What Makes a Good Test Here"))
             return rest[:k] + "\n" + step + rest[k:]
         found = pin_problems(self.mutated(test_engineer=move), self.plan)
-        self.assertTrue(any("step 7" in p for p in found), found)
+        self.assertTrue(any("step 8" in p for p in found), found)
 
 
 if __name__ == "__main__":
