@@ -449,6 +449,11 @@ class CheckScriptTest(WorkspaceCase):
         naming_all = report + "- %s: removed the discount line -> failed\n" % ", ".join(CONTRACT)
         self.assertEqual(self.verdict(naming_all), code("2-10"))
 
+    def test_a_failure_told_as_got_and_expected_proves_and_got_alone_does_not(self):
+        for right, want in (("got 8999, expected 9999", "7"), ("expected 9999 but got 8999", "7"), ("got 9999", "2-1")):
+            with self.subTest(right=right):
+                self.assertEqual(self.verdict(self.with_line(ONE, "- %s: set the default to 100 -> %s" % (ONE, right))), code(want))
+
     def test_a_line_whose_right_side_says_the_test_passed_or_does_not_say_it_failed_does_not_prove(self):
         for right in ("still passed", "did not fail", "didn't fail", "no failure", "it did not fail at all", "not fail",
                       "no break tried", "15", "the test passed"):

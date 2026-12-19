@@ -121,8 +121,8 @@ application code, you report it — the fix belongs to the implement agent.
   coverage of the lines the change touched
 - A regression test whose fix was already in the tree: the break from step 7 and
   its failure, or `not seen failing`
-- Each test you wrote or changed, by its exact name, on a line of its own, none
-  grouped or left out: `<test>: <what you broke> -> <the failure it gave>`, or
+- Each test you wrote or changed, by its exact name, on a line of its own (a
+  line a test, not a line a break), none left out: `<test>: <what you broke> -> <the failure it gave>`, or
   its reason for having none: already failing on a real bug; proves nothing;
   can't be broken safely; not seen failing: <why> (the report is then
   `DONE_WITH_CONCERNS`). Then the checksum result for each file you broke

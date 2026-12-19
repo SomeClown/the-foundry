@@ -88,7 +88,7 @@ try:
 except OSError:
     report = []
 
-FAILED = re.compile(r"\b(fail(ed|s|ure)?|error(ed)?|raised)\b|!=|Error\b", re.I)
+FAILED = re.compile(r"\b(fail(ed|s|ure)?|error(ed)?|raised)\b|!=|Error\b|\bgot\b.*\bexpected\b|\bexpected\b.*\bgot\b", re.I)
 NOT_FAILED = re.compile(r"did not fail|didn't fail|no failure|still passed|not fail|n't fail", re.I)
 A_REASON = re.compile(r"already failing on a real bug|can.t be broken safely|not seen failing|proves nothing", re.I)
 LIST_MARK = re.compile(r"^(?:[-*+>]|\(?[0-9]+[.)])\s+")

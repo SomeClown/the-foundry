@@ -114,7 +114,7 @@ TE_OPENING = ("You modify only test files, test configuration, and any report fi
               "apart from the temporary break in step 7: application code ends exactly as you found it.")
 TE_STEP_4 = "if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, report it as `not seen failing`"
 TE_REPORT_REGRESSION = "A regression test whose fix was already in the tree: the break from step 7 and its failure, or `not seen failing`"
-TE_REPORT_BREAKS = ("Each test you wrote or changed, by its exact name, on a line of its own, none grouped or left out: "
+TE_REPORT_BREAKS = ("Each test you wrote or changed, by its exact name, on a line of its own (a line a test, not a line a break), none left out: "
                     "`<test>: <what you broke> -> <the failure it gave>`, or its reason for having none: "
                     "already failing on a real bug; proves nothing; can't be broken safely; not seen failing: <why> "
                     "(the report is then `DONE_WITH_CONCERNS`). Then the checksum result for each file you broke")
