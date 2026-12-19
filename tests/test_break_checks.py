@@ -9,6 +9,8 @@ What is pinned, all read out of the files as written:
   * agents/implement.md: step 3's late-test sentences and the matching words in "How it was verified"
   * skills/run-plan/SKILL.md step 5: the report asks for each break, the session's own repeat and its
     log line, the "what did the round touch" commands, and no new stop or `$` followed by a digit
+  * the report slot and the reasons a test has no break, the same words in the agent and in run-plan, and
+    step 7 no more than three lines longer than before it covered every test
   * the README, CHANGELOG and evals/README sentences that say the same
   * the "what did the round touch" commands, run in a scratch repo (a new file, an edited test and an
     edited application file; staged by `git add -A` and staged by name) under bash and `zsh -f`
@@ -112,17 +114,19 @@ TE_OPENING = ("You modify only test files, test configuration, and any report fi
               "apart from the temporary break in step 7: application code ends exactly as you found it.")
 TE_STEP_4 = "if the fix is already in the tree, don't stash or revert it with git: step 7 shows the test failing, and if no break could be run, say it wasn't seen failing"
 TE_REPORT_REGRESSION = "A regression test whose fix was already in the tree: the break from step 7 and its failure, or say it wasn't seen failing"
-TE_REPORT_BREAKS = ("One line a new test of new or changed behavior: `<test>: <what you broke> -> <the failure it gave>`; "
-                    "a test that couldn't be made to fail, as proving nothing; the checksum result for each file you broke; "
-                    "the tests of behavior that didn't change, named")
+TE_REPORT_BREAKS = ("Each test you wrote or changed, by its exact name, on a line of its own, none grouped or left out: "
+                    "`<test>: <what you broke> -> <the failure it gave>`, or its reason for having none: "
+                    "already failing on a real bug; proves nothing; can't be broken safely. "
+                    "Then the checksum result for each file you broke")
 TE_NO_COMMIT = "- Do not stage or commit"
 TE_NOT_TO_DO = "Do not leave application code changed, or edit it to \"make it testable\" — report the testability problem instead. Step 7's temporary break is the one edit, and it is undone."
 
 TE_RULES = {
-    "when": "Once the new tests pass, prove each test of new or changed behavior can fail.",
+    "when": "Once the new tests pass, prove every test you wrote or changed can fail, whatever it covers, code that was there already included.",
+    "exempt_only": "Only tests you neither wrote nor changed are exempt, and they need no mention.",
     "break": "Break the code that gives the behavior with a small temporary edit (take the check out, return the wrong value), run the tests that cover it, and see each fail for the reason you expect, not from an import or syntax error.",
     "yourself": "Make the break yourself: a script or check already in the project doesn't stand in for it.",
-    "one_break": "One break can cover all the tests of one behavior; separate conditions get a break each.",
+    "one_break": "One change per break; one break may still prove several tests.",
     "nothing": "Be most suspicious of a test that nothing happens (nothing sent, no file, no call): it may pass because nothing would have happened anyway.",
     "set_up": "Set it up so that the thing would happen if the code under test didn't stop it.",
     "fake": "That thing must land on a fake or in a temp folder, never a real send, delete, payment or push; if anything live runs from this folder, break a copy instead.",
@@ -132,8 +136,9 @@ TE_RULES = {
     "no_git": "This works in a folder that isn't a git repo.",
     "time": "Run against broken code under a time limit, since it can hang.",
     "still_passes": "A test that still passes is fixed and tried again.",
-    "proving_nothing": "One that can't be made to fail is reported as proving nothing, and isn't counted as covering its behavior.",
-    "exempt": "A test already seen failing on a real bug needs no second check. Tests of behavior that didn't change are exempt, but name them in the report.",
+    "closing_pass": "Before you report, go down the list of your new tests: one that no break has failed gets a break aimed at what its name claims (move the threshold, change the default, return a constant).",
+    "proving_nothing": "Only one that no wrong code could fail is reported as `proves nothing`, and isn't counted as covering its behavior.",
+    "exempt": "A test already seen failing on a real bug needs no second check.",
     "production": "Never break code in a way that could reach production or real data: a test that needs either isn't run this way, and the report says so.",
 }
 
@@ -146,8 +151,9 @@ IMPL_VERIFIED = "the break that made a late test fail and the run after the undo
 RP_WRITES = "It writes tests only and leaves application code as it found it,"
 RP_NO_COMMIT = "Tell it not to stage or commit."
 RP_REPORT = ("Its report gives each new test's break and its failure, or why it has none: already failing on a real bug, "
-             "unchanged behavior, proves nothing, can't be broken safely. A break is its own edit: running a script or "
-             "check that was already there isn't one. A report missing these goes back once; after that, log a ruling and go on.")
+             "proves nothing, can't be broken safely. A break is its own edit: running a script or "
+             "check that was already there isn't one. A report that leaves a new test out, or groups them, is missing "
+             "these and goes back once; after that, log a ruling and go on.")
 RP_BEFORE = ("From the repo's top folder, before the dispatch, run this with the sha noted at step 1 written in as a literal "
              "(`abc1234` here) and keep the output as the \"before\" list:")
 RP_COMPARE = ("After the report, before anything else, run the command again and compare it with the \"before\" list. "
@@ -169,6 +175,7 @@ README_ROW = "Writes and runs tests, and breaks the code briefly to prove a test
 README_RULE = "test-engineer touches only tests (and a report file its brief names), and leaves application code as it found it after a brief break to prove a test"
 README_LANES = "`test-engineer` also breaks code briefly to prove a test can fail and edits it back."
 EVALS_LIMIT = ("shows that the step is done, not that tests got better")
+EVALS_PROVES = "`test-engineer-proves-every-test` checks that each test has a line of its own; no run of either is recorded yet."
 EVALS_MEASURED = "These numbers were measured with `check.sh` in the agent's folder; it now sits beside the repo."
 
 
@@ -209,6 +216,7 @@ PINS = {
     "readme_lanes": ("README.md", README_LANES, _plain(README_LANES)),
     "evals_limit": ("evals/README.md", EVALS_LIMIT, _plain(EVALS_LIMIT)),
     "evals_measured": ("evals/README.md", EVALS_MEASURED, _plain(EVALS_MEASURED)),
+    "evals_proves": ("evals/README.md", EVALS_PROVES, _plain(EVALS_PROVES)),
 }
 for _name, _sentence in TE_RULES.items():
     PINS[f"te_{_name}"] = ("agents/test-engineer.md", _sentence, _in(te_step, _sentence))
@@ -238,6 +246,29 @@ class TestEngineerTest(unittest.TestCase):
         self.assertIn("(the whole-suite run in step 6 counts as one)", body)
         self.assertIn("the temporary break in step 7", body)
         self.assertIn("step 7 shows the test failing", body)
+
+    def test_step_7_is_no_more_than_three_lines_longer_than_it_was(self):
+        """It was 25 lines before the change that makes it cover every test."""
+        self.assertLessEqual(len(te_step(self.text).rstrip("\n").splitlines()), 28)
+
+    def test_the_exemption_for_unchanged_behavior_and_the_grouped_break_are_gone(self):
+        body = norm(self.text)
+        for gone in ("behavior that didn't change", "separate conditions get a break each", "of new or changed behavior",
+                     "can cover all the tests of one behavior"):
+            with self.subTest(gone):
+                self.assertNotIn(gone, body)
+
+    def test_the_reasons_a_test_has_no_break_read_the_same_in_the_agent_and_in_run_plan(self):
+        report = norm(te_report(self.text))
+        slot = re.search(r"its reason for having none: (.+?)\. Then the checksum", report)
+        self.assertIsNotNone(slot, report)
+        agent = [r.strip() for r in slot.group(1).split(";")]
+        plan = norm(rp_step_5(read("skills/run-plan/SKILL.md")))
+        said = re.search(r"or why it has none: (.+?)\. A break is its own edit", plan)
+        self.assertIsNotNone(said, plan)
+        run_plan = [r.strip() for r in said.group(1).split(",")]
+        self.assertEqual(agent, ["already failing on a real bug", "proves nothing", "can't be broken safely"])
+        self.assertEqual(agent, run_plan)
 
     def test_the_stash_and_revert_ban_is_kept(self):
         self.assertIn("don't stash or revert it", norm(self.text))
@@ -280,6 +311,9 @@ class RunPlanTest(unittest.TestCase):
                 continue
             with self.subTest(name):
                 self.assertTrue(holds(self.text), sentence)
+
+    def test_the_reasons_a_test_has_no_break_drop_unchanged_behavior(self):
+        self.assertNotIn("unchanged behavior", norm(rp_step_5(self.text)))
 
     def test_step_5_runs_the_before_list_the_dispatch_the_comparison_and_then_the_repeat(self):
         self.assertTrue(order_ok(self.text))
@@ -501,7 +535,8 @@ class DocsTest(unittest.TestCase):
                        "failed 4 of 4 runs", "saw-it-fail", "bites", "4 of 4",
                        "not that tests got better", "`../check.sh`", "FAILED (failures=",
                        "measured with `check.sh` in the agent's folder", "copying a saved file back",
-                       "skips the repeat, and logs the skip", "before the dispatch"):
+                       "skips the repeat, and logs the skip", "before the dispatch",
+                       "test-engineer-proves-every-test", "claims no result for it"):
             with self.subTest(needle):
                 self.assertIn(needle, body)
 

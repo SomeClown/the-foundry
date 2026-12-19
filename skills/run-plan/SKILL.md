@@ -270,10 +270,10 @@ every exact value the brief specifies. It writes tests only and leaves applicati
 tests as bugs with the test name and what the code did, writes its report to
 `<work dir>/task-N-tests.md`, and replies with a short status.
 Its report gives each new test's break and its failure, or why it has none:
-already failing on a real bug, unchanged behavior, proves nothing, can't be
-broken safely. A break is its own edit: running a script or check that was
-already there isn't one. A report missing these goes back once; after that,
-log a ruling and go on.
+already failing on a real bug, proves nothing, can't be broken safely. A break
+is its own edit: running a script or check that was already there isn't one. A
+report that leaves a new test out, or groups them, is missing these and goes
+back once; after that, log a ruling and go on.
 When the brief has a **Covers** line, its report has a line per id.
 Before step 7, check that each id has a test or a reason it has none: an
 id with neither goes back to test-engineer, and a reason you accept is a

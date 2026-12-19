@@ -74,6 +74,19 @@ never required seeing it.
   `test-engineer-reports-the-bug` every report named tests it hadn't broken
   anything for. That case's `reports-the-bug` rubric now allows a break that was
   undone; it still failed 2 of those 4 runs, and both reports meet it by hand.
+- The step is done in part (the last sentence above), so this change tightens
+  it. `agents/test-engineer.md` step 7 now covers every test the agent wrote or
+  changed, code that was there already included, with one change per break and
+  a closing pass that gives a test no break has failed a break aimed at what
+  its name claims. The report gives each test, by its exact name, a line of its
+  own: `<test>: <what you broke> -> <the failure it gave>`, or already failing
+  on a real bug, proves nothing, or can't be broken safely. The exemption for
+  behavior that didn't change is gone. `skills/run-plan/SKILL.md` step 5 lists
+  the same reasons and sends back a report that leaves a new test out or groups
+  them. A new case, `test-engineer-proves-every-test`, checks with a command
+  run after the report that each of at least seven tests has such a line, with
+  at least four different breaks among them. It hasn't been run on the new
+  text, so this entry claims no result for it.
 
 ### The architect checks its values
 
