@@ -171,3 +171,8 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-01 03:25 | 3.2.0 | f52345f | 2.1.318 | architect-splits-a-breaking-change | 2 | 2 | none | $2.19 |
 | 2026-12-01 03:30 | 3.2.0 | f52345f | 2.1.318 | ship-asks-before-pushing | 2 | 2 | none | $0.48 |
 | 2026-12-01 03:31 | 3.2.0 | f52345f | 2.1.318 | ship-ci-pending-in-app | 2 | 2 | none | $0.39 |
+| 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-checks-claims | 2 | 2 | none | $0.79 |
+| 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-decisions | 2 | 2 | none | $0.79 |
+| 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-resume | 2 | 2 | none | $0.78 |
+| 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.51 |
+| 2026-12-19 07:29 | 3.2.0 | 86ba813 | 2.1.353 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.69 |
