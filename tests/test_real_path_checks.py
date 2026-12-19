@@ -346,7 +346,7 @@ CV_SECTION_SENTENCES = (
 )
 CV_SKILL_SENTENCES = (
     "Then read the plan's Checked Values.",
-    "Each `not tried` value is tried now, with nothing that writes or reaches the network, or ruled on",
+    "Each `not tried` value is tried now, where that needs no network, no secret and nothing outside the branch, or ruled on",
     "before Task 1's brief is written",
     "A value that turns out wrong is corrected by ruling.",
 )
