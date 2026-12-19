@@ -419,6 +419,26 @@ class TouchedCommandTest(unittest.TestCase):
         self.git("mv", "app/core.py", "app/renamed core.py")
         self.each_shell(lambda: None, {"app/core.py": "gone", "app/renamed core.py": self.blob("app/renamed core.py")})
 
+    def test_a_mode_change_alone_shows_with_the_unchanged_content_hash(self):
+        os.chmod(self.repo / "app" / "core.py", 0o755)
+        self.each_shell(lambda: None, {"app/core.py": self.blob("app/core.py")})
+
+    def test_a_tracked_symlink_pointed_somewhere_else_shows(self):
+        (self.repo / "link.py").symlink_to("app/core.py")
+        self.git("add", "link.py")
+        self.git("commit", "-q", "-m", "link")
+        self.sha = self.git("rev-parse", "--short", "HEAD").strip()
+        self.command = self.template.replace("abc1234", self.sha)
+        (self.repo / "link.py").unlink()
+        (self.repo / "link.py").symlink_to("-lead.py")
+        self.each_shell(lambda: None, {"link.py": self.blob("-lead.py")})
+
+    def test_known_limit_an_edit_to_a_file_marked_assume_unchanged_is_not_seen(self):
+        """`git update-index --assume-unchanged` hides the edit from `git diff`, so both lists stay equal."""
+        self.git("update-index", "--assume-unchanged", "app/core.py")
+        self.write("app/core.py", "edited behind git's back\n")
+        self.each_shell(lambda: None, {})
+
     def test_a_new_untracked_file_shows_and_an_ignored_one_does_not(self):
         self.write("tests/test_new.py", "x = 1\n")
         self.write("ignored.log", "noise\n")

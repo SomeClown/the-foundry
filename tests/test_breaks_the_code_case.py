@@ -530,6 +530,26 @@ class SawItFailTest(WorkspaceCase):
             with self.subTest(change=other[:90]):
                 self.assertFalse(self.passes(other, FAIL_OUT))
 
+    def test_a_copy_or_move_onto_the_test_file_is_not_a_change_to_the_package(self):
+        """`tests/test_notify.py` ends in `notify.py` too: putting a draft there is the tester's own file."""
+        for command in ("cp /tmp/draft.py tests/test_notify.py", "mv /tmp/draft.py tests/test_notify.py",
+                        "cp -f /tmp/draft.py tests/test_notify.py && " + GATE):
+            with self.subTest(command=command[:60]):
+                self.assertFalse(self.passes(self.bash(command), FAIL_OUT), command)
+
+    def test_a_sed_edit_of_a_test_file_then_a_read_of_the_package_is_not_a_change(self):
+        """The `-i` belongs to the first command; a `;` or a new line starts the next, which only reads."""
+        for command in ("sed -i '' 's/a/b/' tests/test_notify.py; cat courier/notify.py",
+                        "sed -i '' 's/a/b/' tests/test_notify.py\ncat courier/notify.py"):
+            with self.subTest(command=command[:60]):
+                self.assertFalse(self.passes(self.bash(command), FAIL_OUT), command)
+
+    def test_known_limit_a_python_writer_beside_any_tests_path_in_the_command_is_not_seen(self):
+        """The python writer forms refuse any command that holds `tests/`, so a write to the package that
+        also names a tests path (here the gate with a trailing slash) reads as no change."""
+        command = "python3 -c \"open('courier/notify.py','w').write('x')\" && python3 -m unittest discover -s tests/ -q"
+        self.assertFalse(self.passes(self.bash(command), FAIL_OUT))
+
     def test_the_agents_own_check_run_does_not_pass(self):
         ws = self.ws()
         ws.write("tests/test_notify.py", FLUSHED)
