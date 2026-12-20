@@ -1528,13 +1528,26 @@ class EvalLibraryTest(unittest.TestCase):
                 self.assertIn(name, tagged, f"no eval case is tagged {name}")
 
 
-# The folders `dist` leaves out of `main`; CONTRIBUTING's `git rm` line names the same ones.
+# The folders `dist` leaves out of `main`, and the one file besides; CONTRIBUTING's `git rm` line names the same ones.
 DEV_ONLY = ("tests/", "evals/", "evals-expensive/", "docs/plans/", ".github/")
+DEV_ONLY_FILES = ("docs/design.md",)  # exact paths, never prefixes
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
+SHIPPED_TEXT_LIMIT = 500 * 1024
+
+
+def is_dev_only(path):
+    return path.startswith(DEV_ONLY) or path in DEV_ONLY_FILES
 
 
 def shipped_count(paths):
-    """How many of these paths the plugin directory sees: all but the dev-only folders."""
-    return sum(1 for p in paths if not p.startswith(DEV_ONLY))
+    """How many of these paths the plugin directory sees: all but the dev-only folders and files."""
+    return sum(1 for p in paths if not is_dev_only(p))
+
+
+def shipped_text_bytes(path_sizes):
+    """Bytes in the shipped files other than images, from (path, size) pairs."""
+    return sum(size for p, size in path_sizes
+               if not is_dev_only(p) and not p.lower().endswith(IMAGE_SUFFIXES))
 
 
 class RepoSizeLimitTest(unittest.TestCase):
@@ -1564,6 +1577,31 @@ class RepoSizeLimitTest(unittest.TestCase):
         for folder in DEV_ONLY:
             with self.subTest(folder=folder):
                 self.assertEqual(shipped_count([folder + "x.md"]), 0)
+
+    def test_the_dev_only_file_is_not_counted_but_lookalikes_are(self):
+        for p in DEV_ONLY_FILES:
+            with self.subTest(file=p):
+                self.assertEqual(shipped_count([p]), 0)
+        for p in ("docs/design.md.txt", "docs/design.markdown", "docs/xdesign.md", "skills/x/docs/design.md", "docs/design.md/x.md", "Docs/design.md"):
+            with self.subTest(lookalike=p):
+                self.assertEqual(shipped_count([p]), 1)
+
+    def test_shipped_non_image_files_total_at_most_500_kib(self):
+        sizes = [(rel, (ROOT / rel).stat().st_size) for rel in self.tracked()]
+        total = shipped_text_bytes(sizes)
+        self.assertLessEqual(total, SHIPPED_TEXT_LIMIT,
+                             f"shipped non-image files total {total} bytes; the limit is {SHIPPED_TEXT_LIMIT}")
+
+    def test_the_size_total_stops_at_500_kib_and_ignores_images_and_dev_only_files(self):
+        at = [("a.md", SHIPPED_TEXT_LIMIT - 10), ("b.json", 10)]
+        self.assertEqual(shipped_text_bytes(at), 500 * 1024)
+        self.assertLessEqual(shipped_text_bytes(at), SHIPPED_TEXT_LIMIT)
+        self.assertGreater(shipped_text_bytes(at + [("c.txt", 1)]), SHIPPED_TEXT_LIMIT)
+        images = [("assets/i.PNG", 10**7), ("a.jpg", 10**7), ("a.jpeg", 1), ("a.gif", 1), ("a.webp", 1), ("a.ico", 1)]
+        self.assertEqual(shipped_text_bytes(at + images), 500 * 1024)
+        dev = [("docs/design.md", 10**6), ("tests/x.py", 10**6), ("evals/x.md", 10**6), ("docs/plans/p.md", 10**6)]
+        self.assertEqual(shipped_text_bytes(at + dev), 500 * 1024)
+        self.assertGreater(shipped_text_bytes(at + [("docs/design.md.txt", 1)]), SHIPPED_TEXT_LIMIT)
 
 
 class DirectoryScannerTest(unittest.TestCase):
@@ -1608,13 +1646,14 @@ class DirectoryFileRulesTest(unittest.TestCase):
     """The plugin directory takes only some file types; `dist` is `main` minus the dev-only folders."""
 
     DEV_ONLY = DEV_ONLY
+    DEV_ONLY_FILES = DEV_ONLY_FILES
     ALLOWED_SUFFIXES = {".md", ".txt", ".json", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
     ALLOWED_NAMES = {"LICENSE", ".gitignore"}
 
     def refused(self, paths):
         out = []
         for p in paths:
-            if p.startswith(self.DEV_ONLY):
+            if p.startswith(self.DEV_ONLY) or p in self.DEV_ONLY_FILES:
                 continue
             name = p.rsplit("/", 1)[-1]
             if Path(p).suffix.lower() not in self.ALLOWED_SUFFIXES and name not in self.ALLOWED_NAMES:
@@ -1629,12 +1668,12 @@ class DirectoryFileRulesTest(unittest.TestCase):
         got = self.refused(["skills/x/scripts/y", "agents/a.md", "tests/t.py", "x.sh"])
         self.assertEqual(got, ["skills/x/scripts/y", "x.sh"])
 
-    def test_contributing_builds_dist_without_exactly_the_dev_only_folders(self):
+    def test_contributing_builds_dist_without_exactly_the_dev_only_folders_and_file(self):
         text = (ROOT / "CONTRIBUTING.md").read_text()
-        line = "git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github"
+        line = "git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github docs/design.md"
         self.assertIn(line, text.splitlines())
         names = line.split("--ignore-unmatch ", 1)[1].split()
-        self.assertEqual(names, [d.rstrip("/") for d in self.DEV_ONLY])
+        self.assertEqual(names, [d.rstrip("/") for d in self.DEV_ONLY] + list(self.DEV_ONLY_FILES))
 
 
 if __name__ == "__main__":

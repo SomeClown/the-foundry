@@ -26,6 +26,7 @@ import test_structure  # noqa: E402
 SHELLS = ("bash", "zsh")
 DEV_DIRS = ("tests", "evals", "evals-expensive", "docs/plans", ".github")
 DEV_PREFIXES = tuple(d + "/" for d in DEV_DIRS)
+DEV_FILES = ("docs/design.md",)  # exact paths, not prefixes
 
 
 def refused(paths):
@@ -76,6 +77,14 @@ class RefusedGuardTest(unittest.TestCase):
 
     def test_real_dev_only_prefixes_are_exempt(self):
         for p in ("tests/x.py", "evals/a/scaffold.sh", "evals-expensive/compare.py", "docs/plans/x.sh", ".github/workflows/x.sh"):
+            with self.subTest(p=p):
+                self.assertKept(p)
+
+    def test_the_dev_only_file_is_exact_so_lookalike_names_are_refused_or_kept_on_their_own_merits(self):
+        for p in ("docs/design.md.bak", "docs/design.markdown", "docs/design.md.sh", "docs/design.mdx"):
+            with self.subTest(p=p):
+                self.assertRefused(p)
+        for p in ("docs/design.md.txt", "docs/xdesign.md", "skills/x/docs/design.md"):
             with self.subTest(p=p):
                 self.assertKept(p)
 
@@ -139,7 +148,8 @@ def default_files(version="1.0.0"):
     return {
         ".claude-plugin/plugin.json": plugin_json(version), "README.md": "r\n", "LICENSE": "l\n",
         ".gitignore": "x\n", "agents/a.md": GOOD_AGENT, "skills/s/SKILL.md": GOOD_SKILL,
-        "docs/guide.md": "g\n", "docs/plans-archive/old.md": "o\n", "tests-old/notes.md": "n\n",
+        "docs/guide.md": "g\n", "docs/design.md": "d\n", "docs/design.md.txt": "d\n",
+        "docs/xdesign.md": "d\n", "skills/s/docs/design.md": "d\n", "docs/plans-archive/old.md": "o\n", "tests-old/notes.md": "n\n",
         "tests/test_a.py": "t\n", "evals/c/case.yaml": "c\n", "evals/README.md": "e\n",
         "evals-expensive/compare.py": "c\n", "docs/plans/p.md": "p\n",
         ".github/workflows/ci.yml": "c\n", ".github-old/notes.md": "n\n",
@@ -276,10 +286,10 @@ class ReleaseCommandsTest(unittest.TestCase):
 
     def expected_dist_files(self, repo):
         out = self.git(repo, "ls-tree", "-r", "--name-only", "main").splitlines()
-        return {f for f in out if not f.startswith(DEV_PREFIXES)}
+        return {f for f in out if not f.startswith(DEV_PREFIXES) and f not in DEV_FILES}
 
     def leaked(self, repo):
-        return {f for f in self.dist_files(repo) if f.startswith(DEV_PREFIXES)}
+        return {f for f in self.dist_files(repo) if f.startswith(DEV_PREFIXES) or f in DEV_FILES}
 
     def assert_built(self, repo, r):
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -349,6 +359,9 @@ class ReleaseCommandsTest(unittest.TestCase):
             self.assertIn("docs/plans-archive/old.md", self.dist_files(repo))
             self.assertIn("tests-old/notes.md", self.dist_files(repo))
             self.assertIn(".github-old/notes.md", self.dist_files(repo))
+            self.assertNotIn("docs/design.md", self.dist_files(repo))
+            for kept in ("docs/design.md.txt", "docs/xdesign.md", "skills/s/docs/design.md", "docs/guide.md"):
+                self.assertIn(kept, self.dist_files(repo))
             self.assertEqual(self.git(repo, "log", "-1", "--format=%s", "dist"),
                              f"dist: v1.0.0 from {self.git(repo, 'rev-parse', '--short', 'main')}")
             self.assertEqual(self.git(repo, "rev-list", "--count", "dist"), "1")
@@ -519,7 +532,8 @@ class ReleaseCommandsTest(unittest.TestCase):
         def body(shell):
             repo = self.make_repo(f"dv-{shell}")
             self.reset_main(repo, files={"tests/run.sh": "x\n", "evals/c/scaffold.sh": "x\n",
-                                         "evals-expensive/noext": "x\n", "docs/plans/gen.py": "x\n"})
+                                         "evals-expensive/noext": "x\n", "docs/plans/gen.py": "x\n",
+                                         "docs/design.md": "changed\n"})
             r = self.run_block(shell, repo)
             self.assert_built(repo, r)
             self.assertEqual(self.leaked(repo), set())
