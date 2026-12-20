@@ -70,9 +70,9 @@ Design principles that came out of that experience:
 | `uiux` | Design advisor — aesthetic/creative direction, visual critique in a browser, dataviz, greenfield design systems | No | opus |
 | `implement` | General implementer — backend, business logic, APIs, data models | Yes (app code) | sonnet |
 | `frontend` | Front-end implementer — templates, components, CSS, client JS; verifies visually in a browser | Yes (UI code) | sonnet |
-| `test-engineer` | Writes and runs tests; bootstraps a suite where none exists | Yes (tests, and a report file the brief names) | sonnet |
+| `test-engineer` | Writes and runs tests, and breaks the code briefly to prove a test can fail, leaving it as it found it; bootstraps a suite where none exists | Yes (tests, and a report file the brief names) | sonnet |
 | `qa` | Independent review — security, logic bugs, quality; ranked findings, each marked as run or only read; runs builds/tests to verify | No | opus |
-| `devops` | Build, CI/CD, migrations, deploys, service config; treats production as hot | Yes (config/infra) | sonnet |
+| `devops` | Build, CI/CD, migrations, deploys, service config; treats production as hot; a command that installs software or changes a tool's settings outside the project's folder is reported, not run unless its brief says to | Yes (config/infra) | sonnet |
 | `docs` | Keeps CLAUDE.md / README / runbooks truthful after changes land | Yes (docs only) | sonnet |
 
 **Model policy:** Opus goes where mistakes are subtle and costly (design
@@ -118,9 +118,9 @@ the orchestrating session itself:
 | Skill | What it does |
 |---|---|
 | `brainstorm` | Talks a new feature through with you before the architect sees it. Numbered questions with a recommended option (answer "1A, 2B" and move on), the design played back in numbered parts for approval, a cold read by a fresh subagent to catch what the design left out (also for any calls the session adds to an approved design mid-run), and a written section in `docs/design.md`. Nothing gets built until you approve it. Say you're on your phone and it batches every question into one message. |
-| `run-plan` | Runs an architect plan task by task: the builder builds, `test-engineer` tries to break it, failures go back for at most three fix rounds, and the project's gate has to pass with a real exit code before the task is committed. Then a `qa` pass over the whole branch, fix batches (a finding `qa` only read by eye gets checked before a fix is built on it), and `docs`. It keeps a build log in the plan file, so a session that loses its memory halfway through a twelve-task plan picks up where it left off instead of building task 3 twice. At the end it writes a short retro of every time the team needed correcting (in the build log, and in `~/.foundry/retro.md`), and tells you when a mistake repeats one from an earlier run. Every number and cause in its report to you comes from a command it ran or a file it read in that session; anything else is marked "not checked". |
+| `run-plan` | Runs an architect plan task by task: the builder builds, `test-engineer` tries to break it, failures go back for at most three fix rounds, and the project's gate has to pass with a real exit code before the task is committed. Then a `qa` pass over the whole branch, fix batches (a finding `qa` only read by eye gets checked before a fix is built on it), and `docs`. It keeps a build log in the plan file, so a session that loses its memory halfway through a twelve-task plan picks up where it left off instead of building task 3 twice. At the end it writes a short retro of every time the team needed correcting (in the build log, and in `~/.foundry/retro.md`), and tells you when a mistake repeats one from an earlier run. Every number and cause in its report to you comes from a command it ran or a file it read in that session; anything else is marked "not checked". It also checks a builder's claim that no command on its `Verified` line ran before leaning on it, keeps the rulings in a `rulings.md` that every dispatch points at, runs each task's real path (the end-to-end run the plan names) once the gate is green, and lists the ones that need you, and any check it chose not to run, in its report. |
 | `debug` | No fix without a root cause. It starts by asking what you saw (where, how often, since when), makes the failure happen on demand (a hang gets a watchdog so it fails with stack traces instead of just sitting there), tests one hypothesis at a time, and pins the cause with a test that fails every time before `implement` touches the code. It knows the usual suspects: a test that leaves state behind (found by halving the suite until one test is left, then proved by running it right before the victim), a race that only loses under load, a fixed sleep a slow CI runner outlasts, and the test that was the bug all along. Three failed fixes and it stops to question the design with you. On a production report it hands you read-only commands, one per block, with what to look for under each, and never runs one itself. It ends by adding any corrections the hunt needed to `~/.foundry/retro.md`, in the same line shape as `run-plan`. |
-| `ship` | Takes finished work from a branch to production: the gate, push, PR, CI (including the check GitHub leaves "in progress" after its run passed), merge, a local image check, the tag, and a wait for the tag's own build before it hands you the deploy commands, so nobody pulls an image that doesn't exist yet. It learns each project's habits from its runbook and history (PRs or straight to `main`, annotated or lightweight tags), asks once with every step listed, and never runs a production command itself. You do the deploy; it updates the status docs afterwards and asks before pushing them. Its preflight also checks that a plan run with `run-plan` has its retro written. |
+| `ship` | Takes finished work from a branch to production: the gate, push, PR, CI (including the check GitHub leaves "in progress" after its run passed), merge, a local image check, the tag, and a wait for the tag's own build before it hands you the deploy commands, so nobody pulls an image that doesn't exist yet. It learns each project's habits from its runbook and history (PRs or straight to `main`, annotated or lightweight tags), asks once with every step listed, and never runs a production command itself. You do the deploy; it updates the status docs afterwards and asks before pushing them. Its preflight also checks that a plan run with `run-plan` has its retro written. It ends by adding any corrections the release needed to `~/.foundry/retro.md`, in the same line shape as `run-plan`. A ship that stops early, or merges something that isn't a release, writes them too. |
 
 All four came from watching how features actually got built, bugs got
 fixed, and releases went out on my own projects, and all four are newer than
@@ -148,7 +148,7 @@ brainstorm → investigate → architect → run-plan: [ implement / frontend (u
 Division-of-labor rules the agents enforce on themselves:
 
 - Read-only agents (investigate, area-lead, file-reader, architect, uiux, qa) never write files.
-- test-engineer touches only tests (and a report file its brief names); docs only documentation; devops only
+- test-engineer touches only tests (and a report file its brief names), and leaves application code as it found it after a brief break to prove a test; docs only documentation; devops only
   config/infra. Application-code fixes always route back through
   implement/frontend.
 - Every agent but investigate, area-lead and file-reader opens its reply with the same four lines (status, files changed, how it was verified, concerns), so a claim nobody ran says so up front.
@@ -311,14 +311,14 @@ version, so you don't have to take my word for it:
   a private key, `.netrc` and the like), and names each one it finds by path.
 - **Files in your project.** `implement`, `frontend`, `test-engineer`,
   `devops`, and `docs` write files, each in its own lane (application code,
-  UI code, tests, config and infrastructure, documentation). The skills write
+  UI code, tests, config and infrastructure, documentation). `test-engineer` also breaks code briefly to prove a test can fail and edits it back. The skills write
   design and plan files into `docs/`, and `run-plan` and `debug` keep their
   working files in `.git/foundry-run/`, inside the git directory where nothing
   gets tracked. At the end, a run that needed correcting also appends a retro
   to `~/.foundry/retro.md` (or the file named by `FOUNDRY_RETRO_FILE`, if you
-  set it): the date, the repo's top folder's name, the plan file's name or the
-  bug's short name, and one line per correction. A run with nothing to correct
-  writes nothing. The instructions tell the session to keep code, file
+  set it): the date, the repo's top folder's name, the plan file's name, the
+  bug's short name or what shipped, and one line per correction. A run with
+  nothing to correct writes nothing. The instructions tell the session to keep code, file
   contents and secrets out of it. The file stays on your machine, and it's the
   one file the plugin writes outside your project. `run-plan` also keeps a
   copy of its lines in the build log, which is committed with the plan.
@@ -367,10 +367,13 @@ version, so you don't have to take my word for it:
   big-sweep scaffold with `--emit-key` and writes generated files under
   `evals-expensive/`; `check_parts.py` runs the fixture's `bin/git ls-files`
   and reads the saved part files and, when given one, a transcript; and
-  `measure_reply.py` reads transcripts and result JSON. Each of the
+  `measure_reply.py` reads transcripts and result JSON; `save_parts.py` reads a
+  transcript and writes part files under the folder it's given; and
+  `run_big_sweep.py` is the one that starts a `claude -p` session, so it sends
+  what any session sends, and it writes only under its own root. Each of the
   `evals-expensive/` scaffolds that builds a repo writes a `bin/git` wrapper
-  into its scratch fixture. None of them touches the network, and none
-  starts a model session. Installing from this GitHub
+  into its scratch fixture. None of them touches the network on its own, and
+  none but `run_big_sweep.py` starts a model session. Installing from this GitHub
   repository's own marketplace brings them along; they still run only when you
   run them.
   `evals/scorecard.py` (Python) is run by hand too: it reads result JSON and adds rows to `evals/SCORECARD.md`, uses no network, and starts no model session.

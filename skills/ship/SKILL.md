@@ -29,6 +29,33 @@ Before the first ship in a session, read, in this order:
    (merge commits or squashes?), `git tag -l | tail -5` and
    `git cat-file -t <tag>` (tags, and annotated or lightweight?),
    `ls .github/workflows` (what CI runs, and what a tag triggers).
+4. **How the last pull request was merged,** from GitHub's record, not from
+   how the log looks: a linear history looks the same after a fast-forward
+   and after a rebase merge, and only the fast-forward keeps the commit ids
+   the docs name. GitHub has no merge-method field, so work it out. Run
+   `git fetch`, then `gh pr list --state merged --limit 1 --json
+   number,headRefOid,mergeCommit` and `git rev-list --parents -n 1
+   <merge commit>`.
+   - The same id as head and as merge commit: a **fast-forward**, merged
+     and pushed.
+   - A merge commit with two parents: a **merge commit**.
+   - Anything else rewrote the ids. Count the pull request's commits with
+     `gh pr view <n> --json commits`. One commit: you can't tell a squash
+     from a rebase. Say so in the ask (section 3) and ask which; that
+     question goes inside the one ask, not in a second one. Several
+     commits: set their headlines against `git log --oneline` back from the
+     merge commit. If the last commits on the base, ending at the merge
+     commit, carry the pull request's own headlines one for one, they were
+     replayed: a **rebase**. If the merge commit stands alone where several
+     commits went in (its parent isn't one of the pull request's commits),
+     they became one: a **squash**.
+
+   When the record can't tell a squash from a rebase (the one-commit case) and
+   the runbook or a memory note names the merge method, go by that and don't
+   ask the squash-or-rebase question; the ask says the record couldn't tell
+   the two apart. When no pull request
+   has been merged (the list comes back empty), there is no record to read;
+   go by item 3.
 
 Follow what you find, not this file's examples: if every release so far
 went straight to `main` with a lightweight tag, so does this one, and the
@@ -104,6 +131,11 @@ Ready to ship v3.2.1. If you say go, I'll:
 Go ahead?
 ```
 
+- **The ask names the merge method and how you worked it out** ("PR #41
+  was a fast-forward: its merge commit is its head"; "PR #41 was a
+  squash: its head and merge commit differ, and the merge commit has one
+  parent"). When the last pull request had one commit and you can't tell a
+  squash from a rebase, the ask says that and asks which.
 - **A step not in the list needs its own ask.** Approval covers what was
   listed, nothing more.
 - **The answer has to answer the question.** "Go ahead", "1 to 3", "yes"
@@ -160,12 +192,22 @@ Go ahead?
 
 - The project's way (section 1). With auto-merge turned off at the repo, a
   squash merge is `gh pr merge <n> --squash --delete-branch`.
+- **A fast-forward habit** merges on the user's machine: `git switch
+  <default> && git merge --ff-only <branch>`, then the gate again there,
+  then the push. Don't use `gh pr merge --rebase` for it; that rewrites the
+  commit ids.
+- **Stacked pull requests** (one whose base is another's branch): before the
+  first merge, repoint each of them at the default branch with `gh pr edit
+  <n> --base <default>`, and list that in the ask as its own step.
+  Merging the bottom one with `--delete-branch` deletes the branch the one
+  above is based on, and GitHub closes a pull request whose base is deleted
+  under it. Then merge from the bottom of the stack up.
 - Then bring the local default branch up to date (`git switch <default> &&
   git pull --ff-only`) and check the version there is the one you're about to
   tag.
 - A merge that isn't a release (a dependency bump, a docs fix, a test-only
   change) stops here. Say so, and skip to section 9 only if a status doc
-  should change.
+  should change. One that needed correcting goes to the retro.
 
 ## 7. Check the build locally, then tag
 
@@ -246,14 +288,105 @@ when.
   lives (the repo's status docs in the repo, memory notes in their own repo,
   if they're versioned). If the
   project keeps no status docs, say so in a line rather than inventing one.
-- **The merged branch:** with PRs, `--delete-branch` already removed it.
-  Without, delete the local branch (`git branch -d <branch>`, which refuses if
-  it isn't merged) and say so; deleting a pushed remote branch is its own ask.
+- **The merged branch:** it is already gone only after a `gh pr merge` with
+  `--delete-branch`. After a fast-forward merge, and without PRs, delete the
+  local branch (`git branch -d <branch>`, which refuses if it isn't merged)
+  and say so; deleting a pushed remote branch is its own ask.
 - **Ask before pushing those commits**, in one line ("Push both?"), unless
   the user already said to. Report what's pushed and what isn't.
 - **Anything left over** (a check you skipped, a follow-up the release
   surfaced, a date something can be cleaned up) goes in the report, and into
   the project's to-do list if it keeps one.
+- **Retro.** Write it as set out under "The retro" below, one line for each
+  time the release needed correcting. A ship that needed none writes nothing.
+
+### The retro
+
+Write it wherever the ship ends: after section 9, at section 6 for a merge
+that isn't a release, or when the ship stops early. Its append to the file
+outside the project needs no ask and isn't a step in section 3's list.
+
+One line for each time the release needed correcting, and only what the steps
+didn't catch by themselves:
+
+- a step redone: a push, a merge, a tag or a hand-over command that had to be
+  done again
+- a dispatched agent's work redone
+- anything the user corrected
+
+A step that went right the first time, or anything tried once and corrected on
+the spot, is the loop working: leave it out.
+Each line names who did the work: the agent, if one was dispatched, and
+`ship` for work the session did itself. Never name an agent that wasn't
+dispatched. Each line gives a kind word, what it did, what it should have
+done, and where it came from:
+
+```
+- <agent or skill> [<kind>]: what it did; what it should have done (where it came from)
+```
+
+The kind is one of these six words, shown with an example line each. The
+examples show the shape, not lines to reuse: write what happened in this run.
+When two fit, use the one listed first, so the same mistake gets the same word
+each time:
+
+```
+- ship [user]: put the release notes in the PR body; the user said this project keeps them in CHANGELOG.md (section 2, the user's answer)
+- devops [blocked]: came back BLOCKED for want of the registry's name; should have asked for it first (hand-over dispatch)
+- devops [fix-rounds]: its hand-over needed two rewrites, each missing the new secret's check; should have read the settings the release added first (hand-over, rounds 1 and 2)
+- ship [misread]: read "merge when it's green" as covering the status-docs push; the user meant the PR only (section 3, the user's answer)
+- ship [missed]: pushed the tag before the version bump was committed; should have run the preflight's version check first (section 7)
+- ship [didnt-hold]: the first merge was a squash where the project merges with a fast-forward; should have read the history first (section 6, found when the log didn't match)
+```
+
+Write what happened, not theories, and no code, file contents, or secrets.
+Nothing needed correcting: write nothing, and stop there. When there are lines, they go to one file outside the project, so a repeat shows across projects. There's no build log here, so that file is the only copy. It's `~/.foundry/retro.md`, or the file named by `FOUNDRY_RETRO_FILE` when that's set. The Read and Write tools don't expand a shell expression, so resolve the path first, with one Bash call:
+
+```
+F="${FOUNDRY_RETRO_FILE:-$HOME/.foundry/retro.md}"; case "$F" in /*) ;; *) F="$PWD/$F" ;; esac; printf '%s\n' "$F"
+```
+
+Read the file at the path it prints (a missing file is fine: treat it as
+empty; a long one, read to the end). Find any heading with the same project
+and run as the one you're about to write, whatever its date, and the lines
+under it: those are already written (a resumed session, or a session that
+finished first). Drop them from your lines. None
+left: skip the append. Otherwise append the heading and the lines that are
+left; a second block under the same heading text is fine, since the file is
+only ever appended to. Copy lines as first written, never reworded, or the
+check can't tell they're there.
+
+The heading is `## <date> | <project> | ship <what shipped>`. What shipped is the version, or the branch when there's none. The date is today's, from
+`date +%F`, as `YYYY-MM-DD`. The project is the name of the repo's top folder
+(what `basename "$(git rev-parse --show-toplevel)"` prints), not the subfolder
+you're in; outside a git repo, the working folder's name.
+
+Then append, with one Bash call that doesn't lean on the earlier one. Put the
+heading and the lines between the `FOUNDRY_RETRO_END` markers, a blank line
+first. No line of the entry may be that marker, or the shell would run the
+lines after it:
+
+```
+F="${FOUNDRY_RETRO_FILE:-$HOME/.foundry/retro.md}"; case "$F" in /*) ;; *) F="$PWD/$F" ;; esac
+mkdir -p "$(dirname "$F")" && cat >> "$F" <<'FOUNDRY_RETRO_END'
+
+## 2026-11-30 | my-project | ship v3.1.0
+- ship [user]: put the release notes in the PR body; the user said this project keeps them in CHANGELOG.md (section 2, the user's answer)
+FOUNDRY_RETRO_END
+echo "retro exit=$?"
+```
+
+Append, never rewrite: two sessions can finish together, and a rewrite loses
+one's lines. The folder and the file are created if they're missing. If the
+exit isn't 0, say in the report that the retro wasn't written, and go on.
+
+A repeat is the same agent or skill with the same kind word as an earlier line
+in that file (a line this same run wrote before an early stop isn't a repeat
+of itself). When a new line is one, the report quotes both lines and offers
+to work out a fix with the user through `brainstorm`.
+
+Never edit an agent or skill file yourself, here or in the plugin's install
+folder: a fix goes through the user and the repo's own review.
 
 ---
 

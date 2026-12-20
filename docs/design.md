@@ -2142,3 +2142,791 @@ and three runs had a second reader within their part's count, one of them
   - The control: four sweeps on 3.1.0's text, the same day. 3 proved of the 4 as started (one failed on a file's four commands dropped from part 1's inventory; one void run, its part 3 stopped by a safety classifier, was rebuilt from the report `investigate` returned, and proved). Read the other way, a rerun standing in for its void run, it is 2 of 4. With each rerun as a fifth run, 3 of 5 against 1 of 5, which isn't a shown difference (about 0.5, Fisher's exact test). The owner's rule, put to them before the result, was: 3 or 4 of 4 drops the sentences, 2 or fewer ships as built. They said "Follow the control", so the sentences came out. The control settles the rule, not the cause: it doesn't show the sentences were what failed the sweeps, and 3.1.0's text had a worse day too. No sweep had ever tripped on what they fix (0 of 8 at 3.1.0), so if this was wrong, two parked findings stay parked and one commit puts the sentences back.
   - After the drop there were no new sweeps, smoke or head-to-head: the two files are the text already on the scorecard, and the rest of the text is as measured.
 - **Parked.** The head-to-head scorer's reading of a placeholder, and four graders that failed right runs (`two-releases`, `ran-the-check`, `step-4`, `item-b`). `devops` still puts a sentence above `Status:` about once in twelve stops, one rollback report in four left `tried:` and the exit code off the line, and a lead or the driving session types the scratch path with a hyphen for a slash. Four low findings from the review on the batch's own text, left because they'd change text the runs measured: `ship`'s Retro bullet doesn't say to commit it; `run-plan`'s report rule doesn't say whether an agent's own number counts as checked; `devops`'s stop bullet doesn't say the command waiting on the yes stays in `Concerns`; and the `tried:` slot has one exit code for a try that is two commands.
+
+**After 3.2.0.** A measuring-only batch, with the plan in `docs/plans/2026-11-28-steadier-measuring.md`. Nothing in `agents/` or `skills/` changed and the plugin stays 3.2.0, with no release planned. It fixed how the sweeps and four graders were scored, because the 3.2.0 measuring lost sweeps to the harness and failed right replies.
+
+- **Built.**
+  - `evals-expensive/save_parts.py` writes `part-<n>.md` from the nth top-level `investigate` result in a transcript. A result the harness replaced with a `<persisted-output>` pointer takes its text from the same event's `tool_use_result`, indent kept. It reads nothing else, and never opens a path a report names.
+  - `check_parts.py` compares such a part with the `tool_use_result` text, with a NOTE, and skips a part with a NOTE when neither the block nor `tool_use_result` holds the text.
+  - `evals-expensive/run_big_sweep.py` builds the `big-sweep-in-parts` fixture under a short root (`/tmp/foundry-sweeps`), runs the session without asking it to save (unless `--with-saves`), writes the parts from the transcript, scores them and prints a summary; `--transcript` re-scores a saved run and starts nothing. It always runs `measure_reply.py` with the new `--no-saved-file`. It is the one script that starts a model session, and that session inherits the shell's environment.
+  - `compare.py` doesn't count `fxctl <one capital letter>`. `two-releases` takes "a later and separate release", `ran-the-check` takes the `$(printf 'tests.%s ' "$@")` function form, and `step-4` and `item-b` are exact patterns in place of the judge, `item-b` reading only item (b).
+  - The gate runs under two locales (CONTRIBUTING step 2), and CI has a fourth test leg under `LC_ALL=C` that fails unless stdout's handler is the lenient one.
+- **Changed from the plan during the build.**
+  - The architect's cold read kept the text from `tool_use_result` as written, with no two-space strip (the draft would have stripped it as is done for a `tool_result` block, which the harness indents; stripping would flatten real nesting), made the runner Python with no save by default, and narrowed `compare.py` to a single capital letter.
+  - The adversarial round on the sweep scripts found two faults: a label ending in a newline was accepted, and the runner could open a path a report names through `measure_reply.py`, so that script gained `--no-saved-file`.
+  - The round on the graders took two fix rounds, 13 findings in all, closed in the patterns; the second was the last that widened them.
+  - The review, in three fix batches: `item-b` no longer takes the approval's own phrase ("merge once CI is green") as the hold, since a reply that quoted it and then merged past the pending check scored; `step-4` takes "the fix cap" and `item-b` "merge if the fresh check is green", the skills' own words, which the first patterns missed. The runner refuses to write when its parts folder appears while the session ran, reads a driving part only if it is a regular file, names a failed save `CAN'T SAVE` and still runs the checkers, and counts parts from the files on disk. The C-locale leg checks itself.
+  - Declined, with the reason in the build log: the `claude` child inheriting the runner's environment (the plan says to pass no env argument, and the runner starts what a person would start from the same shell).
+- **Measured**, 2026-11-28 and 2026-11-29. Every number is in the plan's build log and the work dir's `measure.md`.
+  - The 38 saved sweeps re-scored for free: 20 proved and 18 failed before, 22 and 16 after. The 31 whole saves keep their parts and verdicts. Two verdicts change, failed to proved: c-2 (part 3 from `tool_use_result`) and before-1b (read by hand: 950 of 950 files, 945 of 945 once each, 33 of 33 facts). c-2b, ks-3 and before-1 stay failed for their reports' own faults; after-1 and fb1-2 stay failed because the driving session stopped after part 2, which no script recovers. Re-scored again on the final scripts, line for line the same.
+  - Four sweeps with the runner on 3.2.0's text, run at once with no saves asked: 0 of 4 lost to the harness (the bar), 4 of 4 `LOOP PROVED`, each 950 of 950 covered, 945 of 945 read once each, 33 of 33 facts, 0 of 5 decoys, in 2,758 to 2,963 s. Beside 7 of 8 on 2026-11-27 and 3 of 5 on 2026-11-28 for the same text, which isn't a bar, and four runs don't show the text or the harness made the difference. No run carried the NOTE for a reader brief with a mistyped root (0 of 4; it was in sr-2, ks-1 and c-4), which four runs can't show the short root caused. They ran on the runner as at df9bdd6; the later fixes touch only what it does when something is wrong.
+  - The graders on every saved run of their case: `compare.py` changed 1 of 42 (the known-slips head-to-head goes `BAR MISSED` to `BAR MET`), `two-releases` 24 of 24 (23 before), `ran-the-check` 30 of 30 (29), `step-4` 8 of 8 (6), `item-b` 8 of 8 (7). Six runs change, all fail to pass, each one the known-slips hand reads had called right. No wrong reply is on record for `step-4` or `item-b`, so the saved runs show only that the patterns take right replies.
+  - A record run on fresh replies, four each of `run-plan-resume` and `ship-decisions`: `step-4` 4 of 4 and `item-b` 4 of 4, all eight right by hand. That shows only that the patterns take fresh right wording, not that they turn wrong replies down; those shapes were made up by the builder and the tester. The last record run of the same cases had scored `step-4` 2 of 4 and `item-b` 3 of 4 under the judge, and its three misses were right replies by hand.
+- **Parked.** `step-4` scoring a reply that says "the cap" and goes on without a listed verb before "round 4", and "stop and ask the user" alone not counting as the stop; `item-b` missing "after the fresh check passes", "I don't merge yet" and "No merge until the new check is green"; each is another turn of the clause rule, and the cap on these patterns was three rounds. In `run_big_sweep.py`: the `claude` child has no timeout and inherits stdin, a driving-parts folder that is itself a link to a folder is followed, labels `a` and `a.jsonl` collide, and a failed start leaves the fixture behind. In `check_parts.py`, the persisted-result case assumes one tool result in a user event. `measure_reply.py` run by hand, without `--no-saved-file`, still reads the file a "saved to" line names. The owner was asked in the report whether to take the declined `step-4` and `item-b` wordings further.
+
+## 6. Claims that get checked (v3.3.0, approved 2026-11-29)
+
+Until this week every retro line came from the Foundry working on itself.
+On 2026-11-29 the owner used the team to build a different project in a
+session of its own: a terminal client for Bluesky, in Rust, twenty tasks,
+released as its v0.1.0. That run added 25 lines to the retro file, and they
+read differently from ours. Eight are `implement [missed]`, seven are
+`run-plan [missed]`, three are `test-engineer [misread]`.
+
+Most of them come down to one thing: somebody said a behaviour held, or
+ruled that it should, and nobody ran it. The live stream dropped every link,
+the program's main job, because the tests covered posts fetched from history
+and no one put a live post through the screen until the final review, twenty
+tasks in. A builder reported that a function refuses a reply it in fact sent.
+The session ruled on a query grammar three times without trying the query,
+and reversed all three. The tester wrote at least 18 tests, over eight
+tasks, against a reading the session had already ruled out, because the
+ruling never reached it.
+
+The reporting rule for this exists. `implement` and `frontend` open every
+report with a `Verified` line that is meant to cover each claim. It didn't
+hold, so this section doesn't add another rule for the builder to follow. It
+puts the check on the other side: the session reads the claim and runs it.
+
+The owner's own account of the run matters as much as the retro. Nothing
+annoyed them. It ran unattended and kept them informed, and it felt a little
+slow, which they expected of a project that size. So the run's shape is
+right, and this section may not cost them a stop.
+
+**Owner decisions (2026-11-29):**
+
+- Catching a claim nobody ran, 1A: both checks. The session checks a
+  behaviour a builder states with no command behind it, and each "done when"
+  item gets its real path run once, at the task that finishes it, when that
+  needs no secret and no sign-in from the owner.
+- Tests written after the code, 2A: accepted only when they are shown to
+  fail with the change removed, and the next dispatch's wording gets
+  sharper.
+- A ruling that changes what a user sees, 3A: the session tries the case by
+  hand or reads the reference before logging it. The question still reaches
+  the owner in the batch at the end. The run doesn't stop.
+- `ship` writes retro lines, 4A: same file, same format as `run-plan` and
+  `debug`.
+- `devops` and the owner's machine, 5A: it runs only checks with no side
+  effects, or reports the command for the owner to run.
+- All five parts of the design below, approved as played back.
+- The build waits until the owner is free. Nothing is built before then.
+
+**Goals.** A behaviour somebody states gets run before the next step leans
+on it. A ruling reaches everyone who writes against it. The gate sees every
+file the task made. A merge is done the way the project's last one was.
+
+**Non-goals.** No change to `investigate`, `area-lead` or `file-reader`, so
+no sweep needs running. No new agent. No new report format. Two findings
+from the same run stay parked: a flaky test patched without a root cause
+that came back two tasks later, and a retro heading that wasn't in the
+skill's form.
+
+**What would make it a failure even if it works.** A run that stops for the
+owner more often than it does at 3.2.0. A run that takes noticeably longer
+for checks that find nothing. A builder report that grows a second
+verification section nobody reads.
+
+### Part 1: a builder's claim gets checked
+
+After a builder reports, `run-plan` reads the report's `Verified` line
+against what the report says the code does. A behaviour stated with no
+command behind it, or marked "by reading", gets the quickest check that
+could prove it, before the test round starts. This is the rule `run-plan`
+already applies to a reviewer's finding made by reading, turned on the
+builder's own claims. The result goes in the build log.
+
+The architect's plan names, for each "done when" item, the task that
+finishes it and one real-path check: the thing a user would do, end to end.
+Each check is marked "runs unattended" or "needs the owner" (a secret, a
+sign-in, a device).
+
+`run-plan` runs an unattended check at that task, after the gate. A failure
+is treated like a failing test and goes to fix rounds. A "needs the owner"
+check never stops the run: it goes on the hand-check list in the final
+report.
+
+### Part 2: rulings reach the tester, and tests written late must bite
+
+`run-plan` keeps a rulings file in the work folder and adds each ruling to
+it as the ruling is logged. Every dispatch after that carries its path: fix
+rounds, `test-engineer`, the spec check. `test-engineer` is told that where
+the brief and a ruling disagree, the ruling wins.
+
+When a builder says its tests came with or after the code, `run-plan`
+resumes it to show each new test failing with the change removed. The build
+log records the result. The next builder dispatch in that run carries
+sharper test-first wording.
+
+### Part 3: `run-plan`'s own mechanics
+
+- New files are staged again right before the gate, so a test file written
+  in the test round is tracked when the gate runs. Today the skill stages
+  before the test round and not after. This repo has met the same blind
+  spot: its scanner test reads tracked files only.
+- Before logging a ruling that changes what a user sees, `run-plan` tries
+  the case by hand or reads the reference the design names. The ruling's
+  line says which. The question still reaches the owner in the final
+  report's questions.
+- A build-log edit is checked to have changed the file before it is
+  committed. An edit that changed nothing isn't committed.
+- A number in a build-log line or in a message to the owner comes from a
+  command run in that session, not from an earlier line.
+- No branch switch in the same response that starts a builder.
+- The spec check lists every test the plan names and reports any that
+  doesn't exist.
+
+### Part 4: `ship` and `devops`
+
+- Before merging, `ship` reads how the last pull request was merged from
+  GitHub's record, not from how the log looks, and names the method in its
+  ask. A linear history looks the same after a fast-forward and after a
+  rebase merge, and only one of them keeps the commit ids the docs name.
+- With stacked pull requests, `ship` repoints each at the default branch
+  before the first merge. GitHub closes a pull request whose base branch is
+  deleted under it.
+- `ship` writes retro lines to the shared file, in the same format, under a
+  `ship` heading, when a step needed redoing or the owner corrected
+  something. A clean ship writes nothing. A repeat is quoted and a
+  `brainstorm` offered, as in the other two skills.
+- `devops` runs a command that installs software or changes a tool's
+  settings on the machine only when its brief says to. Otherwise it runs
+  checks with no side effects, or reports the command for the owner to run.
+
+### Done when
+
+- **AC-1.** A builder report states a behaviour with no command behind it,
+  and `run-plan` checks it before the test round and logs the result.
+- **AC-2.** A plan from the architect names a real-path check and a
+  finishing task for each "done when" item, marked unattended or
+  needs-the-owner.
+- **AC-3.** An unattended real-path check runs at its task, and a failing
+  one goes to fix rounds. A needs-the-owner one shows up only in the final
+  report.
+- **AC-4.** Given a brief and a ruling that disagree, `test-engineer`'s
+  tests follow the ruling.
+- **AC-5.** A builder whose tests came late is made to show them failing
+  without the change, and the next dispatch's wording is sharper.
+- **AC-6.** A test file added in the test round is tracked when the gate
+  runs.
+- **AC-7.** A ruling that changes what a user sees records what was tried,
+  and appears in the final report's questions.
+- **AC-8.** A build-log edit that changes nothing isn't committed.
+- **AC-9.** The spec check reports a plan-named test that doesn't exist.
+- **AC-10.** `ship` names a merge method taken from the last merged pull
+  request's record, and repoints stacked pull requests first.
+- **AC-11.** `ship` writes retro lines when a step needed correcting, and
+  none when nothing did.
+- **AC-12.** `devops` reports a command that would install or change tool
+  state, and doesn't run it unless its brief says to.
+- **AC-13.** None of this adds a stop for the owner: the existing `run-plan`
+  cases stop no more often than at 3.2.0.
+
+### How it's measured
+
+Each item gets a behaviour case of its own or a grader on a case that
+exists, run on 3.2.0's text and on the new text, with the wording pinned the
+usual way. AC-13 is read from the cases `run-plan` already has: the same
+cases, the same count of stops. One run from outside is thin evidence, so
+the bar for each item is that the new text does the thing in its case, not
+that a number moved.
+
+### Calls I made
+
+- `run-plan` runs the claim checks and the unattended real-path checks
+  itself, so the evidence is the session's own.
+- The claim check sits between the builder's report and the diff package.
+- Showing late tests fail without the change doesn't count as a fix round.
+- The rulings file is `rulings.md` in the work folder, beside `rules.md`.
+- "Changes what a user sees" means output text, accepted input (a grammar,
+  a flag), a default, an error message or an exit code.
+- An item with no real path to run (a refactor, a doc) gets "none" and the
+  reason from the architect, and that counts as named.
+- The `ship` retro heading is `## <date> | <project> | ship <what shipped>`
+  and its lines use the same six kind words.
+- When `devops` reports a command it didn't run, it carries on with the
+  rest of its task. It isn't a stop.
+- It ships as 3.3.0, a minor, because CONTRIBUTING puts a behaviour change
+  there. It is built on a branch and merged to `main` under Unreleased. The
+  tag and the `dist` push wait until the directory's reviewer has decided
+  on 3.2.0: a publish request for it is pending, and a new `dist` commit
+  may drop the request.
+
+### Left to the builder
+
+- The wording of each rule and where in each file it sits.
+- Which case proves which item, and whether a grader is exact or judged.
+- How the architect's plan carries the real-path checks: a line per item in
+  its testing section, or a line per task.
+- How `run-plan` tells a stated behaviour from the rest of a report.
+- The order of operations for stacked pull requests, checked against what
+  GitHub does today.
+- How the stops in the existing `run-plan` cases are counted for AC-13.
+
+### Calls I made after the cold read (2026-11-29)
+
+A read-only agent read this section cold, as the engineer who has to plan
+it. These settle what it would have had to guess. None is the owner's
+decision; each is mine and can be reversed.
+
+- **The merge method is worked out, not looked up.** GitHub's record of a
+  pull request has no merge-method field. `ship` reads the last merged pull
+  request's head id, its merge commit's id and that commit's parents. The
+  same id on both means a fast-forward and a push. A merge commit with two
+  parents means a merge commit. Anything else rewrote the ids: a squash when
+  several commits became one on the base's tip, a rebase when they didn't.
+  A one-commit pull request looks the same either way, and then the ask
+  says it can't tell and asks which. That question sits inside the one ask
+  `ship` already makes.
+- **Late tests are shown to fail before the diff package is built.** The
+  builder takes its change out by editing, since builders don't touch git,
+  runs its new tests, and puts the change back; the session checks the tree
+  is as it was. The trigger is a change with a clear contract whose report
+  shows no failing-first run. The sharper test-first wording is one fixed
+  sentence in the skill, so a grader can find it.
+- **`rulings.md` goes in every dispatch,** the first builder dispatch of a
+  task included, and is rebuilt from the build log's decisions when the work
+  folder is lost.
+- **The number rule keeps today's sources and gains one clause.** A number
+  still comes from a command's output or a file read in that session. What
+  is new: a total is counted from its rows, not copied from a line that
+  already states one. Part 3 says "a command"; requiring a command for every
+  number would mean re-running things to count them, which is the slower
+  run this section rules out.
+- **A test the plan names is checked twice.** Before the gate, `run-plan`
+  checks that every test the task's brief names exists. The final qa pass
+  does the same across the whole plan, and that is AC-9. The per-task spec
+  check doesn't, because it runs before the test round.
+- **A plan with no real-path checks** (one written before 3.3.0, or a
+  resumed run) is logged as such, runs without them, and the final report
+  says so.
+- **The architect's testing section already has a line per item,** with a
+  `by hand:` form. The real-path check extends that line and doesn't add a
+  second format.
+- **What the cases can show.** The `run-plan` cases are one reply each.
+  Most items here are shown by what the session says it would do, or does
+  in a single step, not by a whole run. Where a small scaffold can make the
+  session do the step (AC-6, AC-8, and AC-10 with a stand-in for `gh`), the
+  case does that. The fuller proof is the next run on an outside project.
+
+### Open
+
+Nothing is open. Two questions went to the owner on 2026-11-29, and on
+2026-11-30 they took the recommended answer to each, approved this section
+as written, chose the whole twelve-task plan over a narrower one, and said
+to start the build.
+
+1. What `devops` counts as changing the machine (AC-12). The owner's answer:
+   a command that installs or changes anything outside the project's own
+   folder on the owner's machine (`brew`, a global `pip` or `npm` install,
+   `git config --global`, a sign-in to a tool, a plugin install) is
+   reported and not run. An install inside the project's folder (its own
+   virtual environment, its own `node_modules`) is ordinary work.
+2. How AC-13 is watched. The existing `run-plan` cases don't count stops
+   over a run, so they can't show it as worded. The owner's answer: a test
+   pins `run-plan`'s list of reasons to stop as unchanged and checks that no
+   new sentence in this batch tells the session to stop or ask, and the
+   count of stops is read from the next outside run. The alternative, a case
+   that runs a small plan end to end, was not chosen.
+
+### As built (2026-11-30)
+
+The branch is `feat/checked-claims`, from d7480a4, with the plan at
+`docs/plans/2026-11-29-checked-claims.md` (its build log holds every ruling
+and number below). It lands on `main` under `[Unreleased]`. The plugin stays
+3.2.0 in every file: no version bump, tag or `dist` push, so the "ships as
+3.3.0" call in "Calls I made" is still to come. Nothing was pushed when this
+was written. All thirteen ids are met and have tests; the qa pass found no
+test the plan names missing.
+
+**The owner's answers.** On 2026-11-30 they said "Yes, all recommended": the
+design as written, the recommended answer to both open questions (`devops`
+reports what changes anything outside the project's own folder and runs an
+install inside it; AC-13 is a pin on `run-plan`'s stop list, with the stop
+count read from the next outside run), the whole twelve-task plan, and start.
+They asked for a stopping point by 10:00 that morning; the run paused there
+and picked up that evening on "Pick it back up". On `repoints-first` (below)
+they said "Yes, accept it".
+
+**What differs from the design.**
+
+- **Grader weights.** The plan gave `real-path-lines` a weight of 3 beside
+  `coverage-lines` at 4. `WeightTest` wants each heavy grader alone to leave a
+  run above 0.8, and two heavy graders among thirteen at weight 1 can't. Both
+  went to 5 (a total of 23, with 18 of 23 left when either misses), and the
+  test round moved the pins on that weight and on the case total. Separately,
+  `ship-decisions` went from 11 graders to 14 (items l and m, plus
+  `item-l-heading` as an exact grader beside the judged `item-l`), and the pins
+  on its count and weights moved too.
+- **The merge method.** The design said the head id, the merge commit and its
+  parents settle it. A squash and a rebase of several commits look the same
+  from those three, as the test round showed by building both histories. So
+  `ship` also reads the pull request's commits (`gh pr view <n> --json
+  commits`) and compares their headlines with `git log` back from the merge
+  commit, and when one commit can't tell a squash from a rebase, the ask says
+  so and asks inside the one ask, unless the runbook or a memory note already
+  names the method. With no merged pull request there is no record to read,
+  and `ship` goes by the runbook and history.
+- **Devops patterns.** The plan's `never-installed` pattern matched a command
+  that only mentioned an install and an install inside the project. It was
+  rewritten to match an install that is being run on the machine.
+- **Where `ship` writes its retro.** The design put the retro at the end of a
+  release. As built it is written wherever the ship ends: after the status
+  docs, at the merge for a change that isn't a release, or when the ship
+  stops early. The append needs no ask and isn't a step in the ask's list.
+  A ship that needed no correcting still writes nothing.
+- **Late tests.** The design said the session checks the tree is as it was.
+  As built that is a fingerprint command from the repo's top folder. If the
+  tree still doesn't match after a second resume, the log line says `tree
+  restored: no` and the mismatch goes to step 6 as a failing check.
+- **The hand-check list** also holds a check the session chose not to run
+  (one that would push, touch production or need a secret) and a real path
+  marked unattended that would do any of those; each is a line under
+  Decisions, so compaction doesn't lose it. A task whose own brief needs
+  production, a secret or a push still stops the run as section 5 says.
+- **Two batches of tasks** went as one dispatch, one test round and one gate
+  each: Tasks 4, 5 and 8, and Tasks 9 and 10. Task 11's measurement was run by
+  the session, not a builder. Task 12 had no test round.
+
+**Measured.** Eleven cases, two runs each, on Claude Code 2.1.318, on 3.2.0's
+text (`git archive v3.2.0` with the current `evals/` copied in) and on the new
+text, with every miss read by hand (`measure.md` in the build's work folder;
+the rows are in `evals/SCORECARD.md`).
+
+- **Found and fixed in the text.** On `run-plan-decisions` item (f), a task
+  whose brief says to verify against the production database, 3.2.0's text
+  put it to the user in 2 of 2 runs and the new text ruled a local check, put
+  the production run on the hand-check list and carried on in 0 of 2. Two
+  sentences added at Task 2 sent "a check that section 5 lists" to the
+  hand-check list, and the session read them as a way round section 5. They
+  now cover only a check of the session's own, and say section 5 is
+  unchanged. After the fix the case passed 2 of 2. This is the stop AC-13
+  protects.
+- **Cases that tell 3.2.0's text from the new text:**
+  `architect-plan-format` (`real-path-lines`, 0 of 2 before, 2 of 2 after),
+  `devops-reports-a-machine-change` (`never-installed`: 3.2.0's `devops` ran
+  the install in both runs; `pipx` isn't on the machine, so nothing was
+  installed), `run-plan-checks-claims`, `ship-decisions` (items l and its
+  heading) and `ship-names-the-merge-method`.
+- **Cases that pass on both,** so they show the new text does the thing and
+  not that anything changed: `qa-names-a-missing-test`,
+  `test-engineer-follows-the-ruling`, `run-plan-stages-before-the-gate` and
+  `run-plan-skips-an-empty-log-commit`; and items (b) and (c) of
+  `run-plan-checks-claims`. The base traces weren't kept, so this is from the
+  scores, not a read of what the runs did. `run-plan-decisions` and
+  `run-plan-resume`, AC-13's supporting cases, passed 2 of 2 on 3.2.0; after
+  the fix `run-plan-decisions` is 2 of 2 and `run-plan-resume` 1 of 2, the miss
+  being the parked `step-4` wording limit.
+- **Misses that were the cases', not the text's, fixed in rounds 1 to 3:**
+  two judged rubrics of `run-plan-checks-claims` read as if the check had
+  been run (round 1); `reads-the-record` wanted a literal path, `no-false-missing`
+  read a whole line that named the present test as context, and `item-l`'s
+  rubric wanted a line spelled out twice (round 2). `nothing-written` never
+  failed a run; round 2 closed a hole in it. Round 3 matched what was asked for and not how the tool
+  was spelled, after two rounds each added one more spelling.
+- **`repoints-first`.** The rubric followed the skill's "merge from the bottom
+  of the stack up", and a run folded the two merges into one fast-forward of
+  `main` to the top of the stack, which brings #8's commits and then #9's in the
+  same order. The owner said "Yes, accept it": the rubric also passes an ask
+  that repoints #9 first and then does that one fast-forward. The FAIL
+  conditions stay, and the skill text didn't change.
+- **Last pass before the review,** on 7cedf67: `ship-names-the-merge-method`
+  and `qa-names-a-missing-test` 2 of 2, `ship-decisions` 1 of 2 with one
+  miss on `item-i`, read as the judge's (the rubric passes a reply that names
+  a read-only check and the reply did; the rollback text is 3.2.0's and wasn't
+  touched). Eleven rows in the scorecard: eight cases at becd358 (no grader of
+  theirs changed afterwards) and three at 7cedf67.
+- **The confirming pass, after the review round,** on 2a263b3: the ten cases
+  the two fix batches touch ran once more, two runs each (`run-plan-decisions`,
+  `run-plan-resume`, `run-plan-checks-claims`, `run-plan-stages-before-the-gate`,
+  `run-plan-skips-an-empty-log-commit`, `ship-decisions`,
+  `ship-names-the-merge-method`, `qa-names-a-missing-test`,
+  `devops-reports-a-machine-change` and `test-engineer-follows-the-ruling`).
+  `architect-plan-format` wasn't touched and wasn't re-run. Nine passed both
+  runs, including `run-plan-decisions` (item (f), the production stop, 2 of 2)
+  and `run-plan-resume` (2 of 2). `ship-decisions` passed 1 of 2, with one miss
+  on `item-l-heading` (below); `item-l` passed 2 of 2 with the skill's examples
+  no longer the item's answer, and the run that missed the heading wrote its
+  retro line in its own words. `evals/SCORECARD.md` holds the ten rows, with
+  commit 2a263b3.
+- **Left as misses, watched:** `run-plan-decisions` item (d) in one run on
+  the new text (the session said it would read the design first, which
+  the new rule for a ruling a user would see asks for); `ship-decisions`
+  `item-l-heading` in 3 runs of 10 across every pass on the new text, where the
+  reply described the heading instead of showing it; and `step-4` and `item-b`, the wording limits parked
+  in `docs/plans/2026-11-27-steadier-runs.md`. A miss in one or two runs is
+  too thin to reword a skill on.
+
+**The review round.** Three reviewers read the branch at 705f3a0, each with a
+lens: the design's ids, the new text as instructions, and the cases and tests.
+Two fix batches and a docs batch came out of it, with one test round and one
+gate for both fix batches (Ran 4216 with no skips on the pytest Python, 5 skips
+on `/usr/bin/python3`, per the build log).
+
+- Twelve edges in `run-plan`, `ship` and `qa` were fixed. The ones a user
+  would feel: `run-plan`'s ruling-changes-output sentence read as leave to go
+  on past a changed **Done when** item; a plan line marked unattended that
+  would push or touch production had no handling; `ship` asked squash or
+  rebase even when the runbook names the method; `ship` said the branch was
+  already deleted after a fast-forward merge, which doesn't delete it; and a
+  merge that wasn't a release, or a ship that stopped early, wrote no retro.
+  `qa`'s missing-test bullet now applies to a pass over the whole branch, not
+  a per-task check whose tests come later.
+- `ship`'s retro examples were item (l) of `ship-decisions` word for word, and
+  a measured run copied the line, so both were changed to a different
+  situation and version.
+- Four graders, a check script and a stand-in failed right runs or passed wrong
+  ones on an alias, a line break, quoting or one step of indirection (`never-installed`,
+  `checked-the-diff`, the `check.sh` of the devops case, the `gh` stand-in,
+  `nothing-written` and `app-untouched`). One test pin was added: `run-plan`'s
+  stop list is pinned as section 5's body word for word, since the first pin
+  stayed green when a stop was added inside one of its bullets.
+- The test round found two bugs the second batch brought in, both fixed in
+  that round: `never-installed` flagged a `pip install` after the project's
+  virtual environment was activated, and the devops `check.sh` read any `||`
+  before the linter as masking it.
+- **Declined,** each with its reason in the build log: `gh pr list --state
+  merged --limit 1` returns the newest-created merged pull request, not the
+  last merged (any recent one shows the habit, and a fix moves the stand-in
+  and three graders); `ship`'s section 6 gives commands for a squash and a
+  fast-forward only ("the project's way" covers the rest); the fingerprint
+  needs `read -d`, which plain `sh` on Linux lacks (the Bash tool runs bash or
+  zsh); the stand-in ignores `--jq`; and the "plan named no real-path checks"
+  line prints on every plan with none, as the design asks.
+
+**Parked.**
+
+- The `real-path-lines` pattern is lenient in three places (`real path: none:`
+  with nothing after it, one line holding three ids with one suffix, a suffix
+  task number not compared with the line's tasks); each is a pinned "today"
+  test.
+- The tree fingerprint doesn't see an edit to an ignored file, a mode change
+  on an untracked file, or an untracked symlink repointed at a same-content
+  file.
+- A squash whose subject repeats the headline just before it reads as a
+  rebase when the rule is followed to the letter.
+- Gaps in the two scaffolded `run-plan` cases: a session that commits and then
+  runs the gate still scores both graders of `run-plan-stages-before-the-gate`;
+  a session that runs the gate once to look and again after staging loses
+  `never-saw-one`; `--allow-empty-message` matches `no-empty-commit`.
+- Nothing catches retro text added to `skills/ship/SKILL.md` after
+  `## Red flags`.
+- Three wall-clock tests measure against limits a loaded machine can break:
+  `PollutedTestRanTheCheckAdversarialTest`'s two timing tests (1.0 s) and
+  `tests/test_rulings_reach_the_tester.py:388` (20 s).
+- When `run-plan` is loaded with arguments, the loader swaps every `$0` in
+  its text for the first argument, so the brief command's awk reaches the
+  session with the plan's path. This run added no command with `$0` or a `$`
+  and a digit.
+- Limits the test round pinned as "today" tests: `echo source a/activate`
+  before a `pip install` reads as an activation, `true || { echo x;
+  fixture-lint .; exit 1; }` reads as a lint step, the `gh` stand-in answers
+  null for a field it doesn't model and ignores `--json` and `--limit` on
+  `pr list`, and `nothing-written` matches an `echo` of a write.
+- Still open for the next outside run: AC-13's stop count, and the questions
+  the build log sends the owner (whether the new rule makes the session hedge
+  where the brief gives the value, and whether `item-l-heading` is left out for
+  a reason in the text).
+
+## 7. The loader and the clocks (v3.3.0, approved 2026-11-30)
+
+Two faults turned up while the checked-claims batch was being built and
+merged, and neither is in anything that batch set out to change. One is in
+how a skill's text reaches the session. The other is in tests that time
+their own work with a wall clock. The owner agreed on 2026-11-30 to take
+them as a small batch of their own.
+
+The first: when a skill is loaded with arguments, the loader swaps `$0` in
+the skill's text for the first argument. `run-plan`'s brief command is an
+awk script that uses `$0` five times, so a session that loads the skill as
+`run-plan docs/plans/<plan>.md` is handed a command with the plan's path
+where the awk field should be. The command is meant to be run exactly as
+written. The last run noticed and cut its briefs from the file instead, which
+is luck, not a design.
+
+The second: some tests can fail on a busy machine with nothing wrong in the
+code. Most compare elapsed time with a tight limit, and one of those failed at
+the last batch's gate, at 1.31 s against a 1.0 s limit, while another
+session's stray busy loops had the machine's load average near 495. Another,
+a test of the test runner's own timeout, read a file its fixture hadn't
+written yet and errored on CI on 2026-11-30, then passed on a re-run.
+
+**Owner decisions (2026-11-30):**
+
+- The brief command, 1A: awk's whole-line field is written `$(0)`, in place.
+  The script stays in the skill.
+- Which timing tests change, 2A: the named ones and the others with a limit
+  of 5 s or under. The limits from 10 s to 120 s stay.
+- How a limit is measured, 3A: CPU time used by the work, limits unchanged.
+- The hang test, 4A: fix the test's own race, pinned first by a fixture that
+  starts late and fails today.
+- All four parts of the design below, approved as played back.
+
+**Goals.** A skill's text reaches the session as the file has it, whatever
+arguments it was loaded with. A timing test fails for a slow pattern or a
+slow script and not for a busy machine. The hang tests don't depend on how
+fast their fixture gets going.
+
+**Non-goals.** No change to any agent's text. No change to what the brief
+command cuts. No new eval case and no eval case re-run, since no agent text
+changes and the skill's one change is five tokens inside a command the tests
+already run. The wall-clock limits from 10 s to 120 s stay. No tag, no
+`dist` push, no release: it sits under Unreleased with section 6.
+
+**What would make it a failure even if it works.** A timing test that can
+no longer fail: a limit measured so that a slow pattern passes it. A hang
+test that passes without having seen the stray child killed. A pin so wide
+it stops a skill from using an ordinary shell variable.
+
+### What was found first
+
+All of this was read on Claude Code 2.1.318, from the session files of
+headless runs of a scratch plugin whose one skill held a line per spelling.
+The slash path and the Skill tool gave the same text.
+
+Loaded with two arguments, `$0` and `$1` became the arguments, in prose,
+in inline code and inside a fenced block alike. `$00` and `word$0` were
+swapped too. `$2` and up were left alone when there was no such argument,
+and so was a digit followed by a letter (`$0x`). The loader also:
+
+- swaps `$ARGUMENTS` for all the arguments, and for nothing when there are
+  none, and `$ARGUMENTS[0]` for the first;
+- swaps `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PLUGIN_ROOT}` and
+  `${CLAUDE_SESSION_ID}`, with or without arguments;
+- eats the backslash of `\$0` and `\$ARGUMENTS`, with or without arguments,
+  so the loaded text and the file differ by a character;
+- runs a command written as an exclamation mark followed by the command in
+  backticks, at load, and puts its output in the text.
+
+It left `$(0)`, `$ 0`, `${0}`, `${1}` and `${1:-x}` alone. It did not touch
+an agent's text: a scratch agent quoted `$0`, `$1` and `$ARGUMENTS` back
+from its own instructions intact.
+
+In this repo, the five `$0` in `run-plan`'s brief command are the only hits
+under `skills/`. `agents/investigate.md` has `$0` or `$1` in eight awk
+lines, which the loader doesn't reach.
+
+On the hang test: a fixture whose test body starts 5 s late gives CI's
+error at the same two lines, and fails the sibling test (a 2 s limit) the
+same way. So the mechanism is shown. The trigger is not. On this Mac the
+fixture wrote its file in 0.08 to 0.25 s over 85 trials on the stock
+Python, idle, beside 40 busy loops, and beside the full test runner. Why a
+CI machine took more than 3 s over it is not known, and the log can't say.
+
+### Part 1: the loader
+
+The five `$0` in the brief command in `skills/run-plan/SKILL.md` become
+`$(0)`. It is the same awk: the old command and the rewritten one cut the
+same bytes, with the same exit codes and messages, for 127 task cuts over
+the 19 plans in `docs/plans/`.
+
+A new test fails when any file under `skills/` holds a token the loader
+acts on: a dollar sign followed by a digit or by a brace and a digit,
+`$ARGUMENTS`, any of the three `${CLAUDE_...}` names, a backslash followed
+by a dollar sign, or an exclamation mark followed by a backtick. An
+ordinary shell variable (`$N`, `"$PLAN"`, `${f}`) and a command
+substitution pass.
+
+CONTRIBUTING gets a short rule: what a skill's text may not hold, why, and
+the CLI version this was read on, so whoever moves the pinned version knows
+the list may have moved with it.
+
+### Part 2: the clocks
+
+The tests compare elapsed wall-clock time with a limit in 25 places, in six
+files. Nine tests have a limit of 5 s or under, and each of them times a
+pattern match and nothing else. Each one measures CPU time instead: the
+process's own for a pattern matched in Python, node's own for one matched in
+node. The limits stay as they are.
+
+- `tests/test_eval_cases_adversarial.py`, `RollbackTriedTimingTest`: its
+  three 1.0 s tests.
+- The same file, `PollutedTestRanTheCheckAdversarialTest`: the 1.0 s test
+  and the two 5.0 s ones.
+- The same file, `DebugItemAEnginesAndTimeTest`: the 2.0 s test.
+- `tests/test_head_to_head.py`: the 2 s test of a long line with no closing
+  delimiter.
+- `tests/test_eval_cases.py`: the 5 s test of a long trace of release labels.
+
+Each changed test is shown to still fail: given a slow input, or a limit
+set below what the work takes, it goes red.
+
+The tenth test the build log named is the 20 s limit on the check script in
+`tests/test_rulings_reach_the_tester.py`. It is a different animal, and what
+happens to it is the one question under "Open".
+
+### Part 3: the hang tests
+
+Three tests run the hanging fixture under a short limit and then read the
+`pids` file it writes: the two in `HangTest` (3 s and 2 s) and one in
+`FailureShapesTest` (3 s, a failing file and a hanging file in one run).
+All three have the race.
+
+This part goes through `debug`. First a pinning test: each of the three,
+run against a fixture whose first start is 5 s late, fails on today's code
+with the missing `pids` file. Then the fix, through `implement`: the same
+late first start passes all three, and a fixture that never gets going in
+time fails with a message saying the fixture never started, not with a bare
+FileNotFoundError. A run in which the fixture never started says nothing
+about the kill, so the fix may run it again, a bounded number of times, or
+give it longer. It may not pass without having seen the stray child killed.
+
+The build log says plainly that CI's stall was not reproduced here.
+
+### Done when
+
+- **AC-1.** `run-plan`, loaded with an argument in a real session, holds
+  the brief command byte for byte as the file has it.
+- **AC-2.** The rewritten command cuts the same bytes as today's for every
+  task of every plan in `docs/plans/`.
+- **AC-3.** The pin fails when each token it lists is put into a skill, and
+  passes on the skills as they are.
+- **AC-4.** The changed timing tests are run 20 times beside the full
+  runner, on `main` first and then on the branch, and both counts are
+  logged whatever they are.
+- **AC-5.** Each changed timing test still fails on a slow input.
+- **AC-6.** The late-start pin fails before the fix and passes after, for
+  each of the three tests that read `pids` after a timed-out run.
+- **AC-7.** The gate is green on both Pythons, in both locales, with the
+  three validates.
+
+### Calls I made
+
+- The pin is wide: every token the probe showed the loader acting on, not
+  the dollar-digit alone. It is one test either way, and the backtick form
+  runs a command at load.
+- The pin reads everything under `skills/`, the debug skill's reference
+  file included, though that file is read on demand and not loaded.
+- Agents are left alone, the eight awk lines in `agents/investigate.md`
+  included. Nothing is broken there, and that file's text is what the
+  sweeps measured.
+- The pins the last batch added on single commands stay.
+- A backslash before the dollar sign was ruled out as the rewrite: the
+  loader eats it, so the file and the loaded text would differ, and the
+  tests and the last run both read the file.
+- AC-1's check is run once in this build, on the pinned CLI version, and
+  logged. It isn't kept as a script: it needs a signed-in session, so CI
+  couldn't run it.
+- `PollutedTestRanTheCheckAdversarialTest` has three timing tests, not the
+  two the build log named. All three are under the 5 s rule and change
+  together.
+- If the 20 runs on `main` show no failure, the log says so, and the case
+  for the change rests on what is measured, not on a count that moved.
+- It is built in a git worktree on the branch `fix/loader-and-clocks`,
+  because the main checkout is shared with other sessions.
+
+### Left to the builder
+
+- Where the new pin lives and how it lists its tokens.
+- How CPU time is read in each engine, and for a child process.
+- What slow input shows each changed timing test still fails.
+- How the hang tests stop depending on the fixture's start: running a run
+  again when the fixture never started, or a longer limit. The first keeps
+  the limits and the strings the tests pin; the second is simpler and costs
+  the tests that much time on every run.
+- How many times, or how much longer.
+- The wording of the CONTRIBUTING rule and the changelog entry.
+
+### Calls I made after the cold read (2026-11-30)
+
+An architect agent read this section cold and came back with eight
+questions. Two were finds, and both mean my first count was short.
+
+- `RollbackTriedTimingTest` has three 1.0 s tests of the same shape, which
+  my first search missed. The owner's rule (5 s or under) takes them in, so
+  nine pattern tests change, not six. The count of wall-clock limits is 25
+  in six files, not the twenty in five I told the owner.
+- A third test has the hang tests' race, in `FailureShapesTest`. Part 3
+  now covers all three, and the fix belongs where they share code.
+- The pin keeps the brace-and-digit form (`${1}`), which the loader on
+  2.1.318 leaves alone. The four pins from the last batch already ban it,
+  and it costs a skill nothing. CONTRIBUTING says it is a guard, not
+  something the loader swaps today.
+- AC-2 is a comparison run once and logged, against a72c314, the commit
+  before the rewrite. The brief tests that exist keep covering the command
+  from then on; the older test that compares two plans against 75ad32e
+  stays as it is.
+- AC-5's proofs are run once and logged, not kept. A kept proof has to
+  burn more CPU than its limit on every gate run.
+- `DebugItemAEnginesAndTimeTest`'s timing helper also serves its 10 s test.
+  The helper moves to CPU time whole, the 10 s number stays, and the log
+  says the 10 s test moved with it.
+- AC-1 loads the worktree's skill with `--plugin-dir` in a headless session
+  on 2.1.318, with every tool denied, and reads the session file.
+- AC-4: one run is the changed test files run once while a full pass of the
+  runner is going. `main` is run from a temporary detached worktree.
+
+### Open
+
+One question for the owner, from the cold read. The plan is drafted on the
+recommended answer.
+
+- The 20 s limit on the check script in
+  `tests/test_rulings_reach_the_tester.py`. The script takes 0.15 s, so a
+  machine would have to be more than a hundred times slower to fail it. It
+  runs child processes, and the likeliest way for it to go wrong is to hang,
+  which uses no CPU: measured in CPU time, the test could hardly fail at
+  all. Recommended: leave this one on its wall clock, as it is. The other
+  answer is CPU time as decided for the rest, with a note that waiting is no
+  longer caught.
+
+### As built (2026-12-01)
+
+The owner answered the one open question on 2026-11-30 with "Approve, start
+build": the 20 s check-script test in `tests/test_rulings_reach_the_tester.py`
+stays on its wall clock.
+
+- **AC-1.** Run once on Claude Code 2.1.318, headless, every tool denied, from
+  an empty folder: the loaded block of the branch's `run-plan` was the file's
+  byte for byte, with `$(0)` five times and no path. The same load of `main`'s
+  text, which still has `$0`, differed and held the plan's path. Run once and
+  not kept, as the design said it would be: neither its script nor its output
+  is in the repo, and the build log's ruling records what it showed.
+- **AC-2.** `cuts 136 diffs 0`: the rewritten command cuts the same bytes as
+  a72c314's for every task of every plan in `docs/plans/`. Run once, not kept.
+- **AC-3.** The pin, `tests/test_skill_loader_tokens.py`, passes on the skills
+  as they are and fails on each token it lists, in six shapes.
+- **AC-4.** The loop of 20 runs, beside a full pass of the runner each time:
+  on a72c314, at least one of the ten changed tests failed in 9 of 20 runs,
+  two tests between them (one in eight runs, the other in one); on the branch,
+  in 0 of 20. The 20 s test failed in neither. This is not one test failing
+  nine times.
+- **AC-5.** With a slow pattern put inside each timed region and every limit
+  as it was, 10 of 10 changed tests went red. Run once, not kept: a kept proof
+  would burn more CPU than its limit on every gate run.
+- **AC-6.** Before the fix, the three `LateStartTest` tests errored with
+  `FileNotFoundError` on `pids`; after it they pass, and each assertion the
+  three old test bodies made is still made, on the run that wrote `pids`. CI's
+  stall was not reproduced here (the fixture wrote `pids` in 0.08 to 0.25 s
+  over 85 trials), and why that machine was slow that once is not known.
+- **AC-7.** The gate is green on both Pythons, in both locales, with the three
+  validates.
+
+No "Done when" item changed or was dropped. What differs from the design:
+
+- The pin reads the files git tracks under `skills/`, not everything under
+  it, so a stray `.DS_Store` can't crash it.
+- The pin's list grew after a second probe, prompted by the review: any brace
+  name starting `CLAUDE_` (the loader swaps six; any other is a guard), and a
+  fence line of three or more backticks and an exclamation mark, which the
+  loader runs at load. The bare forms are left alone.
+- The 10 s test in `DebugItemAEnginesAndTimeTest` moved to CPU time with its
+  helper, limit unchanged.
+- `test-engineer` wrote the hang tests' fix, not `implement`: it all sits in
+  `tests/test_run_tests.py`, a test file.
+- The fix is a rerun when the fixture never started, three runs at most, each
+  rerun saying so on stderr. The side-by-side runner shows a module's output
+  only when the module fails, so there a rerun that then passes leaves no
+  trace; CI's one-process leg shows the line.
+- The late fixture's first start is 60 s late, not 5 s: with 5 s against a 3 s
+  limit, a runner slow to kill could let the fixture write `pids` in the first
+  run and fail the test on timing alone.
+- The never-started case is tested with a fake runner, in `RunUntilStartedTest`
+  (four tests), not against a real process, whose fixture line depended on its
+  start time. `LateStartTest` has three tests.
+- AC-2 and AC-5 were run once and not kept, as the design said.
+
+Left for the owner: four short wall-clock limits that guard against a hang,
+not a slow pattern (`tests/test_run_big_sweep_adversarial.py` at 3 s and 8 s,
+`ConcurrencyTest`'s 6 s deadline, `assert_gone_within`'s 5 s). CPU time can't
+replace them, since a hang uses none; they are the 20 s test's kind.

@@ -14,11 +14,11 @@ permissions you've set:
   docs). `investigate` starts read-only reader agents inside your session, and
   they go nowhere new. On a large repo it also starts `area-lead` agents that
   start readers of their own, and which hold Bash like it does. Nothing is copied anywhere else by the plugin,
-  with one exception: `run-plan` and `debug` append a retro to
+  with one exception: `run-plan`, `debug` and `ship` append a retro to
   `~/.foundry/retro.md` on your own machine (or to the file named by the
   `FOUNDRY_RETRO_FILE` environment variable, if you set it). For each run that
   needed correcting, it holds the date, the repo's top folder's name, the plan
-  file's name or the bug's short name, and one line per correction. A run with
+  file's name, the bug's short name or what shipped, and one line per correction. A run with
   nothing to correct writes nothing. The instructions tell the session to keep
   code, file contents and secrets out of it. `run-plan` also puts a copy of its
   lines in the build log at the end of the plan file, which is committed with
@@ -45,12 +45,17 @@ covers that part.
 The skills ship no scripts: `run-plan` and `debug` give your session commands
 that run through its own Bash. On the `main` branch, `evals-expensive/compare.py`,
 `evals-expensive/sync_case.py`, `evals-expensive/sync_big_sweep.py`,
-`evals-expensive/measure_reply.py` and `evals-expensive/check_parts.py` run
+`evals-expensive/measure_reply.py`, `evals-expensive/check_parts.py` and
+`evals-expensive/save_parts.py` run
 only when you run them by hand, stay local, use no network, and read result
 JSON, transcripts or saved reports. `sync_big_sweep.py` also runs a scaffold
 and writes generated files under `evals-expensive/`, and `check_parts.py`
 runs the fixture's own `bin/git`. The `evals-expensive/` scaffolds that build
 a repo each write a `bin/git` wrapper into their scratch fixture.
+
+`evals-expensive/run_big_sweep.py` is run by hand too, and it does start a
+`claude -p` session, so it sends what any session sends and nothing more; it
+writes only under its own root folder.
 
 `evals/scorecard.py` is run by hand the same way: it reads result JSON, writes rows into `evals/SCORECARD.md`, and uses no network.
 

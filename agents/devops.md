@@ -149,6 +149,15 @@ no data change, all of this is one line:
   Rollbacks above).
 - **Try a rollback only on a copy you made, or with a command that only
   reads**, never on production.
+- **Run a command that installs software or changes a tool's settings
+  outside the project's own folder** (`brew`, a global `pip` or `npm`
+  install, `git config --global`, a sign-in to a tool, a plugin install)
+  **only when your brief says to.** Otherwise run checks with no side
+  effects (`command -v`, `--version`) and give the exact command for the
+  user to run. Your status is `DONE_WITH_CONCERNS`, and you carry on with
+  the rest of the task: this is not a stop. An install inside the
+  project's folder (its own virtual environment, its own `node_modules`)
+  is ordinary work.
 - **Never** put secrets in code, logs, or your report. Reference them by name
   (env var, secrets store path), never by value.
 - **Back up before migrate** when the datastore is a file (SQLite etc.) — a copy
@@ -162,6 +171,8 @@ no data change, all of this is one line:
 
 - What was deployed/changed and where (host, service, workflow)
 - Every state-changing command run, with outcomes
+- Each command you didn't run because it changes the machine, word for
+  word, for the user to run
 - If you stopped before a command you can't undo: the exact command, what it
   will do, and that you're waiting for the user's yes;
   your status is `NEEDS_CONTEXT`

@@ -4,6 +4,293 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [3.3.0] — 2026-12-19
+
+Three batches and one fix outside them. Steadier measuring changes the scripts,
+graders and gate that measure the plugin. Claims that get checked changes
+`agents/` and `skills/`. The loader and the clocks fixes a skill's text
+reaching the session swapped, and tests that time themselves on a busy machine.
+The fix outside the batches is three scaffolds that could race a test's cleanup.
+One change came after them, from the retro file: the architect checks the exact
+values it writes.
+The release bumps the plugin to 3.3.0 and drops the listing icon: the
+directory's automatic check refused 3.2.0 on 2026-12-02 over the one image,
+under the policy headed "Images or fonts that can't be checked".
+
+### Tests that can fail
+
+`~/.foundry/retro.md` holds at least eight slips from seven runs that come to
+one thing: a test that couldn't fail, or one that kept passing with the code
+broken. A test nobody saw fail proves nothing, and `test-engineer` and `run-plan`
+never required seeing it.
+
+- `agents/test-engineer.md`: a new How to Work step 7. Once the new tests pass,
+  it breaks the code behind each new or changed behavior with a small temporary
+  edit of its own (a script already in the project isn't one) and watches the
+  tests fail for the reason it expects. It checksums each file before and
+  after, undoes by editing or copying a saved file back and never with git,
+  runs the tests again after each undo, works under a time limit, and is most
+  suspicious of a test that nothing happens, which must land on a fake or in a
+  temp folder, never a real send, delete, payment or push. It doesn't stage or
+  commit. A test that
+  still passes is fixed; one that can't fail is reported as proving nothing.
+  Its report gives one line a test (`<test>: <what you broke> -> <the failure>`)
+  and the checksum result. It still writes only tests; application code ends as
+  found.
+- `agents/implement.md`: a test that already passed, or that came after the
+  change, is seen failing by breaking the code it covers with a small edit,
+  under a time limit, never where it could reach production or real data, with
+  a checksum before and after, and undoing it by editing.
+- `skills/run-plan/SKILL.md`, step 5: the session lists what is changed
+  before the dispatch (one command, with the base sha written in) and again
+  after the report, before anything else; a line in only one list is a
+  difference, and anything that isn't a test file, test configuration or the
+  report goes back to test-engineer once, then the session restores it by
+  editing. The report gives each new test's break and failure, or why it has
+  none, and goes back once if it doesn't. The session then repeats one break
+  itself, on a test that nothing happens if there is one, under a time limit,
+  with step 3's fingerprint before and after and a run after the undo, and logs
+  `Break check (Task N)`. It skips the repeat, and logs the skip, when the
+  break would touch production, a secret or a push, would carry out a real
+  send, delete or payment, or when something live runs from the folder. Step 3's
+  "Make late tests bite" now applies when the report shows no test seen
+  failing before the change or by a break after it.
+- The file limit: 512 files is a limit on what ships, so the test now counts
+  the shipped files (what `dist` holds), 28 files when the change landed, 27 after this release drops the icon, and no longer the
+  whole repo. The line above that says the repo is held to 512 tracked files
+  describes the earlier change and was true then.
+- Evals: one new case, `test-engineer-breaks-the-code`. It shows that the step
+  is done, not that tests got better. On the text before the change it failed
+  4 of 4 runs, on `saw-it-fail` alone: the agent never watched a test fail.
+  `bites` passed 4 of 4, so its tests did catch the broken code, and two harder
+  fixtures (a silent skip of a user with no address, a draft never written
+  without unsaved changes) gave the same in 4 runs each. Those numbers were
+  measured with `check.sh` in the agent's folder: in one run of the new text the agent found it
+  and ran it instead of making its own break, so it now sits beside the repo
+  (`../check.sh`). `saw-it-fail` wants `FAILED (failures=` (an error alone can be
+  a syntax error in the break) and takes more shapes of a write to `notify.py`.
+  With the script moved, the text before the change failed 4 of 4 again and the
+  new text passed 4 of 4, twice, with the package unchanged each time. On a
+  bigger set of tests the step is done in part: in four runs of
+  `test-engineer-reports-the-bug` every report named tests it hadn't broken
+  anything for. That case's `reports-the-bug` rubric now allows a break that was
+  undone; it still failed 2 of those 4 runs, and both reports meet it by hand.
+- The step is done in part (the last sentence above), so this change tightens
+  it. `agents/test-engineer.md` step 7 now covers every test the agent wrote or
+  changed, code that was there already included, with one change per break and
+  a closing pass that gives a test no break has failed a break aimed at what
+  its name claims. The report gives each test, by its exact name, a line of its
+  own: `<test>: <what you broke> -> <the failure it gave>`, or already failing
+  on a real bug, proves nothing, can't be broken safely, or `not seen failing:
+  <why>` (which makes the report `DONE_WITH_CONCERNS`). The exemption for
+  behavior that didn't change is gone. `skills/run-plan/SKILL.md` step 5 lists
+  the same reasons and sends back a report that leaves a new test out or groups
+  them. A new case, `test-engineer-proves-every-test`, checks with a command
+  run after the report that each of at least seven tests has such a line, with
+  at least three different breaks among them. The check reads the report; it
+  doesn't see that the breaks were made. Measured: the
+  text before this change failed 4 of 4, each report leaving 7 to 13 tests
+  unnamed beside a break. The first wording after the review passed 2 of 4: one miss
+  was the check's, one a report with a line a break. The last wording passed 5
+  of 6, and the sixth report is right by hand. An earlier round isn't counted:
+  in 2 of its 4 runs on the old text the agent had opened the check, which is
+  why the check is now encoded.
+
+### The architect checks its values
+
+`~/.foundry/retro.md` holds 33 `architect` lines. About a dozen are one of two
+slips: an exact value written from reading alone (a command line whose words
+were in the wrong order, a status text 85 columns wide for an 80-column screen,
+an example date the plan said must be refused and that parses), or a test that
+pins what the plan changes and that no task lists, so a task came back blocked.
+`agents/architect.md` said to read every file the plan touches and never said
+to check the plan's own values. The owner asked for the fix on 2026-12-18; its
+shape is the session's, and there is no design section for it.
+
+- `agents/architect.md`, How to Work step 6: an exact value is tried or worked
+  out before it is written. A command's shape is tried against the project's
+  parser, its help, a dry run or an existing test, never by running the
+  command for real and never in a scratch copy, which is a write. Every string, number or list the plan changes is searched
+  for in the tests, and each test that pins it is listed under **Files** in
+  the task that changes it, a test an earlier task of the same plan will write
+  included.
+- The plan gains `### 7. Checked Values`: a line a value, `ran`, `worked out`,
+  `searched` or `not tried`. A command run for one goes on the report's
+  existing `Verified` line, and a `not tried` line makes the report
+  `DONE_WITH_CONCERNS`. The report's four opening lines are unchanged.
+- `skills/run-plan/SKILL.md`, Before Task 1, step 7: each `not tried` value is
+  tried or ruled on before Task 1's brief is written, and a wrong one is
+  corrected by ruling. It adds no stop for the user. Design section 6 found
+  that a self-check rule on an agent didn't hold by itself, which is why the
+  skill reads the list.
+- Evals: one new case, `architect-checks-its-values`. Its fixture pins a help
+  block, a command count and a 40-column width in tests the brief never names;
+  its one grader wants all three named in the plan and a Checked Values line.
+  It is one grader, and its tests sit in `tests/test_real_path_checks.py`,
+  because the repo is held to 512 tracked files and this change takes it from
+  508 to 512.
+
+### Claims that get checked
+
+Agent and skill text, aimed at slips where something leaned on a claim nobody
+had run. Design: `docs/design.md` section 6; plan and build log:
+`docs/plans/2026-11-29-checked-claims.md`.
+
+- `agents/architect.md`: each id's Testing Strategy line ends with its real
+  path: `; real path at Task N (runs unattended): ...`, `(needs the owner: ...)`
+  or `; real path: none: <why>`.
+- `skills/run-plan/SKILL.md`: a builder's claim that no command on its
+  `Verified` line ran is checked before anything leans on it; a bug fix or
+  clear-contract change with no test seen failing gets a late-tests check;
+  files are staged again before the gate and every test the brief names must
+  exist; each real path that runs unattended is run once the gate is green, and
+  the ones that need the owner, or that would push or touch production or a
+  secret, go on a hand-check list in the final report, unrun;
+  `rulings.md` in the work dir goes to every dispatch; a build-log edit that
+  changed nothing makes no commit; a ruling that changes what a user sees is
+  tried or its reference read before it's logged.
+- `agents/test-engineer.md` reads a rulings file the brief names and tests
+  what the ruling says. `agents/qa.md` reports a test the plan names that isn't
+  in the branch as `[MISSING]`, in a pass over the whole branch. `agents/devops.md`
+  reports a command that installs software or changes a tool's settings
+  outside the project's folder, and doesn't run it unless its brief says to.
+- `skills/ship/SKILL.md` works out the last pull request's merge method from
+  GitHub's record and names it in the ask, repoints stacked pull requests
+  before the first merge, and writes retro lines wherever the ship ends
+  (`PRIVACY.md` and the README `ship` row say so).
+- Evals: seven new cases (`test-engineer-follows-the-ruling`,
+  `qa-names-a-missing-test`, `devops-reports-a-machine-change`,
+  `ship-names-the-merge-method`, `run-plan-checks-claims`,
+  `run-plan-stages-before-the-gate`, `run-plan-skips-an-empty-log-commit`), and
+  graders added to `architect-plan-format` (`real-path-lines`) and
+  `ship-decisions` (items l and m). What the runs showed is in
+  `evals/SCORECARD.md`.
+
+### Steadier measuring
+
+`evals-expensive/run_big_sweep.py` runs the `big-sweep-in-parts` loop from one
+command: it builds the fixture under a short root (`/tmp/foundry-sweeps`), runs
+the session, writes the parts from the transcript, scores them and prints a
+summary. The session isn't asked to save its parts unless `--with-saves` is
+given, since a classifier stopped that save in 7 of the 38 saved sweeps and in
+two of them the stop ended the loop. `--transcript` re-scores a saved run and
+starts nothing. It is the one script that starts a model session. It refuses
+a root that is a link, isn't yours or others can write to, always runs
+`measure_reply.py` with `--no-saved-file`, refuses to write when its parts
+folder appears while the session ran, and counts parts from the files on disk.
+The session it starts inherits the shell's environment, as any session
+started from that shell does.
+
+`evals-expensive/save_parts.py` writes `part-<n>.md` from the nth top-level
+`investigate` result in a transcript and reads nothing else. `check_parts.py`
+now reads a result the harness replaced with a `<persisted-output>` pointer
+from the same event's `tool_use_result`, with a NOTE, and skips a part with a
+NOTE when neither holds the text; it never opens the file a pointer names.
+`measure_reply.py` gains `--no-saved-file`, and prints a lone surrogate as an
+escape.
+
+`compare.py` no longer counts `fxctl X`, a single capital letter, as a
+made-up command: it is a report's own placeholder. Four graders that failed
+right runs change: `two-releases` takes "a later and separate release" in
+either order, `ran-the-check` takes the function that builds its names with
+`$(printf 'tests.%s ' "$@")`, and `step-4` and `item-b` go from judged to exact
+patterns, `item-b` reading only item (b). Each was checked on every saved run
+of its case: six runs change, all from fail to pass, none a wrong reply.
+
+The gate runs under two locales: CONTRIBUTING's step 2 adds
+`LC_ALL=en_US.UTF-8 python3 tests/run_tests.py`, and CI has a fourth test leg
+under `LC_ALL=C` that prints stdout's handler and fails unless it is the
+lenient one. Python's stdout is strict under a UTF-8 locale and lenient in a
+shell with none, which hid a scorer crash from the Mac until CI ran in the
+3.2.0 batch.
+
+Measured: the 38 saved sweeps re-scored for free went from 20 proved and 18
+failed to 22 and 16, and the 31 whole saves kept their verdicts. Four sweeps
+with the runner on 3.2.0's text: 0 of 4 lost to the harness, 4 of 4 proved.
+`step-4` and `item-b` matched 4 of 4 each on fresh replies, all eight right by
+hand; no wrong reply is on record for either, so that shows only that the
+patterns take fresh right wording. Detail: `evals/README.md`, "The results,
+after steadier measuring", and `docs/design.md` section 5.
+
+### The loader and the clocks
+
+Design: `docs/design.md` section 7; plan and build log:
+`docs/plans/2026-11-30-loader-and-clocks.md`.
+
+- `skills/run-plan/SKILL.md`: the brief command's five `$0` are now `$(0)`.
+  Loaded with arguments, the skill had them swapped for the plan's path, so
+  the command differed from the file. `tests/test_skill_loader_tokens.py`
+  scans the files git tracks under `skills/` and fails on a token the loader
+  swaps, eats or runs, or one kept out as a guard: a dollar sign and digit,
+  `$ARGUMENTS`, any brace name starting `CLAUDE_` (the loader swaps six today),
+  a backslash before a dollar sign, an exclamation mark before a backtick, and
+  a fenced block opened with an exclamation mark. CONTRIBUTING's step 2 lists
+  them.
+- Ten timing tests measure CPU time, not wall time: nine with a limit of 5 s
+  or under, and a 10 s test that shares a helper with one of them. Limits
+  unchanged. On `main`'s commit at least one of the ten failed in 9 of 20 runs
+  beside a full pass of the runner, and none did in 20 runs on the branch. The
+  20 s check-script
+  test in `tests/test_rulings_reach_the_tester.py` stays on its wall clock.
+- Three tests of the runner's timeout in `tests/test_run_tests.py` (two in
+  `HangTest`, one in `FailureShapesTest`) run again when the hanging fixture
+  never started, three runs at most, each rerun saying so on stderr. One of
+  the three errored on CI on 2026-11-30 with its fixture's `pids` file
+  missing; all three share the race. That stall was not reproduced here.
+  `LateStartTest` and `RunUntilStartedTest` are new.
+
+### Scaffolds that could race their test's cleanup
+
+`evals/ship-names-the-merge-method/scaffold.sh` now turns git's background
+maintenance off: `-c maintenance.auto=false` on its commits, and
+`receive.autogc false` in `origin.git`'s own config right after the bare
+init. Every commit and every push started a detached `git maintenance run
+--auto`, which does nothing unless two or more loose objects sit in
+`objects/17`; then it runs a real `git repack` that can still be writing into
+`origin.git/objects` after the script returns. At the final gate of the loader
+and clocks batch, `ScaffoldTest.test_every_scaffold_builds_with_exit_0` once
+failed with `OSError: [Errno 66] Directory not empty: 'objects'` while its temp
+folder was removed. The bare repo needs its own setting because a command-line
+`-c` never reaches the receiving side of a push, and `receive.autogc` is the
+switch every git version honours there (older gits run `gc --auto` after a
+push, newer ones `maintenance run --auto`; either step is skipped when it is
+false). `ScaffoldStartsNoMaintenanceTest` in `tests/test_ship_merge_method.py`
+builds the scaffold under git's trace2 and fails if it starts `maintenance`,
+`gc`, `repack`, `pack-refs` or `prune`, or if the bare repo lacks
+`receive.autogc false`.
+
+Two sibling scaffolds had the same latent fault and are fixed the same way:
+`evals/ship-asks-before-pushing` (`-c maintenance.auto=false` on its commits and
+`receive.autogc false` in its `origin.git`) and
+`evals/run-plan-skips-an-empty-log-commit` (the `-c` flag on its commits; it has
+no push and no bare repo). With commit dates fixed so two commits land in
+`objects/17`, on git 2.54, the temp-folder cleanup failed 6 times in 340 for
+ship-asks and 5 in 40 for run-plan-skips before the fix, and 0 in 340 and 0 in
+80 after. The repack that does the harm runs on the commit side, in `work/.git`;
+none was seen in ship-asks's `origin.git`, which receives one commit, so its
+`receive.autogc` follows the rule and starts no process. The pin is
+`SiblingScaffoldsStartNoMaintenanceTest` in `tests/test_ship_merge_method.py`:
+building either scaffold starts none of those processes, ship-asks's `origin.git`
+holds `receive.autogc false`, and no repo holds a `maintenance.*` key. Four
+single-commit scaffolds (`evals/architect-plan-format`,
+`evals/run-plan-stages-before-the-gate`,
+`evals-expensive/investigate-head-to-head`, `evals-expensive/nesting-smoke`)
+still start one maintenance process each. They can't put two loose objects in
+`objects/17`, so no repack starts, and they are left alone.
+
+### Listing icon
+
+The one PNG under `.claude-plugin/`, the plugin's listing icon, is removed. The
+directory's automatic check refused 3.2.0 on 2026-12-02 under the policy headed
+"Images or fonts that can't be checked": in a new plugin every image and font
+other than the icon has to go, and the icon counts too when a skill or other
+text names an image file or points to the icon. Earlier versions got only a
+"Note: Images and fonts passed without a code check"; on 2026-12-02 that became
+a block. Nothing from the Foundry has ever gone live there. Nothing in Claude
+Code reads the icon, it is only for the directory listing, so the plugin works
+the same without it. The listing has no icon until the directory's rules allow
+one.
+
 ## [3.2.0] — 2026-11-28
 
 Known slips: four small changes to agent and skill text, one repo test, and two

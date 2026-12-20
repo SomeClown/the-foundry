@@ -48,11 +48,21 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    expected to show, marked as not this task's to fix. The brief starts at
    the task's heading, so this file is the only place a builder sees the
    gate. Every dispatch points at it.
+   Make `<work dir>/rulings.md` beside it. Each ruling you write to the build
+   log's Decisions goes into this file in the same words, at the same time.
+   Every dispatch points at it too, with this line: "Where the brief and a
+   ruling disagree, the ruling wins."
 7. **Check task sizes once.** Every task should be one implement or frontend
    dispatch that leaves the gate green. Split a task that isn't; merge a run
    of tiny same-shape tasks (section 3). Record either as a ruling.
    A split task's ruling says which ids each part covers; a merged one
    covers all of theirs.
+   Then read the plan's Checked Values. Each `not tried` value is tried now,
+   where that needs no network, no secret and nothing outside the branch, or
+   ruled on, before Task 1's brief is written. A value that turns out wrong
+   is corrected by ruling.
+   A plan with no such list came from an older architect: say so in the build
+   log and go on.
 8. **Start or resume the build log** (section 6).
 
 ## 2. The loop, per task
@@ -85,16 +95,16 @@ case "$OUT" in '') echo "OUT is not set" >&2; exit 2 ;; esac
 [ -r "$PLAN" ] || { echo "can't read the plan: $PLAN" >&2; exit 2; }
 mkdir -p "$OUT"; B="$OUT/task-$N-brief.md"
 LC_ALL=C awk -v n="$N" '
-  { match($0, /^ */); i = RLENGTH; s = substr($0, i + 1) }
+  { match($(0), /^ */); i = RLENGTH; s = substr($(0), i + 1) }
   i <= 3 && match(s, /^(`+|~+)/) {
     c = substr(s, 1, 1); k = RLENGTH; r = substr(s, k + 1)
     if (!f) { if (k >= 3 && !(c == "`" && index(r, "`"))) { f = 1; fc = c; fk = k } }
     else if (c == fc && k >= fk && r ~ /^[ \t]*$/) f = 0
   }
   !f && /^#+[ \t]/ {
-    match($0, /^#+/); h = RLENGTH
-    if ($0 ~ ("^#+[ \t]+Task[ \t]+" n "([^0-9]|$)")) { p = 1; ph = h; print; next }
-    if (p && ($0 ~ /^#+[ \t]+Task[ \t]+[0-9]/ || h <= ph)) p = 0
+    match($(0), /^#+/); h = RLENGTH
+    if ($(0) ~ ("^#+[ \t]+Task[ \t]+" n "([^0-9]|$)")) { p = 1; ph = h; print; next }
+    if (p && ($(0) ~ /^#+[ \t]+Task[ \t]+[0-9]/ || h <= ph)) p = 0
   }
   p
 ' "$PLAN" >| "$B" || { rm -f "$B"; echo "could not read $PLAN" >&2; exit 1; }
@@ -122,6 +132,8 @@ dispatch, where they'll drift.
 - the brief path: "Read this first. It's your requirements; use its exact
   values verbatim."
 - the rules file path
+- the rulings file path: "Where the brief and a ruling disagree, the ruling
+  wins."
 - plan sections the brief cites, by heading ("also read §3.6 of the plan"),
   so the agent reads those and not the whole plan
 - interfaces from earlier tasks the brief can't know about: names,
@@ -145,6 +157,59 @@ Handle the status:
 - **BLOCKED**: something has to change before a retry: more context, a
   smaller task, a stronger model (`model: "opus"`), or a ruling on a plan
   defect. Never re-send the same dispatch unchanged.
+
+**Check the claims before anything leans on them.** Read the report's
+`Verified` line against what the report says the code does. A behaviour it
+states (returns, refuses, prints, writes, exits with) that no command on the
+`Verified` line ran, or that the line marks as by reading, gets the quickest
+check that could prove it wrong, run by you: a command, a one-off call, or the
+test that covers it. A behaviour a listed command already ran gets no check.
+Names taken from the report go into your commands in single quotes. A claim
+check of your own that would touch production, a secret or a push isn't run:
+it goes on the hand-check list for the final report. Each hand check is a line
+under Decisions: `- Hand check (Task N): <what to do, and why it wasn't run>`.
+A task whose own brief needs one of those is still handled as section 5 says.
+Log each check under Decisions:
+
+```
+- Claim (Task N): <behaviour>. Checked: <command> (exit <n>); held | didn't hold.
+```
+
+A claim that didn't hold goes to step 6 as a failing check, and that is a fix
+round.
+
+**Make late tests bite.** This applies to a bug fix, or a change with a clear
+contract (the list in `implement`'s test-first rule: a function's inputs and
+outputs, an endpoint's responses, a parser's accepted formats), whose report
+shows no test seen failing before the change or by a break after it. First record a fingerprint of
+the tree. It covers the tracked diff and the contents of untracked files,
+prints one value, and leaves what's staged and the working tree as they are.
+Run it from the repo's top folder, since from a subfolder it misses a new
+untracked file elsewhere:
+
+```
+{ git diff HEAD --binary --no-ext-diff; git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do printf '%s\n' "$f"; git hash-object -- "$f"; done; } | git hash-object --stdin
+```
+
+Then resume the builder. It takes its change out by editing (not git), runs
+each new test and quotes the failure, puts the change back, and runs them
+again. Run the fingerprint again: it must match. If it doesn't, resume the
+builder once more to restore the tree. If it still doesn't match, the log line
+then reads `tree restored: no`, and the mismatch goes to step 6 as a failing
+check, which is a fix round. A test that didn't fail is replaced by
+the builder in the same exchange. If it still doesn't bite, log a ruling and
+tell test-engineer to cover that behaviour. Nothing else here is a fix round. Log
+it under Decisions:
+
+```
+- Late tests (Task N): <k> of <m> failed with the change out; tree restored: yes|no.
+```
+
+Once a task's tests were found late (the check above ran), every builder
+dispatch after that in the run (step 3, and a fresh round-3 builder in step 6)
+carries this sentence verbatim: "Write each test first and run it
+before you change the code: your report quotes the failing run, or says why
+this change has no clear contract."
 
 ### Step 4: Package the diff, and spec-check when it earns its cost
 
@@ -176,8 +241,8 @@ git add -A
 For a task that later tasks build on, or one with exact contracts (a schema, a
 public API, a message format), dispatch `the-foundry:qa` in **spec-check
 mode** with the brief, the design section the plan implements (the brief
-can't carry a requirement the plan dropped), the builder's report, and the
-package. A small task's
+can't carry a requirement the plan dropped), the builder's report, the
+package, and the rulings file path. A small task's
 spec check can run on `model: "sonnet"`. Gaps go back to the
 builder (step 6) before the adversarial round. For other tasks, the spec
 check happens in the final qa review of the whole branch.
@@ -186,27 +251,71 @@ so it judges each id met or not and leaves tests to the final pass.
 
 ### Step 5: Adversarial round
 
+**Check what the round touched.** The round may add or change test files only.
+From the repo's top folder, before the dispatch, run this with the sha noted at
+step 1 written in as a literal (`abc1234` here) and keep the output as the
+"before" list:
+
+```
+{ git diff --name-only --no-renames -z abc1234; git ls-files -z --others --exclude-standard; } | while IFS= read -r -d '' f; do printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo gone)"; done
+```
+
 Dispatch `the-foundry:test-engineer` with the brief, the builder's report, the
 diff package, the rules file, and the plan's Testing Strategy section by
-heading (the brief holds only the task's own section). Its job is to break this task's behavior,
+heading (the brief holds only the task's own section). Give it the rulings
+file path too: "Where the brief and a ruling disagree, the ruling wins." Tell
+it not to stage or commit. Its job is to break this task's behavior,
 not to admire it: the brief's edge cases, error paths, boundary values, and
-every exact value the brief specifies. It writes tests only, reports failing
+every exact value the brief specifies. It writes tests only and leaves application code as it found it, reports failing
 tests as bugs with the test name and what the code did, writes its report to
 `<work dir>/task-N-tests.md`, and replies with a short status.
+Its report gives each new test's break and its failure, or why it has none:
+already failing on a real bug, proves nothing, can't be broken safely, not seen
+failing: <why>. A break is its own edit: running a script or check that was
+already there isn't one. A report that leaves a new test out, or groups them,
+is missing these and goes back once; after that, log a ruling and go on.
+`not seen failing` is a reason, not a missing one: you decide, as a ruling,
+whether the behavior needs a better test.
 When the brief has a **Covers** line, its report has a line per id.
 Before step 7, check that each id has a test or a reason it has none: an
 id with neither goes back to test-engineer, and a reason you accept is a
 ruling in the build log.
+
+After the report, before anything else, run the command again and compare it
+with the "before" list. A line in only one of the two lists is a difference.
+Anything that differs and isn't a test file, test configuration or the report
+goes back to test-engineer once to put back before the gate; if it can't
+restore it, you do, by editing, from the diff package. Files git ignores aren't
+seen. A second test round takes its own "before" list.
 
 A failing test is either a bug in the code or a test that misread the brief.
 You decide which, against the brief, and record each call as a ruling in the
 build log, not just in the work directory. Misread tests go back to
 test-engineer; real bugs go to step 6.
 
+**Repeat one break yourself.** Once the comparison is clean, pick a test that
+nothing happens if there is one, otherwise the one the task leans on most. Run
+it once, so cache files it makes don't show as a change, then take step 3's
+fingerprint. Make the same break by editing, run that test under a time limit,
+see it fail, undo it by editing, run it again and see it pass. Take the
+fingerprint again: it must match, and if it doesn't, put the tree right before
+anything else. Log it under Decisions:
+
+```
+- Break check (Task N): <test>, <what was broken>; failed | still passed; tree restored: yes|no.
+```
+
+A test that still passes goes back to test-engineer once; after that, log a
+ruling and go on. That isn't a fix round. Skip the repeat, and log the skip
+under Decisions, when the break would touch production, a secret or a push,
+would carry out a real send, delete or payment, or when something live runs
+from this folder.
+
 ### Step 6: Fix rounds (cap: three)
 
 - **Rounds 1 and 2:** resume the original builder (SendMessage to its id)
-  with the failing tests or spec gaps, verbatim, and the tests to re-run.
+  with the failing tests or spec gaps, verbatim, the tests to re-run, and the
+  rulings file path, which has grown since the last dispatch.
 - **Round 3:** dispatch a fresh builder on `model: "opus"`, with everything
   step 3 lists, plus the open failures and this framing: "Two earlier rounds
   didn't fix this; read the report for what was tried." Its report contract
@@ -226,6 +335,13 @@ is worth it.
 
 ### Step 7: Run the gate
 
+**Before the gate, stage again.** Run `git status --short`, then stage new
+files exactly as step 4 says (when the rules say something is never committed,
+stage the rest by name), so a test file written in step 5 is tracked when the
+gate runs. Then check that every test the brief names exists. One that's
+missing goes back to whoever was to write it, before the gate runs. That isn't
+a fix round.
+
 Run it yourself and read the **real exit code**:
 
 ```
@@ -241,16 +357,48 @@ re-run the gate, and note it in the log line. Long gates can run
 in the background; don't start the next task's builder until this one's gate
 is green.
 
+**Run the task's real paths once the gate is green.** The architect's Testing
+Strategy gives an id's line one of these endings: `; real path at Task N (runs
+unattended): <command or steps>`, `; real path at Task N (needs the owner: <the
+secret, sign-in or device>): <steps>`, or `; real path: none: <why>`. For each
+line whose real path is at this task and runs unattended, run it yourself and
+read its exit code. A failure goes to step 6 like a failing test, and then the
+gate and this check run again. A real path that needs the owner goes on the hand-check list
+(step 3) with its id, and the run goes on. A line marked `(runs unattended)`
+whose steps would push, touch production or need a secret isn't run, whatever
+its ending says: it goes on the hand-check list like one that needs the owner,
+and the run goes on. A real-path check of your own that would touch
+production, a secret or a push goes on that list too, unrun; section 5 is
+unchanged by all of this. A plan with no
+real-path endings is logged once, before Task 1:
+
+```
+- No real-path checks: the plan names none.
+```
+
+It runs without them.
+
 ### Step 8: Commit and log
 
 Check `git status` for anything the task shouldn't have touched. Replace the
-task's progress line with its `complete` line (section 6), stage the task's
-files and the plan, and commit them together with a subject that starts
-`Task N:`. When the brief has a **Covers** line, the `complete` line ends
-with its ids (`; AC-1, AC-3`).
+task's progress line with its `complete` line (section 6), in the order the
+check below gives. Then stage the task's files and the plan, and commit them
+together with a subject that starts `Task N:`. When the brief has a **Covers** line, the `complete` line ends
+with its ids (`; AC-1, AC-3`). When step 7 ran a real path, the line gains
+`; real path AC-n: exit <n>` for each, after the ids.
 The log line names the base, not the new commit (a commit can't
 contain its own SHA); the subject is how to find the commit later. Local
 commits only: pushing waits for the user.
+
+**Check that a build-log edit changed something.** This holds for every
+commit that carries the build log: a task's, a fix batch's, the docs commit.
+Stage the plan file first (`git add -- <plan file>`), make the edit, and
+before staging anything else run `git diff --quiet -- <plan file>`. Exit 0
+means the edit changed nothing, because the line was already there: say so
+in your one-line narration. Don't make a commit for that edit alone. Anything
+else already staged in the plan file (an earlier ruling) is a real change, and
+is committed as usual. Exit 1 means the edit landed. If the line isn't there and the
+exit is 0 anyway, the edit missed: redo it.
 
 ## 3. Shape rules
 
@@ -262,6 +410,9 @@ commits only: pushing waits for the user.
 - **Batch small same-shape work.** Five tasks that each add one config key, or
   one rename across eight files, go to one builder as one dispatch, with one
   adversarial round and one gate.
+- **No branch switch beside a builder.** Never switch branches in the
+  response that starts a builder. Switch, check `git branch --show-current`,
+  then dispatch in a later response.
 - **Hand over files, not text.** Briefs, reports, diffs, and rules travel as
   paths. Everything pasted into a prompt, or printed back by an agent, stays in
   your context for the rest of the run. Read a report only as far as you need
@@ -287,8 +438,10 @@ an empty `MB` would package the wrong diff without an error. The first line
 stops with a message when there's no merge-base.
 
 Then dispatch `the-foundry:qa` with the
-package, the design section, the plan, and the build log's parked items to
-triage. qa runs in spec-check mode first (does the branch build what the
+package, the design section, the plan, the rulings file path, and the build
+log's parked items to triage. Tell qa to find every test the plan names (in
+its Verify lines and its Testing Strategy) and to report one that doesn't
+exist as `[MISSING]`. qa runs in spec-check mode first (does the branch build what the
 design describes?), then its usual review.
 When the design or the plan lists ids, its spec section has a line for
 every one.
@@ -427,8 +580,8 @@ folder: a fix goes through the user and the repo's own review.
 
 ### Docs
 
-Dispatch `the-foundry:docs` with the design section, the plan, and the build
-log. It updates the project's CLAUDE.md, README, and runbooks, and adds an
+Dispatch `the-foundry:docs` with the design section, the plan, the build
+log, and the rulings file path. It updates the project's CLAUDE.md, README, and runbooks, and adds an
 `### As built (YYYY-MM-DD)` subsection to the design section recording what
 changed during the build, drawn from the build log's decisions.
 It names by id any **Done when** item that changed or was dropped.
@@ -450,14 +603,20 @@ One message:
   costs if it's wrong, so the user can check them
 - parked findings and declined qa findings, with reasons
 - the retro's line count, and any repeat it found, quoted
+- the hand checks: each real path that needs the owner and each check that
+  wasn't run, with its id where it has one and what to do. A plan with none
+  says "the plan named no real-path checks"
 - questions only the user can answer, numbered, with options and a
-  recommendation
+  recommendation; each ruling that changes what a user sees is one of them,
+  with its `Tried:` or `Read:` ending
 - the next step (push, PR, release) as a question. Shipping waits for their
   yes, and then the `ship` skill takes it from there.
 
 Every number and every cause in this message comes from a command's output or a
 file you read in this session, the way "Fix batches" asks it of qa's findings.
-Mark anything else "not checked".
+Mark anything else "not checked". The same goes for a number in a build-log
+line. A total is counted from its rows in this session, not copied from a line
+that already states one.
 
 ## 5. When to stop and ask
 
@@ -527,6 +686,15 @@ Work dir: <path>
 - ...
 ```
 
+**A ruling that changes what a user sees** (output text, accepted input such
+as a grammar or a flag, a default, an error message, an exit code) is tried
+before it's logged: run the case by hand, or read the reference the design
+names. Its line ends `Tried: <command and what it showed>` or
+`Read: <reference>`. It goes into the final report's questions as well as
+Decisions. Trying and logging such a ruling doesn't stop the run. A ruling that
+changes or drops an item of the design's **Done when** list still stops it, as
+section 5 says.
+
 **Resuming.** After compaction, a restart, or a new session: read the build
 log and `git log`, and trust them over your memory. A task with a `complete`
 line is done; don't redo it (its commit is the one whose subject starts
@@ -557,7 +725,8 @@ Then:
   dispatch. Check them against the brief, then either carry on from step 4 or
   discard them with the user's okay.
 - **The work directory is gone** (a reboot, a cleaned git directory): make it
-  again, rebuild the brief and rules from the plan, and tell the next builder
+  again, rebuild the brief and rules from the plan and `rulings.md` from the
+  build log's rulings, and tell the next builder
   that the earlier report is lost and the working-tree diff is the record of
   what was tried. The builder's agent id is gone too, so the next round is a
   fresh dispatch.
@@ -577,3 +746,4 @@ Then:
 | "That qa finding is wrong; I'll skip it" | Decline it in the build log, with the reason. |
 | "qa said so, so I'll brief the fix" | Look at its `Verified:` line. Only read? Check it first, whatever the check takes. |
 | "I'll push so CI can check it" | Pushing waits for the user. |
+| "The report says it refuses that input" | Run it before the test round, unless a command on its `Verified` line did. |

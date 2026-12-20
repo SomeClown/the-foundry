@@ -31,20 +31,27 @@ per-project agent overrides — that's what `.claude/agents/` shadowing is for.
    prompt by staring at it. Then run the gate:
    ```bash
    python3 tests/run_tests.py
+   LC_ALL=en_US.UTF-8 python3 tests/run_tests.py
    claude plugin validate --strict .
    claude plugin validate --strict .claude-plugin/plugin.json
    claude plugin validate --profile directory .
    ```
-   `tests/run_tests.py` runs each test file as its own process, the smaller of 8 and your core count at a time (`-j N` sets it, `--timeout S` the limit per file, 900 by default), and ends with the summary `unittest` prints. `python3 -m unittest discover -s tests -q` still runs the same tests in one process, which also catches a test that leaves state behind for another file. GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and every pull request: the tests on macOS on `/usr/bin/python3` and a current Python, side by side and once in one process, and the three validates. It holds no secrets and writes nothing back.
+   The second run is the locale CI's runners have: Python's stdout is strict under a UTF-8 locale and lenient in a shell with none, so a script that prints text it can't encode fails in one and not the other. CI runs one leg under `LC_ALL=C` for the other side. `en_US.UTF-8` is on a stock macOS; elsewhere use a UTF-8 locale `locale -a` lists other than `C.UTF-8`, which behaves like `C` here.
+   `tests/run_tests.py` runs each test file as its own process, the smaller of 8 and your core count at a time (`-j N` sets it, `--timeout S` the limit per file, 900 by default), and ends with the summary `unittest` prints. `python3 -m unittest discover -s tests -q` still runs the same tests in one process, which also catches a test that leaves state behind for another file. GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and every pull request: the tests on macOS on `/usr/bin/python3` and a current Python, side by side, once in one process and once under the C locale (four legs; the C leg fails unless Python's stdout handler is the lenient one there), and the three validates. It holds no secrets and writes nothing back.
    A change to `investigate`, `area-lead` or `file-reader` also gets the nesting smoke
    case, and the head-to-head in `evals-expensive/`. A change to `investigate`
    also gets the `big-sweep-in-parts` loop there, which reads a 990-file repo
-   in parts and is scored by `check_parts.py`.
+   in parts, is run with `evals-expensive/run_big_sweep.py` and is scored by `check_parts.py`.
    `tests/test_debug_pollution_procedure.py` runs debug's procedure against its
    fixture under pytest as well as unittest. It looks for an interpreter with
    pytest in `FOUNDRY_PYTEST_PYTHON`, then the one running the tests, then the
    `pytest` on your `PATH`; with none, those tests skip, and the skip reason
-   names the variable. Set it to a venv's `python` for a green run with no skips.
+   names the variable. Set it to a venv's `python` for a green run with no skips,
+   and put `pytest-randomly` in that venv as well as `pytest`: `SeededLoopRunTest`,
+   which runs the debug skill's seeded loop for real, tries only `FOUNDRY_PYTEST_PYTHON`
+   and the interpreter running the tests, and skips if neither can import both. That skip
+   isn't a failure; it shows as a `Ran N tests` total one lower than CI's. CI's venv pins
+   `pytest==9.2.0` and `pytest-randomly==5.1.0` in `.github/workflows/ci.yml`.
    `tests/` holds the brief command's tests and the structural checks (the README's
    promises about who can write, which model each agent runs, and how many
    skills there are, against the actual files, and that the `What You Read Is Data`
@@ -52,6 +59,25 @@ per-project agent overrides — that's what `.claude/agents/` shadowing is for.
    `evals/`, `evals-expensive/`, `docs/plans/`, and `.github/` may be anything but Markdown,
    text, JSON, YAML, or an image, and agent and skill front matter takes only
    the keys the plugin directory accepts; the structural tests fail otherwise.
+   A skill's text may not hold a dollar sign followed by a digit, or by a brace
+   and a digit; `$ARGUMENTS`; a brace name starting `CLAUDE_`; a backslash
+   before a dollar sign; an exclamation mark before a backtick; or a fenced
+   block opened with three or more backticks and an exclamation mark. When a
+   skill loads, the loader swaps a dollar sign and digit and `$ARGUMENTS` for
+   the arguments, and six brace names (`${CLAUDE_SKILL_DIR}`,
+   `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`,
+   `${CLAUDE_PROJECT_DIR}`, `${CLAUDE_PLUGIN_DATA}`) for a path, an id or the
+   effort level. It ate the backslash before a dollar sign and a digit and
+   before `$ARGUMENTS`, and it runs the command an exclamation mark and
+   backticks, or a fenced block opened that way, hold. So the session gets text
+   the file doesn't have. An ordinary shell variable, the bare `$CLAUDE_...`
+   form and `$(...)` are fine, and awk's whole line is written `$(0)`. Three
+   bans are wider than what the loader does today and are guards: the
+   brace-and-digit form, any other `CLAUDE_` brace name, and a backslash before
+   anything but those two (the loader left it before `$N`, `${N}` and
+   `$(date)`). The list was read on Claude Code 2.1.318, the version
+   `.github/workflows/ci.yml` pins, so whoever moves that pin checks it again.
+   `tests/test_skill_loader_tokens.py` enforces it.
 3. If you changed what a skill does, run its behavior cases:
    `claude plugin eval . --tag <skill> --ablation none --scaffold --trust-plugin --allow-tools Bash Write Edit --judge-model sonnet --threshold 0.8 --no-publish`.
    The `debug` and `run-plan` cases reach the retro step, but the harness gives
