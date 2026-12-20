@@ -163,9 +163,9 @@ runs alone, scoped or full, and nothing else that starts agents runs alongside
 it.
 
 Want to see the whole thing run end to end? There's a
-[worked example](docs/walkthrough.md) tracing one real-shaped feature through
+[worked example](https://github.com/SomeClown/the-foundry/blob/main/docs/walkthrough.md) tracing one real-shaped feature through
 every stage, with the actual briefing prompts. And
-[docs/orchestrator.md](docs/orchestrator.md) has a copy-paste block that
+[docs/orchestrator.md](https://github.com/SomeClown/the-foundry/blob/main/docs/orchestrator.md) has a copy-paste block that
 teaches your own session to route work to the team without being asked.
 
 ## Install
@@ -400,7 +400,7 @@ Everything is plain Markdown with YAML front-matter — edit freely:
 
 If you improve an agent in a way that isn't specific to your setup, send it
 back — see [CONTRIBUTING.md](CONTRIBUTING.md). Changes are tracked in the
-[CHANGELOG](CHANGELOG.md).
+[CHANGELOG](https://github.com/SomeClown/the-foundry/blob/main/CHANGELOG.md).
 
 The Foundry tests itself, too, in two layers. GitHub Actions runs them on every push and pull request. `tests/` checks run-plan's brief command and debug's polluter procedure, and holds the repo to its own README (a read-only agent that grows a
 Write tool, or a skill count that goes stale, fails the suite). `evals/` is a

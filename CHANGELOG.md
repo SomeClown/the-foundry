@@ -4,6 +4,22 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [3.3.2] — 2026-12-19
+
+The directory's automatic check refused 3.3.1 today under a third rule, "Too
+much text to check": its scanner for commands and web addresses could not
+finish, and it says to reduce the total text in the plugin or split it into
+smaller plugins. No budget is published. 3.3.1 held 419 KiB of text, and every
+version up to 3.1.0 (484 KiB) passed the checks of its day.
+
+`dist` now also leaves out `CHANGELOG.md`, `docs/walkthrough.md` and
+`docs/orchestrator.md`, which leaves about 308 KiB. All three stay on `main`
+and on GitHub, and nothing Claude Code loads reads them; the README's links to
+them now point at GitHub. The 3.3.1 entry kept the changelog in `dist` because
+installed users read it, and that no longer holds against this rule. The agents
+and skills alone are 259 KiB, so nothing more can go without changing the
+plugin. Nothing in `agents/` or `skills/` changed.
+
 ## [3.3.1] — 2026-12-19
 
 The directory's automatic check refused 3.3.0 today, under "Files outside the

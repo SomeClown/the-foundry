@@ -26,7 +26,7 @@ import test_structure  # noqa: E402
 SHELLS = ("bash", "zsh")
 DEV_DIRS = ("tests", "evals", "evals-expensive", "docs/plans", ".github")
 DEV_PREFIXES = tuple(d + "/" for d in DEV_DIRS)
-DEV_FILES = ("docs/design.md",)  # exact paths, not prefixes
+DEV_FILES = ("docs/design.md", "CHANGELOG.md", "docs/walkthrough.md", "docs/orchestrator.md")  # exact paths, not prefixes
 
 
 def refused(paths):
@@ -149,7 +149,9 @@ def default_files(version="1.0.0"):
         ".claude-plugin/plugin.json": plugin_json(version), "README.md": "r\n", "LICENSE": "l\n",
         ".gitignore": "x\n", "agents/a.md": GOOD_AGENT, "skills/s/SKILL.md": GOOD_SKILL,
         "docs/guide.md": "g\n", "docs/design.md": "d\n", "docs/design.md.txt": "d\n",
-        "docs/xdesign.md": "d\n", "skills/s/docs/design.md": "d\n", "docs/plans-archive/old.md": "o\n", "tests-old/notes.md": "n\n",
+        "docs/xdesign.md": "d\n", "skills/s/docs/design.md": "d\n",
+        "CHANGELOG.md": "c\n", "docs/CHANGELOG.md": "c\n", "skills/s/CHANGELOG.md": "c\n", "CHANGELOG.md.txt": "c\n",
+        "docs/walkthrough.md": "w\n", "docs/orchestrator.md": "o\n", "docs/walkthrough.md.txt": "w\n", "skills/s/docs/orchestrator.md": "o\n", "docs/plans-archive/old.md": "o\n", "tests-old/notes.md": "n\n",
         "tests/test_a.py": "t\n", "evals/c/case.yaml": "c\n", "evals/README.md": "e\n",
         "evals-expensive/compare.py": "c\n", "docs/plans/p.md": "p\n",
         ".github/workflows/ci.yml": "c\n", ".github-old/notes.md": "n\n",
@@ -359,8 +361,11 @@ class ReleaseCommandsTest(unittest.TestCase):
             self.assertIn("docs/plans-archive/old.md", self.dist_files(repo))
             self.assertIn("tests-old/notes.md", self.dist_files(repo))
             self.assertIn(".github-old/notes.md", self.dist_files(repo))
-            self.assertNotIn("docs/design.md", self.dist_files(repo))
-            for kept in ("docs/design.md.txt", "docs/xdesign.md", "skills/s/docs/design.md", "docs/guide.md"):
+            for gone in DEV_FILES:
+                self.assertNotIn(gone, self.dist_files(repo))
+            for kept in ("docs/design.md.txt", "docs/xdesign.md", "skills/s/docs/design.md", "docs/guide.md",
+                         "docs/CHANGELOG.md", "skills/s/CHANGELOG.md", "CHANGELOG.md.txt",
+                         "docs/walkthrough.md.txt", "skills/s/docs/orchestrator.md"):
                 self.assertIn(kept, self.dist_files(repo))
             self.assertEqual(self.git(repo, "log", "-1", "--format=%s", "dist"),
                              f"dist: v1.0.0 from {self.git(repo, 'rev-parse', '--short', 'main')}")
@@ -533,7 +538,8 @@ class ReleaseCommandsTest(unittest.TestCase):
             repo = self.make_repo(f"dv-{shell}")
             self.reset_main(repo, files={"tests/run.sh": "x\n", "evals/c/scaffold.sh": "x\n",
                                          "evals-expensive/noext": "x\n", "docs/plans/gen.py": "x\n",
-                                         "docs/design.md": "changed\n"})
+                                         "docs/design.md": "changed\n", "CHANGELOG.md": "changed\n",
+                                         "docs/walkthrough.md": "changed\n", "docs/orchestrator.md": "changed\n"})
             r = self.run_block(shell, repo)
             self.assert_built(repo, r)
             self.assertEqual(self.leaked(repo), set())

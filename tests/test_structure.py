@@ -1530,7 +1530,7 @@ class EvalLibraryTest(unittest.TestCase):
 
 # The folders `dist` leaves out of `main`, and the one file besides; CONTRIBUTING's `git rm` line names the same ones.
 DEV_ONLY = ("tests/", "evals/", "evals-expensive/", "docs/plans/", ".github/")
-DEV_ONLY_FILES = ("docs/design.md",)  # exact paths, never prefixes
+DEV_ONLY_FILES = ("docs/design.md", "CHANGELOG.md", "docs/walkthrough.md", "docs/orchestrator.md")  # exact paths, never prefixes
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
 SHIPPED_TEXT_LIMIT = 500 * 1024
 
@@ -1582,7 +1582,8 @@ class RepoSizeLimitTest(unittest.TestCase):
         for p in DEV_ONLY_FILES:
             with self.subTest(file=p):
                 self.assertEqual(shipped_count([p]), 0)
-        for p in ("docs/design.md.txt", "docs/design.markdown", "docs/xdesign.md", "skills/x/docs/design.md", "docs/design.md/x.md", "Docs/design.md"):
+        for p in ("docs/design.md.txt", "docs/design.markdown", "docs/xdesign.md", "skills/x/docs/design.md", "docs/design.md/x.md", "Docs/design.md",
+                  "docs/CHANGELOG.md", "skills/x/CHANGELOG.md", "CHANGELOG.md.txt", "changelog.md", "docs/walkthrough.md.txt", "skills/x/docs/walkthrough.md", "docs/orchestrator.md.txt", "agents/docs/orchestrator.md"):
             with self.subTest(lookalike=p):
                 self.assertEqual(shipped_count([p]), 1)
 
@@ -1599,9 +1600,10 @@ class RepoSizeLimitTest(unittest.TestCase):
         self.assertGreater(shipped_text_bytes(at + [("c.txt", 1)]), SHIPPED_TEXT_LIMIT)
         images = [("assets/i.PNG", 10**7), ("a.jpg", 10**7), ("a.jpeg", 1), ("a.gif", 1), ("a.webp", 1), ("a.ico", 1)]
         self.assertEqual(shipped_text_bytes(at + images), 500 * 1024)
-        dev = [("docs/design.md", 10**6), ("tests/x.py", 10**6), ("evals/x.md", 10**6), ("docs/plans/p.md", 10**6)]
+        dev = [("docs/design.md", 10**6), ("CHANGELOG.md", 10**6), ("docs/walkthrough.md", 10**6), ("docs/orchestrator.md", 10**6), ("tests/x.py", 10**6), ("evals/x.md", 10**6), ("docs/plans/p.md", 10**6)]
         self.assertEqual(shipped_text_bytes(at + dev), 500 * 1024)
         self.assertGreater(shipped_text_bytes(at + [("docs/design.md.txt", 1)]), SHIPPED_TEXT_LIMIT)
+        self.assertGreater(shipped_text_bytes(at + [("docs/CHANGELOG.md", 1)]), SHIPPED_TEXT_LIMIT)
 
 
 class DirectoryScannerTest(unittest.TestCase):
@@ -1670,7 +1672,7 @@ class DirectoryFileRulesTest(unittest.TestCase):
 
     def test_contributing_builds_dist_without_exactly_the_dev_only_folders_and_file(self):
         text = (ROOT / "CONTRIBUTING.md").read_text()
-        line = "git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github docs/design.md"
+        line = "git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github docs/design.md CHANGELOG.md docs/walkthrough.md docs/orchestrator.md"
         self.assertIn(line, text.splitlines())
         names = line.split("--ignore-unmatch ", 1)[1].split()
         self.assertEqual(names, [d.rstrip("/") for d in self.DEV_ONLY] + list(self.DEV_ONLY_FILES))

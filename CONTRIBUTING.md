@@ -114,7 +114,11 @@ The plugin directory takes only Markdown, text, JSON, YAML, and images, so it
 reads the `dist` branch: `main` without `tests/`, `evals/`, `evals-expensive/`,
 `docs/plans/`, `.github/`, and (from 3.3.1 on) `docs/design.md`, the Foundry's
 own design record, which nothing Claude Code loads and which had grown to
-176 KiB against the directory's limit on the text files together. The
+176 KiB against the directory's limit on the text files together. From 3.3.2
+on it also drops `CHANGELOG.md`, `docs/walkthrough.md` and
+`docs/orchestrator.md`, which Claude Code doesn't load either, because the
+directory's "Too much text to check" rule has no published budget and refused
+419 KiB. The
 directory accepts at most 500 KiB of files other than images in the shipped
 tree, and 256 KiB per file; it refused 3.3.0 at 594 KiB. Build it from `main`
 after the release is tagged, and never edit it by hand:
@@ -131,7 +135,7 @@ VER=$(git show main:.claude-plugin/plugin.json | sed -n 's/.*"version"[^"]*"\([^
 git merge-base --is-ancestor origin/main main || die "origin/main is not an ancestor of local main"
 export GIT_INDEX_FILE="$(git rev-parse --absolute-git-dir)/dist-index"; trap 'rm -f "$GIT_INDEX_FILE"' EXIT
 git read-tree main
-git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github docs/design.md
+git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github docs/design.md CHANGELOG.md docs/walkthrough.md docs/orchestrator.md
 TREE=$(git write-tree); MSG="dist: $TAG from $(git rev-parse --short main)"
 BAD=$(git ls-tree -r --name-only "$TREE" | awk '{n=$0; sub(/.*\//,"",n)} n=="LICENSE" || n==".gitignore" {next} tolower($0) !~ /[^\/]\.(md|txt|json|yaml|yml|png|jpg|jpeg|gif|webp|ico)$/')
 [ -z "$BAD" ] || die "the directory refuses these files in the built tree: $BAD"
