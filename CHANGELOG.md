@@ -4,6 +4,20 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [3.3.1] — 2026-12-19
+
+The directory's automatic check refused 3.3.0 today, under "Files outside the
+allowed list or over the size limit accepted only from Verified organizations":
+the files other than images may hold at most 500 KiB together. The text beside
+the icon was 498 KiB at 3.2.0 and 594 KiB at 3.3.0, because `docs/design.md`
+(176 KiB) and this changelog (80 KiB) grew with four batches.
+
+`dist` no longer carries `docs/design.md`, which leaves 418 KiB. That file is
+the Foundry's own design record and nothing Claude Code loads, so it is the
+one to drop; the changelog is what installed users read. It stays on `main`.
+A test on the shipped files' total size now pins the 500 KiB. Nothing in
+`agents/` or `skills/` changed.
+
 ## [3.3.0] — 2026-12-19
 
 Three batches and one fix outside them. Steadier measuring changes the scripts,
