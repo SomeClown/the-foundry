@@ -4,7 +4,7 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## [Unreleased]
+## [3.3.0] — 2026-12-19
 
 Three batches and one fix outside them. Steadier measuring changes the scripts,
 graders and gate that measure the plugin. Claims that get checked changes
@@ -13,8 +13,9 @@ reaching the session swapped, and tests that time themselves on a busy machine.
 The fix outside the batches is three scaffolds that could race a test's cleanup.
 One change came after them, from the retro file: the architect checks the exact
 values it writes.
-The plugin stays 3.2.0 in every file until the release; the version bump waits
-for it.
+The release bumps the plugin to 3.3.0 and drops the listing icon: the
+directory's automatic check refused 3.2.0 on 2026-12-02 over the one image,
+under the policy headed "Images or fonts that can't be checked".
 
 ### Tests that can fail
 
@@ -55,7 +56,7 @@ never required seeing it.
   "Make late tests bite" now applies when the report shows no test seen
   failing before the change or by a break after it.
 - The file limit: 512 files is a limit on what ships, so the test now counts
-  the shipped files (what `dist` holds), 28 files today, and no longer the
+  the shipped files (what `dist` holds), 28 files when the change landed, 27 after this release drops the icon, and no longer the
   whole repo. The line above that says the repo is held to 512 tracked files
   describes the earlier change and was true then.
 - Evals: one new case, `test-engineer-breaks-the-code`. It shows that the step
@@ -276,6 +277,19 @@ single-commit scaffolds (`evals/architect-plan-format`,
 `evals-expensive/investigate-head-to-head`, `evals-expensive/nesting-smoke`)
 still start one maintenance process each. They can't put two loose objects in
 `objects/17`, so no repack starts, and they are left alone.
+
+### Listing icon
+
+The one PNG under `.claude-plugin/`, the plugin's listing icon, is removed. The
+directory's automatic check refused 3.2.0 on 2026-12-02 under the policy headed
+"Images or fonts that can't be checked": in a new plugin every image and font
+other than the icon has to go, and the icon counts too when a skill or other
+text names an image file or points to the icon. Earlier versions got only a
+"Note: Images and fonts passed without a code check"; on 2026-12-02 that became
+a block. Nothing from the Foundry has ever gone live there. Nothing in Claude
+Code reads the icon, it is only for the directory listing, so the plugin works
+the same without it. The listing has no icon until the directory's rules allow
+one.
 
 ## [3.2.0] — 2026-11-28
 

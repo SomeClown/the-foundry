@@ -521,6 +521,43 @@ class TouchedCommandTest(unittest.TestCase):
                 self.assertNotEqual(self.listing(argv, self.command.replace(old, new)), good)
 
 
+RELEASE_HEADING = re.compile(r"^## \[3\.3\.0\]", re.M)
+UNRELEASED_HEADING = re.compile(r"^## \[Unreleased\]", re.M)
+
+
+def release_entry(text):
+    """The 3.3.0 changelog entry's body, whether still [Unreleased] or renamed [3.3.0]; None if neither."""
+    # Once released it is [3.3.0] (a newer [Unreleased] may sit above it); before, it is [Unreleased].
+    m = RELEASE_HEADING.search(text) or UNRELEASED_HEADING.search(text)
+    if m is None:
+        return None
+    nxt = re.compile(r"^## \[", re.M).search(text, m.end())
+    return text[m.start():nxt.start() if nxt else len(text)]
+
+
+class ReleaseEntryTest(unittest.TestCase):
+    BODY = "\n### Tests that can fail\n\nthe needle\n\n### Other\n\nx\n"
+    OLD = "\n## [3.2.0] \u2014 2026-12-01\n\nold\n"
+
+    def test_the_entry_is_found_under_either_heading(self):
+        shapes = {
+            "unreleased": "# Changelog\n\n## [Unreleased]" + self.BODY + self.OLD,
+            "renamed": "# Changelog\n\n## [3.3.0] \u2014 2026-12-19" + self.BODY + self.OLD,
+            "renamed under a new unreleased": "# Changelog\n\n## [Unreleased]\n\nnext\n\n## [3.3.0] \u2014 2026-12-19"
+                                              + self.BODY + self.OLD,
+        }
+        for name, text in shapes.items():
+            with self.subTest(name):
+                entry = release_entry(text)
+                self.assertIsNotNone(entry)
+                self.assertIn("the needle", entry)
+                self.assertNotIn("old", entry.replace("### Other", ""))
+                self.assertNotIn("next", entry)
+
+    def test_no_entry_gives_none(self):
+        self.assertIsNone(release_entry("# Changelog\n\n## [3.2.0] \u2014 2026-12-01\n\nold\n"))
+
+
 class DocsTest(unittest.TestCase):
     def test_every_pinned_doc_sentence_holds(self):
         for name, (rel, sentence, holds) in PINS.items():
@@ -531,9 +568,10 @@ class DocsTest(unittest.TestCase):
 
     def test_the_changelog_has_the_section_and_what_it_must_say(self):
         text = read("CHANGELOG.md")
-        unreleased = text[text.index("## [Unreleased]"):text.index("\n## [", text.index("## [Unreleased]") + 1)]
-        self.assertIn("### Tests that can fail", unreleased)
-        body = norm(section(unreleased, "### Tests that can fail", ["\n### "]))
+        entry = release_entry(text)
+        self.assertIsNotNone(entry, "no [Unreleased] or [3.3.0] entry")
+        self.assertIn("### Tests that can fail", entry)
+        body = norm(section(entry, "### Tests that can fail", ["\n### "]))
         for needle in ("at least eight slips from seven runs", "~/.foundry/retro.md", "28 files",
                        "the shipped files", "test-engineer-breaks-the-code",
                        "failed 4 of 4 runs", "saw-it-fail", "bites", "4 of 4",
