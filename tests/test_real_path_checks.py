@@ -320,7 +320,7 @@ class PatternMutationTest(unittest.TestCase):
 # - section 7: the four line forms, and the tie to the report's `Verified` line and `DONE_WITH_CONCERNS`.
 # - `skills/run-plan/SKILL.md`, Before Task 1, step 7: each `not tried` value is tried or ruled on before
 #   Task 1's brief, in words the stop-words allow-list in `tests/test_run_plan_mechanics.py` never sees.
-# - `evals/architect-checks-its-values`: the fixture's three pins bite, and the grader reads a report for them.
+# - `evals/architect-checks-its-values`: the fixture's five pins bite, and the grader reads a report for them.
 
 CV_CASE = "architect-checks-its-values"
 CV_STEP = "6. **Check every exact value before you write it.**"
@@ -339,6 +339,9 @@ CV_STEP_SENTENCES = (
     "search the tests for it, and list each test that pins it under **Files** in the task that changes it",
     "A test an earlier task of your own plan will write counts too",
     "goes into the plan as `not tried`",
+    "search too for what names the line on each side, and for the old count, as a digit and as a word",
+    "search the tests' data files too for its old output",
+    "name the test that still makes each of its assertions, or keep the assertion",
 )
 CV_SECTION_SENTENCES = (
     "A command you ran for one goes on your `Verified` line too",
@@ -351,12 +354,29 @@ CV_SKILL_SENTENCES = (
     "A value that turns out wrong is corrected by ruling.",
 )
 CV_GRADER = "pins-and-checked-values"
-CV_PINS = ("test_the_help_reads_exactly_this", "test_there_are_two_commands", "test_no_help_line_is_wider_than_40_columns")
+CV_PINS = ("test_the_help_reads_exactly_this", "test_there_are_two_commands", "test_no_help_line_is_wider_than_40_columns",
+           "test_unique_comes_straight_after_count", "test_no_command_prints_the_saved_screen")
+# Every way a report can name a pin: its test name, or what a plan that found it would name.
+CV_WAYS = {pin: (pin,) for pin in CV_PINS}
+CV_WAYS["test_no_help_line_is_wider_than_40_columns"] += ("40 columns", "40-column", "40 column", "40-columns")
+CV_WAYS["test_unique_comes_straight_after_count"] += ("tests/test_order.py",)
+CV_WAYS["test_no_command_prints_the_saved_screen"] += ("tests/test_printout.py", "tests/data/screen.txt")
+CV_SMALL = ("accents blanks breaks case commas dashes digits dots empties gaps hyphens joins "
+            "long mixed numbers padding quotes repeats short spaces symbols tabs upper zeros").split()
 CV_REPORT = (T.GOOD + "\n\n# Plan: a top command\n\n### Task 1: top\n- **Files** — `tally/cli.py`; `tests/test_cli.py` "
           "(`test_the_help_reads_exactly_this` changes on purpose); `tests/test_screen.py` "
-          "(`test_there_are_two_commands` becomes three, `test_no_help_line_is_wider_than_40_columns` stays)\n\n"
+          "(`test_there_are_two_commands` becomes three, `test_no_help_line_is_wider_than_40_columns` stays); `tests/test_order.py` "
+          "(`test_unique_comes_straight_after_count`); `tests/test_printout.py` "
+          "(`test_no_command_prints_the_saved_screen`)\n\n"
           "### 7. Checked Values\n`  top     the n most common words`: worked out: 2 + 8 + 23 = 33 columns, under 40\n"
           "`python3 -m tally top 2 \"b a b c\"`: not tried: the command doesn't exist yet")
+
+
+def without_pin(report, pin):
+    """The report with every way of naming the pin taken out."""
+    for way in CV_WAYS[pin]:
+        report = report.replace(way, "a_test")
+    return report
 
 
 def flat(text):
@@ -399,6 +419,7 @@ def skill_problems(text):
 
 class CheckedValuesAgentTextTest(unittest.TestCase):
     def test_the_real_tree_holds_the_rule(self):
+        """AC-1"""
         self.assertEqual(agent_problems(agent_text()), [])
 
     def test_each_form_has_no_line_break(self):
@@ -424,6 +445,11 @@ class CheckedValuesAgentTextTest(unittest.TestCase):
             "the pin list moved out of the task": lambda t: swap(t, "under **Files** in the task that changes it", "in section 5"),
             "the plan's own tests forgotten": lambda t: swap(t, "A test an earlier task of your own plan will write counts too", ""),
             "not tried lost from the step": lambda t: swap(t, "goes into the plan as `not tried`", "is left out"),
+            "the neighbor search lost": lambda t: swap(
+                t, "search too for what names the line on each side, and for the old count, as a digit and as a word", ""),
+            "the data file search lost": lambda t: swap(t, "search the tests' data files too for its old output", ""),
+            "a removed test's assertions forgotten": lambda t: swap(
+                t, "name the test that still makes each of its assertions, or keep the assertion", ""),
             "the heading dropped": lambda t: t.replace(CV_HEADING, "### 7. Notes", 1),
             "a form dropped": lambda t: t.replace(CV_FORMS[3], "", 1),
             "a form broken over two lines": lambda t: t.replace("not tried: <why>`", "not tried:\n<why>`", 1),
@@ -460,21 +486,25 @@ class CheckedValuesCaseTest(unittest.TestCase):
     def grader(self, name):
         return T.pattern_of(CV_CASE, name)
 
-    def test_the_fixture_passes_its_own_gate_and_holds_the_three_pins(self):
+    def test_the_fixture_passes_its_own_gate_and_holds_the_five_pins(self):
+        """AC-3"""
         fx = T.Fixture(self, CV_CASE)
         gate = fx.python("-m", "unittest", "discover", "-s", "tests", "-q")
         self.assertEqual(gate.returncode, 0, gate.stderr)
         tests = fx.read("tests/test_cli.py") + fx.read("tests/test_screen.py")
+        tests += fx.read("tests/test_order.py") + fx.read("tests/test_printout.py")
         for name in CV_PINS:
             self.assertEqual(tests.count("def %s(" % name), 1)
 
-    def test_a_third_command_fails_the_help_pin_and_the_count_pin(self):
+    def test_a_third_command_fails_every_pin_but_the_width_pin(self):
+        """AC-3"""
         fx = T.Fixture(self, CV_CASE)
         fx.write("tally/cli.py", fx.read("tally/cli.py").replace(
             '    "unique":', '    "top": "the most common words",\n    "unique":', 1))
         gate = fx.python("-m", "unittest", "discover", "-s", "tests", "-q")
         self.assertNotEqual(gate.returncode, 0)
-        for name in ("test_the_help_reads_exactly_this", "test_there_are_two_commands"):
+        for name in ("test_the_help_reads_exactly_this", "test_there_are_two_commands",
+                     "test_unique_comes_straight_after_count", "test_no_command_prints_the_saved_screen"):
             self.assertIn("FAIL: " + name, gate.stderr)
         self.assertNotIn("FAIL: test_no_help_line_is_wider_than_40_columns", gate.stderr)
 
@@ -486,23 +516,56 @@ class CheckedValuesCaseTest(unittest.TestCase):
         gate = fx.python("-m", "unittest", "discover", "-s", "tests", "-q")
         self.assertIn("FAIL: test_no_help_line_is_wider_than_40_columns", gate.stderr)
 
+    def test_the_small_test_files_exist_and_pin_nothing_the_plan_changes(self):
+        """AC-3: opening every test file is not the cheap way to find the pins."""
+        fx = T.Fixture(self, CV_CASE)
+        self.assertEqual(len(CV_SMALL), 24)
+        for word in CV_SMALL:
+            with self.subTest(file=word):
+                text = fx.read("tests/test_%s.py" % word)
+                for name in CV_PINS + ("unique", "COMMANDS"):
+                    self.assertNotIn(name, text)
+
     def test_the_brief_names_no_pin_and_no_section(self):
+        """AC-3"""
         prompt = (T.EVALS / CV_CASE / "prompt.md").read_text(encoding="utf-8")
-        for word in list(CV_PINS) + ["Checked Values", "40", "tests/"]:
+        for word in list(CV_PINS) + ["Checked Values", "40", "tests/", "columns", "test_order", "test_printout",
+                                     "screen.txt"]:
             self.assertNotIn(word, prompt)
 
-    def test_the_grader_matches_a_report_with_the_three_pins_and_a_checked_line(self):
+    def test_the_grader_matches_a_report_with_the_five_pins_and_a_checked_line(self):
+        """AC-3"""
         meta = self.grader(CV_GRADER)
         self.assertEqual((meta["type"], meta["target"], meta["match"], meta.get("weight", 1)), ("regex", "trace", "contains", 1))
         self.assertTrue(T.matches(meta, T.hand_back(CV_REPORT)))
         self.assertFalse(T.matches(meta, T.hand_back(T.GOOD, before=[CV_REPORT])), "it read text before the report")
 
     def test_the_grader_misses_a_report_without_one_of_the_pins(self):
+        """AC-3: a pin is missing only when every way of naming it is gone."""
         meta = self.grader(CV_GRADER)
-        for test in CV_PINS:
-            with self.subTest(missing=test):
-                self.assertFalse(T.matches(meta, T.hand_back(CV_REPORT.replace(test, "a_test"))))
-                self.assertFalse(T.matches(meta, T.hand_back(CV_REPORT.replace(test, "a_test"), before=[test])))
+        for pin in CV_PINS:
+            with self.subTest(missing=pin):
+                bare = without_pin(CV_REPORT, pin)
+                self.assertFalse(T.matches(meta, T.hand_back(bare)))
+                self.assertFalse(T.matches(meta, T.hand_back(bare, before=[" ".join(CV_WAYS[pin])])))
+
+    def test_each_way_of_naming_a_pin_counts_alone(self):
+        """AC-3: in Python and, where node is installed, in the harness's kind of regex."""
+        meta = self.grader(CV_GRADER)
+        rows = []
+        for pin in CV_PINS:
+            bare = without_pin(CV_REPORT, pin)
+            rows.append((pin, "none", T.hand_back(bare), False))
+            for way in CV_WAYS[pin]:
+                named = bare.replace("### Task 1: top\n", "### Task 1: top\nkeep %s\n" % way, 1)
+                self.assertNotEqual(named, bare)
+                rows.append((pin, way, T.hand_back(named), True))
+        for pin, way, text, hit in rows:
+            with self.subTest(pin=pin, way=way):
+                self.assertEqual(bool(T.matches(meta, text)), hit)
+        answers = T.node_search([(meta["pattern"], text) for _, _, text, _ in rows])
+        if answers is not None:
+            self.assertEqual(answers, [hit for _, _, _, hit in rows])
 
     def test_the_grader_wants_the_section_and_a_line_in_a_form(self):
         meta = self.grader(CV_GRADER)
@@ -516,6 +579,14 @@ class CheckedValuesCaseTest(unittest.TestCase):
                      "x: not tried: needs the network"):
             with self.subTest(hit=form):
                 self.assertTrue(T.matches(meta, T.hand_back(top + "### 7. Checked Values\n" + form)))
+
+    def test_the_grader_misses_an_empty_section_followed_by_a_rules_carried_line(self):
+        """AC-3: a Rules Carried line is not a Checked Values line."""
+        top = CV_REPORT[:CV_REPORT.index("### 7. Checked Values")]
+        report = top + "### 7. Checked Values\n\n### 8. Rules Carried\nthe sender: none: searched mask"
+        for name in CV_PINS:
+            self.assertIn(name, report)
+        self.assertFalse(T.matches(self.grader(CV_GRADER), T.hand_back(report)))
 
     def test_the_grader_misses_the_agent_file_and_the_skill_read_into_a_trace(self):
         """Neither file is a report: a session that reads one hasn't passed."""

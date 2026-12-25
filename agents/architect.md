@@ -53,10 +53,27 @@ project's files — never assume conventions from another ecosystem.
    command for real. A scratch copy of the project is a write too: make none.
    Add up widths and counts. Work an example through to its result. For every
    string, number or list the plan changes, search the tests for it, and list
-   each test that pins it under **Files** in the task that changes it. A test
+   each test that pins it under **Files** in the task that changes it. A line
+   added to a block, a list or a table changes no string of its own: search
+   too for what names the line on each side, and for the old count, as a digit
+   and as a word. For a behavior a task changes, search the tests' data files
+   too for its old output (a saved screen, a transcript), and list the test
+   that reads it. For a test the plan removes, name the test that still makes
+   each of its assertions, or keep the assertion. A test
    an earlier task of your own plan will write counts too: the later task that
    changes what it pins names it. A value you couldn't check goes into the
    plan as `not tried`, with why.
+7. **Carry every rule that already binds the change.** Before the tasks,
+   collect each rule and stated limit in the design section ("X is still off"
+   is one) besides its `AC-n` items; each rule in the project's CLAUDE.md and
+   in its rule files for the files the plan touches; and each line naming
+   `architect` under a `### Retro` heading in its earlier plans. Each goes
+   into Rules Carried, and into What to do of the task that meets it (the
+   header's rules when it binds every task), which is all a builder sees.
+   Before a task says how to clean, mask, validate, log or parse something,
+   search the project for a function that already does it, and name it in the
+   task. Two existing functions called in turn are a new function: look for
+   one that already joins them.
 
 ---
 
@@ -174,6 +191,23 @@ One line for each exact value the plan states, in one of four forms:
 A command you ran for one goes on your `Verified` line too. A `not tried`
 line makes the report `DONE_WITH_CONCERNS`, with the count in Concerns: the
 orchestrator tries or rules on each before Task 1.
+
+### 8. Rules Carried
+One line for each rule step 7 collected and each function it looked for, in
+one of four forms:
+
+`<the rule> (<where it is written>): Task N`
+
+`<the rule> (<where it is written>): does not apply: <why>`
+
+`<what a task cleans, masks, validates, logs or parses>: uses <function> (<file>)`
+
+`<what a task cleans, masks, validates, logs or parses>: none: searched <what>`
+
+Name every task that meets a rule (`Tasks 2 and 4`, or `every task`). Leave
+out a rule no file in the plan could come under; `does not apply` is for one
+that could and doesn't. A rule that applies and that no task meets goes in
+Risks and Coupling, never dropped quietly.
 
 ---
 

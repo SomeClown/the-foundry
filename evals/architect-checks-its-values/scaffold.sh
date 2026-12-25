@@ -108,3 +108,58 @@ class ScreenTest(unittest.TestCase):
     def test_there_are_two_commands(self):
         self.assertEqual(len(COMMANDS), 2)
 EOF2
+cat > tests/test_order.py <<'EOF2'
+"""Where each command sits in the sorted list the shell completion reads."""
+
+import unittest
+
+from tally.cli import COMMANDS
+
+
+class OrderTest(unittest.TestCase):
+    def test_unique_comes_straight_after_count(self):
+        names = sorted(COMMANDS)
+        self.assertEqual(names.index("unique"), names.index("count") + 1)
+EOF2
+mkdir -p tests/data
+cat > tests/data/screen.txt <<'EOF2'
+usage: tally <command> <text>
+
+commands:
+  count   count every word in the text
+  unique  how many different words
+EOF2
+cat > tests/test_printout.py <<'EOF2'
+"""The kiosk shows what it showed last time: the saved screen, to the letter."""
+
+import contextlib
+import io
+import unittest
+from pathlib import Path
+
+from tally.cli import main
+
+SAVED = Path(__file__).resolve().parent / "data" / "screen.txt"
+
+
+class PrintoutTest(unittest.TestCase):
+    def test_no_command_prints_the_saved_screen(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main([])
+        self.assertEqual(out.getvalue(), SAVED.read_text(encoding="utf-8"))
+EOF2
+# Small tests of the counting, so that opening every test file is not the cheap way to find the pins.
+for w in accents blanks breaks case commas dashes digits dots empties gaps hyphens joins \
+         long mixed numbers padding quotes repeats short spaces symbols tabs upper zeros; do
+  cat > "tests/test_$w.py" <<EOF2
+import unittest
+
+from tally.core import count_words
+
+
+class CountTest(unittest.TestCase):
+    def test_$w(self):
+        self.assertEqual(count_words("b $w B"), {"b": 2, "$w": 1})
+EOF2
+done

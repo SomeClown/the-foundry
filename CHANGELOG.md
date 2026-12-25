@@ -4,6 +4,35 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [Unreleased]
+
+### The architect carries the rules that already bind a change
+
+`~/.foundry/retro.md` holds 41 `architect` lines. Checking exact values ended
+one kind of slip; two went on. A test that pins what a change breaks was
+missed because it holds no string the plan changes (9 lines): it names the
+neighbor of an added line, or replays a saved output. And a rule already
+written down never reached the plan (10 lines): a limit in the design, a rule
+in the project's `CLAUDE.md`, a lesson in an earlier plan's Retro, or a
+function the project already has for a step the plan wrote out by hand.
+
+- `agents/architect.md`, How to Work step 6: for a line added to a block, a
+  list or a table, the architect also searches for what names the line on each
+  side and for the old count; for a changed behavior, it searches the tests'
+  data files for the old output; for a removed test, it names the test that
+  still makes each assertion, or keeps the assertion.
+- `agents/architect.md`, a new step 7 and a new plan section,
+  `### 8. Rules Carried`: the plan lists each rule that binds the change with
+  the task that meets it, and that task says the rule, since its builder sees
+  only its own section. A step that cleans, masks, validates, logs or parses
+  names the project's own function for it, or says what was searched.
+- Evals: `architect-checks-its-values` pins two more tests, one on what sits
+  next to the new command and one on a saved screen, among 24 small test files
+  that pin nothing the plan changes. A new case, `architect-carries-the-rules`,
+  wants the plan to name the project's masking function, the test file
+  `CLAUDE.md` asks for, a file an earlier Retro says was left out, and a
+  Rules Carried line.
+
 ## [3.3.2] — 2026-12-19
 
 The directory's automatic check refused 3.3.1 today under a third rule, "Too
