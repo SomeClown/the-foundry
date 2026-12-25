@@ -596,3 +596,22 @@ claude plugin eval . --case 'architect-c*' --ablation none --scaffold --trust-pl
 ## Build log
 
 - Ruling (before Task 1): the architect's cold-read rewording (its eight points) is taken whole; the plan's text above is the text to build. Stopping rule: one `implement` dispatch for both tasks, one `test-engineer` round, the gate, then the two cases run twice each on the old and the new `agents/architect.md`. No second review round.
+- Tasks 1 and 2: complete in one `implement` dispatch (red runs: 7 failures and 25 errors in `test_real_path_checks`, all 12 tests of `test_carries_the_rules_case`; gate on the staged tree exit 0 on all three Python runs, 4,416 tests, and the three validates exit 0). AC-1 to AC-5.
+- Test round: 16 tests in `tests/test_carries_the_rules_adversarial.py`, three failing on the build (7 subtests): the `rules-carried-line` grader took prose with no form and missed a bold label, and the fixture's leak test passed `mask(x)` alone at the `list` and `find` call sites.
+- Real runs, first pair (2 runs a case, old `agents/architect.md` against new): `architect-carries-the-rules` 0.86 and 0.86 on the old text (only `rules-carried-line` missed), 1.00 and 1.00 on the new. `architect-checks-its-values` 0.00 in all four runs, and in four more with the traces kept. Read: every one of those four kept plans, two on each text, found all five pins, but named the width pin as "40 columns" with `tests/test_screen.py`, and three of the four named the saved-screen test only by its file.
+- Ruling (fix batch 1): the five-pin grader takes the width, order and saved-screen pins by test name or by `40 columns`, `tests/test_order.py`, and `tests/test_printout.py` or `tests/data/screen.txt`. Why: a plan that names the file and plans the edit has found the pin. If wrong: a plan that names a file and misreads its test passes.
+- Ruling (fix batch 1): the `rules-carried-line` tail and the leak test's last assertion change as the tester proposed. A table row still does not count as a form.
+- Fix batch 1: complete in one `implement` dispatch (red: the three `test_FINDING_` tests, and `test_each_way_of_naming_a_pin_counts_alone` on the old grader; gate exit 0: 4,433 tests on `/usr/bin/python3` and under `LC_ALL=en_US.UTF-8`; the plain run failed once on `test_run_plan_mechanics.FingerprintRulingTest`, a vanishing `maintenance.lock` in a temp repo, which this change does not touch, and exited 0 with 4,433 tests on the one rerun; the three validates exit 0).
+- Real runs, final pair, on the fixed graders (2 runs a case):
+
+  | case | old text | new text |
+  |---|---|---|
+  | `architect-carries-the-rules` | 0.86, 0.86 (`rules-carried-line` missed) | 1.00, 1.00 |
+  | `architect-checks-its-values` | 1.00, 1.00 | 1.00, 1.00 |
+
+- What the runs show, and do not. The new section is written and filled as asked: both new-text plans list the design's stated limit, the `CLAUDE.md` rule, the earlier Retro line and the project's function. The old text already named the function, the leak test and the Retro's file in every run, so on this fixture the case separates old from new only by the Rules Carried line. One of the two old-text plans did not mention the design's stated limit; both new-text plans did. The widened values case does not separate old from new at all: the old text finds the two new pins too. Neither fixture is big enough for the wider search to matter, and two runs a side cannot show a rate.
+- Not done: no row in `evals/SCORECARD.md` (a release step), no version bump, nothing pushed. The other `agents` cases were not run.
+
+### Retro
+
+- run-plan [missed]: the session's draft asked for a values fixture that a plan could only pass by naming test functions, and for pins the old text finds as easily as the new, so four real runs scored 0 on right plans and the case shows no difference; should have run the old text on the fixture before fixing the grader's shape (real runs, fix batch 1)
