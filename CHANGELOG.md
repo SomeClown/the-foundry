@@ -30,8 +30,15 @@ function the project already has for a step the plan wrote out by hand.
   next to the new command and one on a saved screen, among 24 small test files
   that pin nothing the plan changes. A new case, `architect-carries-the-rules`,
   wants the plan to name the project's masking function, the test file
-  `CLAUDE.md` asks for, a file an earlier Retro says was left out, and a
-  Rules Carried line.
+  `CLAUDE.md` asks for, a file an earlier Retro says was left out, the
+  limit the design states, and a Rules Carried line.
+- Measured on 2026-12-25, old text against new, and it is thin. The old text
+  already found every pin and every rule in these fixtures, and in two harder
+  ones tried and not kept (4 of 4 runs each, on both texts). What differed: the
+  new text writes the Rules Carried section (6 of 6 plans; the old text has no
+  such section), and its plans named the design's stated limit in 5 of 6 runs
+  against 2 of 6. Whether either change lowers the misses on a real project is
+  not shown.
 
 ## [3.3.2] — 2026-12-19
 

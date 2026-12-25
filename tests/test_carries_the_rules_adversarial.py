@@ -22,7 +22,7 @@ TALLY = R.CV_CASE
 CARRIED = "\n### 8. Rules Carried\n"
 CV_AT = R.CV_REPORT.index("### 7. Checked Values")
 INBOX_GRADERS = ("names-the-joined-function", "names-the-leak-test", "names-the-file-from-the-retro",
-                 "rules-carried-line")
+                 "names-the-stated-limit", "rules-carried-line")
 
 
 def rules_grader():

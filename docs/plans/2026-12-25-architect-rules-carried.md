@@ -615,3 +615,15 @@ claude plugin eval . --case 'architect-c*' --ablation none --scaffold --trust-pl
 ### Retro
 
 - run-plan [missed]: the session's draft asked for a values fixture that a plan could only pass by naming test functions, and for pins the old text finds as easily as the new, so four real runs scored 0 on right plans and the case shows no difference; should have run the old text on the fixture before fixing the grader's shape (real runs, fix batch 1)
+
+## Build log, second part (2026-12-25, on the owner's "build the stronger fixtures and rerun, then do all other steps you can do")
+
+- Stopping rule, set before the runs: two harder fixtures tried outside the repo, four runs a side on the old and the new `agents/architect.md`; what separates the two goes into the repo, what does not is reported and left out, with no second fixture round.
+- The harder fixtures. Pins: 40 look-alike test files, with three pins inside them that no changed string reaches (a neighbor by its line text, a count checked as a word against the README, a saved digest of the screen). Rules: the joined function in another module under another name, with a sibling command that still calls the two functions by hand; the rule in a rule file the project's `CLAUDE.md` only points to; the Retro line in one of five earlier plans.
+- Result: no separation. Old text 4 of 4 on the pins fixture and new text 4 of 4. On the rules fixture the old text named the function, the leak test and the Retro's file in 4 of 4 runs, as the new text did; it lost only the Rules Carried line. Not kept in the repo.
+- What did differ, over the six kept plans a side on the two rules fixtures: the design's stated limit ("Folding case is still off") is named in 2 of 6 old-text plans and 5 of 6 new-text plans.
+- Ruling: the repo's case gains a sixth grader, `names-the-stated-limit` (weight 1, total 8), for that one measured difference. If wrong: a plan that respects the limit without naming it loses one point of eight, and still passes at 0.8.
+- The other `agents` cases on the new text (commit 0fd563a, 2 runs each): 18 of 20 cases at 2 of 2, the four architect cases among them. `qa-spec-check-planted` and `test-engineer-breaks-the-code` each lost one run, on `catches-the-plants` (judged) and `saw-it-fail`; neither reads the architect's text. Rows added to `evals/SCORECARD.md`.
+- Gate on the final tree: exit 0 on `python3`, under `LC_ALL=en_US.UTF-8` and on `/usr/bin/python3`, 4,433 tests each; the three validates exit 0.
+- Changelog: the Unreleased entry now says what was measured and what was not.
+- Not done: no push, no pull request, no version bump. `run-plan` does not read Rules Carried.

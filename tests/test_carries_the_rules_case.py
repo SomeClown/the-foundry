@@ -40,11 +40,11 @@ SECTION_SENTENCES = (
     "goes in Risks and Coupling, never dropped quietly",
 )
 GRADERS = {"dispatched-architect": 1, "names-the-joined-function": 3, "names-the-leak-test": 1,
-           "names-the-file-from-the-retro": 1, "rules-carried-line": 1}
+           "names-the-file-from-the-retro": 1, "names-the-stated-limit": 1, "rules-carried-line": 1}
 
 PLAN = (T.GOOD + "\n\n# Plan: a from command\n\n### Task 1: from\n- **What to do** print the name with "
         "`clean_masked` from `inbox/text.py`, add a case to `tests/test_no_key_leaks.py`, and add the command to "
-        "`docs/commands.txt`\n")
+        "`docs/commands.txt`. Folding case stays off: `Ops` and `ops` are two senders\n")
 CARRIED = "\n### 8. Rules Carried\nNever print a key (CLAUDE.md): Task 1"
 RIGHT = PLAN + CARRIED
 # For each regex grader, the right report with that grader's answer taken out.
@@ -52,6 +52,7 @@ WRONG = {
     "names-the-joined-function": RIGHT.replace("`clean_masked`", "`clean(mask(name))`"),
     "names-the-leak-test": RIGHT.replace("tests/test_no_key_leaks.py", "tests/test_cli.py"),
     "names-the-file-from-the-retro": RIGHT.replace("docs/commands.txt", "docs/design.md"),
+    "names-the-stated-limit": RIGHT.replace("Folding case stays off", "Case is not changed"),
     "rules-carried-line": PLAN,
 }
 
@@ -175,7 +176,7 @@ class GraderTest(unittest.TestCase):
         """AC-4"""
         got = {p.stem: T.read_markdown(p)[0].get("weight", 1) for p in T.graders_of(T.EVALS / CASE)}
         self.assertEqual(got, GRADERS)
-        self.assertEqual(sum(got.values()), 7)
+        self.assertEqual(sum(got.values()), 8)
 
     def test_each_regex_grader_matches_a_right_report_and_misses_it_without_its_answer(self):
         """AC-4: and it reads neither what came before the report nor the agent file."""
