@@ -63,6 +63,14 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    is corrected by ruling.
    A plan with no such list came from an older architect: say so in the build
    log and go on.
+   Then read the plan's Rules Carried, and check that each builder will see
+   its rules. A rule given to a task by number is in that task's What to do,
+   and one given to every task is in the rules file. A `uses` line names no
+   task: its function is in the What to do of each task that does that step.
+   What is missing is added by ruling, before any brief is written; the
+   ruling names the task and gives the rule or the function in full.
+   A plan with no such section came from an older architect: say so in the
+   build log and go on.
 8. **Start or resume the build log** (section 6).
 
 ## 2. The loop, per task
@@ -441,7 +449,10 @@ Then dispatch `the-foundry:qa` with the
 package, the design section, the plan, the rulings file path, and the build
 log's parked items to triage. Tell qa to find every test the plan names (in
 its Verify lines and its Testing Strategy) and to report one that doesn't
-exist as `[MISSING]`. qa runs in spec-check mode first (does the branch build what the
+exist as `[MISSING]`. When the plan has Rules Carried, tell qa to check the
+branch against each line that gives a task a rule or names a function to use,
+and to report each one the branch breaks as a gap in its spec section.
+qa runs in spec-check mode first (does the branch build what the
 design describes?), then its usual review.
 When the design or the plan lists ids, its spec section has a line for
 every one.
@@ -496,6 +507,10 @@ didn't catch by itself counts:
 
 One fix round, a builder's NEEDS_CONTEXT question, or anything tried once and
 corrected on the spot, is the loop working: leave it out.
+A ruling that corrects the plan (a wrong value, a rule its task left out) is
+not that: it gets a `[missed]` line, for `architect` when it wrote the plan,
+even though this run didn't dispatch it. A value the plan itself marked
+`not tried` gets none.
 Each line names who did the work: the agent, if one was dispatched, and
 `run-plan` for work the session did itself. Never name an agent that wasn't
 dispatched. Each line gives a kind word, what it did, what it should have

@@ -249,7 +249,8 @@ six months with no memory of the decision is the bad outcome:
 
 **Retro.** Before docs, the session adds a `### Retro` section to the build
 log: one line for each time the team needed correcting that the loop hadn't
-caught by itself, or `- none`. Any lines also go to `~/.foundry/retro.md`,
+caught by itself, or `- none`. The helper Task 4's plan got wrong is one, since a
+ruling had to correct the plan. Any lines also go to `~/.foundry/retro.md`,
 where a repeat of an earlier mistake shows up across projects.
 
 **Docs.** `docs` gets §14, the plan, and the build log. It updates CLAUDE.md

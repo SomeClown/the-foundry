@@ -4,6 +4,35 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [Unreleased]
+
+### run-plan reads the rules the plan carries
+
+3.4.0 gave the architect's plan a Rules Carried section, and nothing read it. A
+rule the section gave to a task whose own text left it out never reached the
+builder, whose brief is that task's text and nothing more.
+
+- `skills/run-plan/SKILL.md`, Before Task 1, step 7: the session checks that
+  each rule is where its builder will see it (the task's What to do, or the
+  rules file for a rule that binds every task), and that a function the plan
+  names is in each task that does that step. What is missing is added by
+  ruling before any brief is written. It adds no stop for the user.
+- The qa pass: `qa` checks the branch against the same lines, and a broken one
+  is a gap in its spec section.
+- Retro: a ruling that corrects the plan now gets an `architect [missed]` line,
+  unless the plan itself marked the value `not tried`. Before, the rule for
+  anything "corrected on the spot" could be read as leaving it out.
+- Evals: a new case, `run-plan-reads-rules-carried`. Its plan carries a rule and
+  a function that Task 1's text leaves out, and its two graders want both in the
+  rulings file by the time Task 1's brief is written.
+- Measured on 2026-12-25, two runs a side: the case does not tell the old text
+  from the new. The old `run-plan` text passed it 2 of 2 on the first graders
+  and 2 of 2 on the fixed ones, since a session that reads the plan end to end
+  rules on both gaps anyway. The new text passed 1 of 2, then 2 of 2; the one
+  miss was a run whose writes under `.git/foundry-run/` the eval sandbox
+  refused, so it wrote no rulings file. The case stays as a check that the step
+  is done. The qa and Retro sentences have no real-session check.
+
 ## [3.4.0] — 2026-12-25
 
 ### The architect carries the rules that already bind a change
