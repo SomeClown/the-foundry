@@ -314,7 +314,8 @@ version, so you don't have to take my word for it:
   UI code, tests, config and infrastructure, documentation). `test-engineer` also breaks code briefly to prove a test can fail and edits it back. The skills write
   design and plan files into `docs/`, and `run-plan` and `debug` keep their
   working files in `.git/foundry-run/`, inside the git directory where nothing
-  gets tracked. At the end, a run that needed correcting also appends a retro
+  gets tracked, or in `.foundry-run/` at the top of your project, which git is
+  told to ignore, when the session can't write there. At the end, a run that needed correcting also appends a retro
   to `~/.foundry/retro.md` (or the file named by `FOUNDRY_RETRO_FILE`, if you
   set it): the date, the repo's top folder's name, the plan file's name, the
   bug's short name or what shipped, and one line per correction. A run with

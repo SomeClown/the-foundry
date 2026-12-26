@@ -42,6 +42,16 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    directory, it's never tracked and needs no `.gitignore` entry, it survives
    compaction and new sessions (a session scratchpad doesn't), and each
    worktree gets its own. Write its path into the build log header.
+   If a write into it is refused (yours, or a dispatched agent's), the
+   session's settings forbid writes inside the git directory: don't retry it,
+   and don't try another tool or another command on the same path. Use
+   `.foundry-run/<plan-basename>/` at the top of the working tree instead
+   (`git rev-parse --show-toplevel` prints it; a worktree has its own).
+   Before anything else goes in, write `.foundry-run/.gitignore` holding the
+   one line `*`, so git ignores the folder and that file with it, and check
+   that `git status --short` shows nothing new. Copy over anything already
+   written, make the header's `Work dir:` line name the new folder, log the
+   move under Decisions, and give any agent you resume the new paths.
 6. **Make the rules file.** Copy the plan's global rules verbatim (hard rules,
    tripwires, "no new dependencies", voice rules, files nobody may read) into
    `<work dir>/rules.md`, then the gate from step 4 with any failures it's
@@ -408,6 +418,16 @@ else already staged in the plan file (an earlier ruling) is a real change, and
 is committed as usual. Exit 1 means the edit landed. If the line isn't there and the
 exit is 0 anyway, the edit missed: redo it.
 
+**Once the commit is in, clear the task's bulk.** From this run's work
+directory, remove what the task left that isn't a record: copies of the tree,
+build output, caches, raw output nothing points at. The records stay: briefs,
+reports, diff packages, `rules.md`, `rulings.md`, and any file the build log
+names. Take the size with `du -sh` first, remove each item by its full path
+written out, never through a variable, and say in your one-line narration
+what went and how big it was. This is the run's scratch, which section 5 lets
+you delete. A refused removal stays where it is: say so and go on, and don't
+move the folder for it. The same goes after a fix batch's commit.
+
 ## 3. Shape rules
 
 - **One writer at a time.** implement, frontend, test-engineer, and docs all
@@ -621,6 +641,8 @@ One message:
 - the hand checks: each real path that needs the owner and each check that
   wasn't run, with its id where it has one and what to do. A plan with none
   says "the plan named no real-path checks"
+- the work directory's path and its size (`du -sh`), and that it can be
+  deleted once the branch is merged
 - questions only the user can answer, numbered, with options and a
   recommendation; each ruling that changes what a user sees is one of them,
   with its `Tried:` or `Read:` ending
@@ -714,7 +736,8 @@ section 5 says.
 log and `git log`, and trust them over your memory. A task with a `complete`
 line is done; don't redo it (its commit is the one whose subject starts
 `Task N:`). For the task in progress, the base is `HEAD`, since its commit
-hasn't happened yet.
+hasn't happened yet. The work directory is the folder the header's `Work dir:`
+line names, which may not be in the git directory.
 
 **The retro picks up where it stopped.** A `### Retro` section in the build
 log means the step ran up to that point (an early stop wrote it). When the run
@@ -740,7 +763,8 @@ Then:
   dispatch. Check them against the brief, then either carry on from step 4 or
   discard them with the user's okay.
 - **The work directory is gone** (a reboot, a cleaned git directory): make it
-  again, rebuild the brief and rules from the plan and `rulings.md` from the
+  again at the path the header names (`.foundry-run/` gets its `.gitignore`
+  first), rebuild the brief and rules from the plan and `rulings.md` from the
   build log's rulings, and tell the next builder
   that the earlier report is lost and the working-tree diff is the record of
   what was tried. The builder's agent id is gone too, so the next round is a
