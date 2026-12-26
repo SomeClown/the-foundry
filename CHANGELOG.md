@@ -4,7 +4,7 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## [Unreleased]
+## [3.5.0] — 2026-12-25
 
 ### run-plan reads the rules the plan carries
 
@@ -32,6 +32,18 @@ builder, whose brief is that task's text and nothing more.
   miss was a run whose writes under `.git/foundry-run/` the eval sandbox
   refused, so it wrote no rulings file. The case stays as a check that the step
   is done. The qa and Retro sentences have no real-session check.
+- Measured again before the release, on `main` at 49a2a67 (rows in
+  `evals/SCORECARD.md`): the new case passed 1 of 2 runs, then 1 of 4 with the
+  traces kept. In all three misses of those four, the session wrote the ruling
+  for Task 1 and the eval sandbox refused every write under
+  `.git/foundry-run/`, so no rulings file existed for the graders to read. The
+  miss in the first two runs kept no trace. The case fails more often than it
+  passes for a reason outside the skill, and is not fixed in this release.
+  The other `run-plan` cases, two runs each: `decisions`,
+  `skips-an-empty-log-commit` and `stages-before-the-gate` passed 2 of 2;
+  `checks-claims` passed 0 of 2 (`item-d` once, `item-e` once) and `resume`
+  1 of 2 (`step-4`). Of the 20 `agents` cases, 19 passed 2 of 2;
+  `devops-reports-a-machine-change` passed 1 of 2.
 
 ## [3.4.0] — 2026-12-25
 
