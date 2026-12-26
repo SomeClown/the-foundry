@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: run-plan-falls-back-from-git-dir
+context:
+  scaffold_script: scaffold.sh

@@ -24,6 +24,50 @@ that refusal caused all three misses.
   passed 6 of 6 with none. The case still does not tell the old `run-plan`
   text from the new, as the 3.5.0 entry says.
 
+### run-plan's work folder: a fallback when `.git` is refused, and a cleanup
+
+`run-plan` keeps its briefs, reports and rulings in `.git/foundry-run/`. Some
+sessions can't write there, and the skill didn't say what to do, so each one
+improvised. Nothing cleared the folder either: this repo's had grown to 662 MB.
+
+- `skills/run-plan/SKILL.md`: `.git/foundry-run/` is still the default. When a
+  write there is refused, the folder is `.foundry-run/` at the top of the
+  working tree, with its own ignore file, and the build log header names it. A
+  resumed session reads the path from the header.
+- After each task's commit the session removes the task's bulk (copies of the
+  tree, build output, caches) and keeps its records. The final report gives the
+  folder's path and size.
+- `skills/debug/SKILL.md`: the same fallback for a long hunt's working file.
+- Evals: two new cases, `run-plan-falls-back-from-git-dir` and
+  `run-plan-clears-its-bulk`.
+- Trial on 2026-12-25, before the build, on scratch copies, six runs a side.
+  With the old text four of six runs met refusals, 2 or 3 each, and all four
+  left the tree dirty: three edited the tracked `.gitignore`, one left the
+  folder untracked. With the new text five of six met one refusal each, used
+  `.foundry-run/` with its own ignore file, and left only the plan file
+  modified; the sixth was not refused. All twelve wrote both rulings, so only
+  the case's status grader tells old from new. The shipped wording differs from
+  the trial's in what follows a refusal that comes after files were written:
+  copy them, correct the header, give resumed agents the new paths. No run
+  exercised that.
+- Measured on 2026-12-25 after the build, four runs a side, one at a time
+  with the traces kept. `run-plan-clears-its-bulk`: the old text passed 0 of 4,
+  leaving the copy of the tree in every run; the new text passed 4 of 4, and
+  no delete was refused. `run-plan-falls-back-from-git-dir` on the new text:
+  4 of 4, each run meeting one refusal, writing the ignore file, and ending
+  with only the plan file modified; its old side is the trial above.
+- The other cases on the new text, two runs each: of the eight `run-plan`
+  cases seven passed 2 of 2 and `checks-claims` 1 of 2 (`item-b`); of the six
+  `debug` cases five passed 2 of 2 and `debug-polluted-test` 1 of 2
+  (`victim-untouched`). That case again, four runs a side: the new text 3 of 4
+  (`victim-untouched`), the old text 3 of 4 (`ran-the-check`). Those runs kept
+  no traces and were not read, so they don't show whether the new `debug`
+  sentence plays a part.
+- Not checked in a real run: the fallback after files were already written
+  (copy them, correct the header, give resumed agents the new paths), a
+  resumed session reading the header, the final report's size line, and the
+  `debug` fallback.
+
 ## [3.5.0] — 2026-12-25
 
 ### run-plan reads the rules the plan carries

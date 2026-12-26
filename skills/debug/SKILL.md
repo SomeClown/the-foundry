@@ -142,7 +142,9 @@ you which one mattered.
 For a hunt that runs long (past a compaction, or across sessions), keep the
 hypotheses and results in
 `$(git rev-parse --git-dir)/foundry-run/debug-<slug>.md`, one line each, so
-nothing gets tested twice.
+nothing gets tested twice. If that write is refused, don't retry it: the file
+goes in `.foundry-run/` at the top of the working tree instead, once
+`.foundry-run/.gitignore` holds the one line `*`. A resumed hunt looks in both.
 
 ## 5. Pin it, then fix it
 
