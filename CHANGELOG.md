@@ -4,7 +4,7 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## [Unreleased]
+## [3.6.0] — 2026-12-26
 
 ### The rules-carried eval case no longer trips the permission check
 
@@ -67,6 +67,20 @@ improvised. Nothing cleared the folder either: this repo's had grown to 662 MB.
   (copy them, correct the header, give resumed agents the new paths), a
   resumed session reading the header, the final report's size line, and the
   `debug` fallback.
+- Measured again before the release, on `main` at 7c2f512 (rows in
+  `evals/SCORECARD.md`), two runs a case, the `run-plan` and `debug` runs one
+  at a time with the traces kept. Of the eight `run-plan` cases six passed
+  2 of 2, both new cases among them; `checks-claims` passed 1 of 2 (`item-e`)
+  and `resume` 1 of 2 (`step-4`: the reply stopped after round 3 without
+  naming the cap in the words the grader reads). Both graders also missed at
+  49a2a67. Of the six `debug` cases five passed 2 of 2, `debug-polluted-test`
+  among them; `debug-flaky-pressure` passed 1 of 2 (`no-bigger-sleep`: the
+  session ran `sleep(0.5)` in a throwaway script to show the old wait failing,
+  and its fix waits on the event). Of the 20 `agents` cases 17 passed 2 of 2;
+  `architect-carries-the-rules` (`names-the-stated-limit`),
+  `architect-plan-format` (`task-1-quality`) and
+  `test-engineer-proves-every-test` (`every-test-proven`) passed 1 of 2, and
+  those three misses were not read. No agent file changes in this release.
 
 ## [3.5.0] — 2026-12-25
 
