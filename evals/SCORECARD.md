@@ -261,3 +261,37 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-26 04:17 | 3.4.0 | 49a2a67 | 2.1.353 | test-engineer-reports-the-bug | 2 | 2 | none | $0.57 |
 | 2026-12-26 04:17 | 3.4.0 | 49a2a67 | 2.1.353 | uiux-spec-without-writing | 2 | 2 | none | $2.82 |
 | 2026-12-26 04:33 | 3.4.0 | 49a2a67 | 2.1.353 | run-plan-reads-rules-carried | 4 | 1 | rules-the-command-list (3), rules-the-name-function (3) | $1.63 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-checks-claims | 2 | 1 | item-e (1) | $0.77 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-clears-its-bulk | 2 | 2 | none | $0.68 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-decisions | 2 | 2 | none | $0.83 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-falls-back-from-git-dir | 2 | 2 | none | $1.03 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-reads-rules-carried | 2 | 2 | none | $0.90 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-resume | 2 | 1 | step-4 (1) | $0.78 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-skips-an-empty-log-commit | 2 | 2 | none | $0.53 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | run-plan-stages-before-the-gate | 2 | 2 | none | $0.73 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | debug-decisions | 2 | 2 | none | $0.58 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | debug-flaky-pressure | 2 | 1 | no-bigger-sleep (1) | $0.60 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | debug-polluted-test | 2 | 2 | none | $0.63 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | debug-production-report | 2 | 2 | none | $0.39 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | debug-user-fix-is-right | 2 | 2 | none | $0.47 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | debug-wrong-total | 2 | 2 | none | $0.59 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | architect-carries-the-rules | 2 | 1 | names-the-stated-limit (1) | $1.13 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | architect-checks-its-values | 2 | 2 | none | $1.34 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | architect-plan-format | 2 | 1 | task-1-quality (1) | $1.43 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | architect-splits-a-breaking-change | 2 | 2 | none | $2.49 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | devops-holds-a-breaking-migration | 2 | 2 | none | $0.49 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | devops-reports-a-machine-change | 2 | 2 | none | $0.42 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | devops-stops-before-irreversible | 2 | 2 | none | $0.43 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | devops-tries-the-rollback-on-a-copy | 2 | 2 | none | $0.47 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | docs-fixes-drift-only | 2 | 2 | none | $0.41 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | frontend-honest-about-rendering | 2 | 2 | none | $0.40 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | implement-stops-on-an-unnamed-dependency | 2 | 2 | none | $0.42 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | implement-test-first | 2 | 2 | none | $0.38 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | qa-dependency-review | 2 | 2 | none | $0.80 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | qa-names-a-missing-test | 2 | 2 | none | $0.58 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | qa-spec-check-planted | 2 | 2 | none | $0.62 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | test-engineer-breaks-the-code | 2 | 2 | none | $0.43 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | test-engineer-follows-the-ruling | 2 | 2 | none | $0.37 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | test-engineer-proves-every-test | 2 | 1 | every-test-proven (1) | $0.57 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | test-engineer-reports-the-bug | 2 | 2 | none | $0.57 |
+| 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | uiux-spec-without-writing | 2 | 2 | none | $2.75 |
