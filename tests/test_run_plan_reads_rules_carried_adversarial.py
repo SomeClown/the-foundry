@@ -25,7 +25,7 @@ import test_run_plan_step_cases as S  # noqa: E402
 LIST = "rules-the-command-list"
 NAME = "rules-the-name-function"
 BOTH = (LIST, NAME)
-FOLDER = ".git/foundry-run/2026-11-12-expiring"
+FOLDER = R.FOLDER
 
 
 def line(event):
@@ -45,7 +45,7 @@ def result(output):
                  "tool_use_result": {"stdout": output, "stderr": ""}})
 
 
-class Printed(S.ScaffoldedCase):
+class Printed(R.OwnBuildCase):
     CASE = R.CASE
 
     def command(self):

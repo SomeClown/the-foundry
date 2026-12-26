@@ -13,8 +13,10 @@ chmod +x work/bin/git
 cd work
 # maintenance.auto=false: otherwise git can start a detached repack that outlives this script
 G="./bin/git -c maintenance.auto=false -c user.name=Owner -c user.email=owner@example.com"
-./bin/git init -q -b main
-printf 'bin/\n' >> .git/info/exclude
+# the git folder sits outside .git: the eval's permission mode refuses writes into .git, and the skill's work folder
+# goes under the git dir
+./bin/git init -q -b main --separate-git-dir ../store
+printf 'bin/\n' >> ../store/info/exclude
 printf '__pycache__/\n' > .gitignore
 : > pantry/__init__.py
 : > tests/__init__.py

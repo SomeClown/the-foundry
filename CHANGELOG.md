@@ -4,6 +4,26 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [Unreleased]
+
+### The rules-carried eval case no longer trips the permission check
+
+The eval runs in a permission mode that refuses writes into `.git`, and
+`run-plan` keeps its work folder there. So a session that wrote the right ruling
+had it refused, and the graders found no rulings file. On `main` at 49a2a67 the
+case `run-plan-reads-rules-carried` passed 1 of 4 runs with traces kept, and
+that refusal caused all three misses.
+
+- Evals: the case's fixture repo keeps its git folder in a sibling folder,
+  `store`, so the skill's work folder is outside `.git`. The prompt's last
+  command reads the rulings file from there. The graders are unchanged, and no
+  agent or skill file changed.
+- Measured on 2026-12-25, one run at a time with the traces kept: the fixed
+  case passed 6 of 6 runs, and none of the six traces holds a permission
+  denial. A prototype of the same change, run before it was built, also
+  passed 6 of 6 with none. The case still does not tell the old `run-plan`
+  text from the new, as the 3.5.0 entry says.
+
 ## [3.5.0] — 2026-12-25
 
 ### run-plan reads the rules the plan carries
