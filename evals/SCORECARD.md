@@ -336,3 +336,5 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-27 13:40 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-follows-the-ruling | 4 | 4 | none | $0.78 |
 | 2026-12-27 13:41 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-proves-every-test | 4 | 3 | every-test-proven (1) | $1.07 |
 | 2026-12-27 13:43 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-reports-the-bug | 4 | 4 | none | $1.17 |
+| 2026-12-27 16:17 | 3.6.0 | 56ee5c7 | 2.1.353 | run-plan-checks-claims | 4 | 2 | item-b (2) | $2.54 |
+| 2026-12-27 16:18 | 3.6.0 | 56ee5c7 | 2.1.353 | run-plan-decisions | 4 | 4 | none | $3.01 |
