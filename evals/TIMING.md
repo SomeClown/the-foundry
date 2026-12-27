@@ -9,3 +9,4 @@ How long a `run-plan` run takes, and where the time goes, on a fixed fixture. `e
 
 | Started (UTC) | Plugin | Commit | Claude Code | Session model | Case | Runs | Seconds per task | Model share | Whole-suite seconds | Chosen-test seconds | Whole-suite runs, by who | Dispatches | Resumes | Agents at once |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-27 03:29 | 3.6.0 | f36fb9e | 2.1.353 | claude-opus-5-5 | run-plan-slow-gate | 4 | 330 (322.7 to 350.8) | 41% (39% to 43%) | 125.6 (115.5 to 137.8) | 47.1 (42.8 to 54.5) | session 1 (1 to 1); implement 1.8 (1.7 to 2); qa 0 (0 to 0); test-engineer 0.7 (0.7 to 1) | 3 (3 to 3.3) | 0 (0 to 0) | 1.00 (1.00 to 1.00) |
