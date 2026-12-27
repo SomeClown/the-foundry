@@ -9,8 +9,12 @@ the command that runs the whole suite; --test is the start of a command that run
 "CAN'T TIME: <what>: <why>" and exits 2 with nothing written.
 
 Limits:
-- A loop counts as one test run, though all its time is counted.
-- Tests started from inside a Python script, or from a heredoc fed to a shell, aren't seen.
+- A loop, or a shell function called many times, counts as one test run, though all its time is counted.
+- Tests started from a script file, shell or Python, from inline Python, or from a heredoc fed to a shell, aren't seen.
+- A per-agent order line records "edit" only for Write and Edit calls. A file written through Bash (a heredoc, a Python
+  one-liner) isn't one, so the line can't show whether a whole-suite run came before an agent's first written test.
+  Read that by hand.
+- Only a Bash call's run_in_background marks a background test run. A command ended with & counts as a foreground run.
 - Tasks are told apart by their commits, which holds only for tasks run one after another.
 - A call with no result adds no time of its own.
 - An agent's stretch of work ends at its task_notification when that is later than its last event: a trace holds no
@@ -36,6 +40,7 @@ from scorecard import (COMMIT_RE, PLUGIN, RESULT_NAME, Refused, cell, split_row,
 HEADER = ("| Started (UTC) | Plugin | Commit | Claude Code | Session model | Case | Runs | Seconds per task | Model share "
           "| Whole-suite seconds | Chosen-test seconds | Whole-suite runs, by who | Dispatches | Resumes | Agents at once |")
 MIN_RECORDED = 4
+AGENT_NAME = re.compile(r"[A-Za-z0-9:._-]{1,80}")
 DROPPED = {"-q", "-v", "-b", "-f", "-B", "--quiet", "--verbose", "--buffer", "--failfast"}
 PYTHON = re.compile(r"python(\d+(\.\d+)*)?")
 EVENTS_WITH_TIME = ("assistant", "user")
@@ -746,9 +751,9 @@ def record_row(args, counted_runs, values, by_who):
             raise Refused("--record", "the %s is missing or unprintable" % label)
         shared[label] = got[0]
     started = min(started_text(m["started"], m["where"]) for m in metas)
-    for name, _ in by_who:
-        if not name.isprintable():
-            raise Refused("--record", "an agent type is unprintable")
+    for name, _ in by_who:  # a type is model-written text, and this table is committed
+        if not AGENT_NAME.fullmatch(name):
+            raise Refused("--record", "an agent type isn't 1 to 80 letters, digits or :._-")
     cells = [
         started, shared["plugin version"], commit, shared["Claude Code version"], shared["session model"],
         shared["case"], len(counted_runs), values["seconds per task"], values["model share"],

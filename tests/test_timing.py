@@ -473,6 +473,29 @@ class RecordTest(TimingCase):
         self.assertEqual(self.card.read_text(encoding="utf-8"), TIMINGS)
         self.assertEqual(list(self.dir.glob(".scorecard-*")), [])
 
+    def typed(self, agent_type, folder):
+        """Four worked examples whose first dispatch names this agent type, as a result file."""
+        traces = [worked_example() for _ in range(4)]
+        for t in traces:
+            for e in t.events:
+                for block in e.get("message", {}).get("content", []):
+                    if block.get("name") == "Agent" and "implement" in block["input"]["subagent_type"]:
+                        block["input"]["subagent_type"] = agent_type
+        return self.results(traces, folder=folder)
+
+    def test_an_agent_type_with_more_than_a_name_in_it_is_not_recorded(self):
+        for n, agent_type in enumerate(["[x](http://example.invalid) ; session 99 (99 to 99)", "two words",
+                                        "\u00e9", "x" * 81]):
+            with self.subTest(agent_type=agent_type):
+                self.assertUnchanged(self.record(self.typed(agent_type, "bad%d" % n)))
+
+    def test_an_agent_type_of_name_characters_is_recorded(self):
+        agent_type = "other-plugin:Agent_1." + "x" * 59
+        self.assertEqual(len(agent_type), 80)
+        proc = self.record(self.typed(agent_type, "good"))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(agent_type, self.rows()[0])
+
     def test_fewer_than_four_counted_runs(self):
         self.assertUnchanged(self.record(self.results(3)))
 

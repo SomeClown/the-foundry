@@ -27,7 +27,8 @@ agent or skill file changed.
   - Model share: 41% (39% to 43%).
   - Whole-suite seconds per task: 125.6 (115.5 to 137.8).
   - Chosen-test seconds per task: 47.1 (42.8 to 54.5). This is a floor: tests
-    that `test-engineer` started from Python scripts it wrote aren't seen.
+    that `test-engineer` started from a script file it wrote, shell or Python,
+    aren't seen.
   - Whole-suite runs per task: 3.5 (3.3 to 4). By who: the session 1 (1 to 1),
     `implement` 1.8 (1.7 to 2), `qa` 0 (0 to 0), `test-engineer` 0.7 (0.7
     to 1).

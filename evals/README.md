@@ -152,8 +152,13 @@ Both `--ablation none` and `--keep-temp` are needed. A session without the plugi
 
 The limits:
 
-- A loop counts as one test run, though all its time is counted.
-- Tests started from inside a Python script, or from a heredoc fed to a shell, aren't seen. In the 3.6.0 baseline (4 runs), read by hand, `test-engineer` started tests from Python scripts it wrote, so the chosen-test figures are a floor and that time sits in other tools.
+- A loop, or a shell function called many times, counts as one test run, though all its time is counted.
+- Tests started from a script file, shell or Python, from inline Python, or from a heredoc fed to a shell, aren't seen. In the 3.6.0 baseline (4 runs), read by hand, `test-engineer` started tests from a script file it wrote, shell or Python, so the chosen-test figures are a floor and that time sits in other tools.
+- `--show-commands` lists a command counted as nothing only when its text holds the last word of a `--test` value (`unittest` in the command above), so a call that runs a script file by name can be missed by the hand read.
+- Some commands that do run tests aren't read as test runs: `bash -lc '...'`, `env -u X ...`, `time -p ...`, `nice`, `sudo` and `python3 -W error -m unittest`. And `discover` spelled `-s ./tests`, `-s tests/` or with `-t .` counts as chosen, not whole-suite. So the hand read of `--show-commands` covers the chosen list as well.
+- A per-agent `order:` line records `edit` only for `Write` and `Edit` calls. A file written through Bash (a heredoc, a Python one-liner) isn't an `edit` there, so the line can't show whether a whole-suite run came before an agent's first written test. That is read by hand.
+- Only a Bash call's `run_in_background` marks a background test run. A command ended with `&` counts as a foreground run.
+- Call time includes more than unittest reports. In the 3.6.0 baseline (4 runs), a Bash call with one `python3` command, no whole-suite run and one `Ran N tests in` line took a median 2.08 s longer than the time on that line (23 calls), while a Bash call with no `python3` command took a median 0.27 s in all (98 calls). So a good part of the chosen-test seconds is likely interpreter start-up in the eval sandbox, which any text under test pays on each such call.
 - Tasks are told apart by their commits, which holds only for tasks run one after another.
 
 **What is recorded.** The same command without `--show-commands` and with `--record --commit <sha>` adds one row to `evals/TIMING.md`, and nothing to the scorecard. It needs result files and at least four counted runs that share a case, plugin version, Claude Code version and session model. A row whose started time, case and commit are already there is skipped. A refusal prints `CAN'T TIME:`, exits 2 and writes nothing. The script uses no network and starts no model session. The 3.6.0 baseline, from 4 runs, is the row in that file.
@@ -168,7 +173,8 @@ by accident: one full sweep starts about 190 readers, and it runs only with
 `--eval-dir evals-expensive`. `nesting-smoke` is the cheap check beside it,
 that an agent can start an agent that starts an agent. The cases for a repo
 read in parts, and the scripts that measure and score them, are under "A big
-repo read in parts" below.
+repo read in parts" below. `run-plan-slow-gate` is the case for timing a
+`run-plan` run, under "Timing a plan run" above.
 
 The exact commands (`WORK` is a scratch folder, as an absolute path, since the baseline command runs inside a `cd`; run them one after the other).
 The first run of the new version:
