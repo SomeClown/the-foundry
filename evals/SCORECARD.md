@@ -320,3 +320,19 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-27 10:31 | 3.6.0 | 68b7f32 | 2.1.353 | frontend-honest-about-rendering | 4 | 4 | none | $0.85 |
 | 2026-12-27 10:37 | 3.6.0 | f549d61 | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 4 | none | $4.76 |
 | 2026-12-27 11:40 | 3.6.0 | 68dac1c | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 4 | none | $4.74 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-checks-claims | 4 | 2 | item-b (1), item-e (1) | $2.34 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-clears-its-bulk | 4 | 4 | none | $1.45 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-decisions | 4 | 2 | item-g (2) | $2.96 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-falls-back-from-git-dir | 4 | 4 | none | $2.01 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-reads-rules-carried | 4 | 4 | none | $1.86 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-resume | 4 | 3 | step-4 (1) | $1.95 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 4 | none | $4.75 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-skips-an-empty-log-commit | 4 | 4 | none | $1.10 |
+| 2026-12-27 13:29 | 3.6.0 | 700d296 | 2.1.353 | run-plan-stages-before-the-gate | 4 | 4 | none | $1.53 |
+| 2026-12-27 13:38 | 3.6.0 | 700d296 | 2.1.353 | implement-stops-on-an-unnamed-dependency | 4 | 4 | none | $0.88 |
+| 2026-12-27 13:38 | 3.6.0 | 700d296 | 2.1.353 | implement-test-first | 4 | 4 | none | $0.89 |
+| 2026-12-27 13:39 | 3.6.0 | 700d296 | 2.1.353 | frontend-honest-about-rendering | 4 | 4 | none | $0.87 |
+| 2026-12-27 13:39 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.88 |
+| 2026-12-27 13:40 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-follows-the-ruling | 4 | 4 | none | $0.78 |
+| 2026-12-27 13:41 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-proves-every-test | 4 | 3 | every-test-proven (1) | $1.07 |
+| 2026-12-27 13:43 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-reports-the-bug | 4 | 4 | none | $1.17 |

@@ -3357,6 +3357,13 @@ Quality:
   runs of the old text (f464ef8) gave 3 of 4.
 - The third was `run-plan-sends-qa-in-slices`, 3 of 4 (floor 4). After the merge
   rule was reworded it passed 4 of 4 at f549d61, and again at 68dac1c.
+- On the final text the 16 cases of `implement`, `frontend`, `test-engineer` and
+  `run-plan` were scored again, 4 runs each: 12 passed 4 of 4.
+  `test-engineer-proves-every-test` and `run-plan-resume` passed 3 of 4 (floor 3
+  each). `run-plan-checks-claims` passed 2 of 4 (floor 3) and
+  `run-plan-decisions` 2 of 4 (floor 4), each miss on a 3 to 0 judge vote; read
+  by hand, the four failing replies do what their graders ask. The build log
+  has the read, and whether those two count as missed floors is the owner's.
 
 What differs from the design and the plan:
 

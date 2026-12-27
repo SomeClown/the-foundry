@@ -90,6 +90,13 @@ measured.
     each run after it had changed its tests again. The session sent the
     baseline line in 8 of 12 test dispatches and said nothing about a baseline
     in the other 4. No command in the four runs used `PIPESTATUS`.
+  - The 16 cases of `implement`, `frontend`, `test-engineer` and `run-plan`,
+    4 runs each on the final text: 12 passed 4 of 4.
+    `test-engineer-proves-every-test` passed 3 of 4 (`every-test-proven`) and
+    `run-plan-resume` 3 of 4 (`step-4`). `run-plan-checks-claims` passed 2 of 4
+    (`item-b`, `item-e`) and `run-plan-decisions` 2 of 4 (`item-g` twice), each
+    miss on a 3 to 0 judge vote; read by hand, the four failing replies do what
+    their graders ask.
 
 ### A timing measure for run-plan, and its 3.6.0 baseline
 
