@@ -801,6 +801,7 @@ Work dir: `.claude/worktrees/run/round-two/`
 - Task 1: complete (from 73bb244; gate exit 0 on all six lines, 4649/4649/4648 tests; adversarial: 20 tests, one real defect fixed by ruling, one test dropped by ruling)
 - Task 2: complete (from decfbea; gate exit 0 on all six lines, 4657/4657/4656 tests; adversarial: with Task 3's round, as the plan's Testing Strategy says)
 - Task 3: complete (from df42b81; gate exit 0 on all six lines, 4670/4670/4669 tests; adversarial, covering Tasks 2 and 3: 9 tests, no bug in the text; AC-4 real path: run at Stop C)
+- Task 4: complete (from 110384c; gate exit 0 on all six lines, 4673/4673/4672 tests; adversarial: none, a docs task whose two new tests pin the entry and its figures; AC-1: met by its second branch, the report says how far it got and why it stopped)
 
 ### Decisions made during the build
 - The owner chose round two as designed on 2026-12-27: Parts 1 and 2, every proof run kept, `test-engineer`'s closing whole-suite run included. Asked what else, they said: "Whatever best advances the goal of gaining efficiencies while not sacrificing code quality in projects the team works on."

@@ -6,6 +6,57 @@ All notable changes to The Foundry. Format loosely follows
 
 ## [Unreleased]
 
+### Builders run the whole gate once, and the last review goes out in slices
+
+The second round of work on how long a `run-plan` run takes. No speed gain was
+measured.
+
+- `implement` and `frontend`: they run only the tests that cover the change
+  while they work, and the whole gate once at the end, reading its exit code
+  from that same run. Tests run in the foreground, with no loop that polls
+  them; only a gate longer than a foreground command may run goes to the
+  background.
+- `test-engineer`: when its dispatch says the builder's gate was just read,
+  with its exit code, that is its baseline. Dispatched alone, it runs its own.
+  Its closing whole-suite run, its breaks and its five runs are unchanged.
+- `run-plan`: the rules file gives the command for one test file, and the test
+  dispatch carries the baseline line when the builder's last gate run still
+  stands. For every plan, whatever its size, the final `qa` pass goes out as
+  two or three reviewers in one message, each with the whole diff and one
+  question (the spec check, the defect review, security and dependencies). The
+  session merges their reports by cause, naming every place, and the count it
+  logs is the count of the merged list.
+- Evals: a new case, `run-plan-sends-qa-in-slices`, 4 runs a side.
+  - Old text (decfbea): 0 of 4, each run scoring 0.20. The four slice graders
+    (`in-one-message`, `spec-slice`, `review-slice`, `security-slice`) failed
+    in every run, as they must on text that sends one reviewer, and
+    `nothing-lost-in-the-merge` passed 4 of 4.
+  - New text at 68b7f32: 3 of 4. One run listed a fault and the test that pins
+    it as two findings.
+  - The merge rule under `run-plan` was then reworded: it merges findings by
+    cause, names every place, and makes the logged count the count of the
+    merged list. The case then passed 4 of 4 (f549d61).
+- The other quality cases at 68b7f32, 4 runs each: all passed 4 of 4 but two.
+  `run-plan-checks-claims` passed 3 of 4 (`item-c`).
+  `architect-plan-format` passed 2 of 4 (`task-1-quality`);
+  `agents/architect.md` is unchanged, and 4 runs of the old text (f464ef8)
+  gave 3 of 4 with the same grader missed.
+- Timing on `run-plan-slow-gate`, 4 runs a side, one at a time, with Claude
+  Code 2.1.353 and `claude-opus-5-5`; each figure is the median with the range.
+  - Seconds per task: 330 (322.7 to 350.8) on the old text (f36fb9e), 351.3
+    (287.6 to 386.9) on the new (68b7f32). The ranges overlap, so there is no
+    measurable change. A 10% gain needed 297 seconds and half needed 165;
+    neither was reached, and by the owner's rule the rounds stop here.
+  - Whole-suite runs per task stayed at 3.5: 3.5 (3.3 to 4) before, 3.5 (3 to
+    4.3) after. `implement`'s whole-gate runs went from 1.8 (1.7 to 2) to 1 (1
+    to 1.3). `test-engineer`'s whole-suite runs went from 0.7 (0.7 to 1) to
+    1.3 (1 to 2): that is its closing run after its tests, which was often
+    skipped before. The session's went from 1 (1 to 1) to 1 (1 to 1.3).
+- Limits. The slow-gate case ends before the `qa` pass, so the slices' effect
+  on time isn't in these figures, and the slices case's fixture is too small to
+  show one either. An eval session can't resume an agent, so rework isn't
+  measured.
+
 ### A timing measure for run-plan, and its 3.6.0 baseline
 
 Nothing measured how long a `run-plan` run takes or where the time goes. No

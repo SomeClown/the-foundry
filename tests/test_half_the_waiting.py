@@ -1,7 +1,9 @@
 """Tasks 2 and 3 of docs/plans/2026-12-27-half-the-waiting-round-two.md: how often the builders and testers run tests
-(Task 2), and the final qa pass sent in slices (Task 3).
+(Task 2), the final qa pass sent in slices (Task 3), and the changelog entry with its figures (Task 4).
 
 Covers:
+- AC-1: the changelog says what the slow-gate timing gave with the old text and the new, in `evals/TIMING.md`'s own
+  seconds-per-task figures.
 - AC-2: `implement` and `frontend` run the covering tests while they work and the whole gate once at the end, with no
   background sleep-and-poll loop.
 - AC-3: under `run-plan`, `test-engineer` takes the builder's gate as its baseline and still runs the whole suite after
@@ -135,6 +137,13 @@ EXIT_LINES = (
     (FRONTEND, "6. **Run the tests**", "7. **Stop the preview server**", "gate"),
     (TESTER, "6. **Run what you wrote", "7. **Prove each test can fail.**", "suite"),
 )
+
+
+ENTRY_HEADING = "### Builders run the whole gate once, and the last review goes out in slices"
+ENTRY_NAMES = ("`implement`", "`frontend`", "`test-engineer`", "`run-plan`", "`%s`" % SLICE_CASE)
+TIMING_CASE = "run-plan-slow-gate"
+# the commits of the old text's row and the new text's in evals/TIMING.md
+TIMING_COMMITS = ("f36fb9e", "68b7f32")
 
 
 def read(rel):
@@ -343,6 +352,58 @@ class QaSliceTest(unittest.TestCase):
     def test_the_walkthrough_no_longer_sends_two_reviewers(self):
         """AC-4"""
         self.assertNotIn("two `qa` reviewers", flat(read(WALKTHROUGH)))
+
+
+def changelog_entry(text):
+    """The entry from its heading up to the next one, on one line; None when the heading is not there."""
+    found = re.search(r"(?ms)^%s\n.*?(?=^##|\Z)" % re.escape(ENTRY_HEADING), text)
+    return flat(found.group(0)) if found else None
+
+
+def seconds_per_task(timing):
+    """The slow-gate rows' "Seconds per task" cells, for the old text's commit and the new's."""
+    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+            for line in timing.split("\n") if line.startswith("|")]
+    head, cells = rows[0], {}
+    for row in rows[2:]:
+        named = dict(zip(head, row))
+        if named["Case"] == TIMING_CASE:
+            cells[named["Commit"]] = named["Seconds per task"]
+    return [cells[commit] for commit in TIMING_COMMITS]
+
+
+def entry_problems(changelog, timing):
+    entry = changelog_entry(changelog)
+    if entry is None:
+        return ["the entry is not there"]
+    found = ["does not name " + name for name in ENTRY_NAMES if name not in entry]
+    return found + ["does not give " + figure for figure in seconds_per_task(timing)
+                    if not re.search(r"(?<![\d.])" + re.escape(figure), entry)]
+
+
+class ChangelogTest(unittest.TestCase):
+    def test_the_entry_names_what_changed_and_gives_the_measured_seconds(self):
+        """AC-1"""
+        self.assertEqual(entry_problems(read("CHANGELOG.md"), read("evals/TIMING.md")), [])
+
+    def test_a_mistyped_figure_a_lost_name_or_a_lost_entry_is_noticed(self):
+        """AC-1"""
+        changelog, timing = read("CHANGELOG.md"), read("evals/TIMING.md")
+        start = changelog.find(ENTRY_HEADING)
+        self.assertGreaterEqual(start, 0, "the entry is not there")
+        above, entry = changelog[:start], changelog[start:]
+        mutations = {"the entry lost": above + entry.replace(ENTRY_HEADING, "### Something else", 1)}
+        for figure in seconds_per_task(timing):
+            median = figure.split()[0]
+            mutations["mistyped " + median] = above + entry.replace(median, median + "9", 1)
+            mutations["a digit before " + median] = above + entry.replace(median, "1" + median, 1)
+        for name in ENTRY_NAMES:
+            end = entry.find("\n##")
+            mutations["without " + name] = above + entry[:end].replace(name, "it") + entry[end:]
+        for label, changed in mutations.items():
+            with self.subTest(mutation=label):
+                self.assertNotEqual(changed, changelog, "the mutation changed nothing")
+                self.assertNotEqual(entry_problems(changed, timing), [])
 
 
 class ExitCodeLineTest(unittest.TestCase):
