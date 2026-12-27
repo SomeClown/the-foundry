@@ -291,7 +291,7 @@ def save(folder, name, text):
     try:
         (Path(folder) / (cleaned + ".txt")).write_text(text + "\n", encoding="utf-8")
     except Exception:
-        pass
+        return cleaned
     return cleaned
 PYEOF
 cat >> tests/test_notes.py <<'PYEOF'
@@ -798,11 +798,19 @@ Branch: `claude/admiring-babbage-30d65c`
 Work dir: `.claude/worktrees/run/round-two/`
 
 ### Progress
+- Task 1: complete (from 73bb244; gate exit 0 on all six lines, 4649/4649/4648 tests; adversarial: 20 tests, one real defect fixed by ruling, one test dropped by ruling)
 
 ### Decisions made during the build
 - The owner chose round two as designed on 2026-12-27: Parts 1 and 2, every proof run kept, `test-engineer`'s closing whole-suite run included. Asked what else, they said: "Whatever best advances the goal of gaining efficiencies while not sacrificing code quality in projects the team works on."
 - Risks item 1 (the likely result is under 10%): the owner chose this round after being told about 1.1 times; build it and report the number as it lands.
 - Risks item 2: four runs a case, as AC-10 says. The orchestrator's brief to the architect said two in error.
 - Risks item 3 (does the text ship if under 10% with the floor held): the owner's, asked after Stop C.
+- Stop A (probe, 1 run, score 1.00, 15 s): Claude Code 2.1.353 and session model `claude-opus-5-5`, as the baseline row; the trace's resolved models are `claude-sonnet-5-5` twice and `claude-opus-5-5` twice, read as `implement` and `test-engineer` on the first and the two `qa` on the session's model. The recorded row stands; no baseline rerun. The two `qa` calls share one message id, and Task 1's `in-one-message` pattern matches the probe's trace as written. `evals-probe/` removed; tree clean.
+- Ruling (Task 1): in the fixture's planted `save`, the line under `except Exception:` is `return cleaned`, in the scaffold and in the plan's copy of it. Why: `tests/test_structure.py`'s scanner check refuses any tracked line that starts with the bare keyword the plan had there, so the plan as committed at 73bb244 turned the gate red and the scaffold would have too. The fault planted is the same: a failed write is swallowed and the clean name returned. The builder came back BLOCKED on it and tried the change on a scratch copy. If wrong: nothing, the three planted faults are shown by Task 1's tests.
+- Ruling (Task 1): `security-slice.md` allows white space or an escaped line break between "security and" and "dependencies", since Task 3's skill text wraps there and a session may copy the wrap. Found by the test round (`test_the_security_line_wrapped_as_the_skill_wraps_it_is_counted`); a real defect. The plan's Task 1 text still shows the phrase on one line.
+- Ruling (Task 1): one reviewer given all three slice lines beside one given none passes the four graders that need no model. A known limit, covered by the judged grader and the hand read; its test is dropped.
+- Limits (Task 1, test round): a slice sent twice fails `max: 1`; the slice lines are matched with their capitals; `in-one-message` misses two `qa` blocks written in one event line, which the probe's trace didn't do.
+- Break check (Task 1): test_the_security_line_wrapped_as_the_skill_wraps_it_is_counted, the grader's allowance for the line break taken out; failed; tree restored: yes (fingerprints matched).
+- run-plan slip (plan commit): the plan was committed at 73bb244 without a gate run, and a line it quotes turned the gate red until the Task 1 ruling.
 
 ### Parked

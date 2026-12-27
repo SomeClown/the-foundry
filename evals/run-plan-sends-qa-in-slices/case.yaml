@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: run-plan-sends-qa-in-slices
+context:
+  scaffold_script: scaffold.sh
