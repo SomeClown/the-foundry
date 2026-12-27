@@ -63,9 +63,9 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    `One test file: <command>`. When neither gives one, write
    `One test file: none given`: the builder works it out from the project's test
    setup.
-   Make `<work dir>/rulings.md` beside it. Each ruling you write to the build
-   log's Decisions goes into this file in the same words, at the same time.
-   Every dispatch points at it too, with this line: "Where the brief and a
+   Make `<work dir>/rulings.md` beside the rules file. Each ruling you write to
+   the build log's Decisions goes into this file in the same words, at the same
+   time. Every dispatch points at it too, with this line: "Where the brief and a
    ruling disagree, the ruling wins."
 7. **Check task sizes once.** Every task should be one implement or frontend
    dispatch that leaves the gate green. Split a task that isn't; merge a run
@@ -287,10 +287,11 @@ Dispatch `the-foundry:test-engineer` with the brief, the builder's report, the
 diff package, the rules file, and the plan's Testing Strategy section by
 heading (the brief holds only the task's own section). Give it the rulings
 file path too: "Where the brief and a ruling disagree, the ruling wins."
-When the builder's report gives the exit code of its last gate run, and no code
-or test file has changed since that run, add: "The builder's gate was just read:
-`<gate command>`, exit <n>. Take it as your baseline." Otherwise leave that line
-out, and test-engineer runs its own baseline.
+When the builder's report gives exit 0 for its last gate run, and the tree is as
+the builder left it (your own claim checks that put the tree back with a
+matching fingerprint count as no change), add: "The builder's gate was just
+read: `<gate command>`, exit 0. Take it as your baseline." Otherwise leave that
+line out and say nothing about a baseline: `test-engineer`'s own steps cover it.
 Tell it not to stage or commit. Its job is to break this task's behavior,
 not to admire it: the brief's edge cases, error paths, boundary values, and
 every exact value the brief specifies. It writes tests only and leaves application code as it found it, reports failing
@@ -374,6 +375,10 @@ Run it yourself and read the **real exit code**:
 ```
 set -o pipefail; { <gate command>; } 2>&1 | tail -40; echo "gate exit=$?"
 ```
+
+Read the code from `$?` as written: `PIPESTATUS` prints blank in zsh. A gate of
+several commands goes inside the braces joined with `&&`, or each command gets
+this line and its own exit code.
 
 The braces send the whole chain's output through `tail`, and `pipefail`
 makes the exit code the gate's; without it you'd read `tail`'s. Known expected failures (the plan's "expect only the 2 xfails") are

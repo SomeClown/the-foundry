@@ -44,10 +44,19 @@ SLICE_CASE = "run-plan-sends-qa-in-slices"
 SLICE_GRADERS = ("spec-slice", "review-slice", "security-slice")
 
 FOREGROUND = "Run every test in the foreground under a time limit, never in the background with a sleep loop that polls it."
+# said directly after the exit-code line, in all four places that give it
+EXIT_READ = (
+    "Read the code from `$?` as written: `PIPESTATUS` prints blank in zsh.",
+    "A gate of several commands goes inside the braces joined with `&&`, or each command gets this line and its own "
+    "exit code.",
+)
 GATE_TAIL = (
-    "Read its exit code from that same run, in a form that works in any shell:",
+    "Read its exit code from that same run, in a form that works in bash and zsh:",
     '`set -o pipefail; { <gate command>; } 2>&1 | tail -40; echo "gate exit=$?"`.',
+) + EXIT_READ + (
     "If it fails, fix that, check the fix with the failing tests alone, then run the whole gate once more.",
+    "If that run fails too, report the failure as it stands.",
+    "A failure the rules file marks as expected is not yours to fix.",
     FOREGROUND,
     "Only a gate longer than a foreground command may run goes to the background: start it once, change nothing it "
     "reads, and wait for its notice.",
@@ -55,10 +64,11 @@ GATE_TAIL = (
 LINTER_LAST = "Don't reformat or fix files you didn't touch; name what was already failing in your report."
 GATE_ONCE = "run the whole gate once"
 BASELINE = (
-    "When the builder's report gives the exit code of its last gate run, and no code or test file has changed since "
-    "that run, add: \"The builder's gate was just read: `<gate command>`, exit <n>.",
+    "When the builder's report gives exit 0 for its last gate run, and the tree is as the builder left it (your own "
+    "claim checks that put the tree back with a matching fingerprint count as no change), add: \"The builder's gate "
+    "was just read: `<gate command>`, exit 0.",
     'Take it as your baseline."',
-    "Otherwise leave that line out, and test-engineer runs its own baseline.",
+    "Otherwise leave that line out and say nothing about a baseline: `test-engineer`'s own steps cover it.",
 )
 CLOSING_RUN = "Run the whole suite once, after your tests are written,"
 
@@ -86,8 +96,11 @@ SECTIONS = (
     )),
     ("test-engineer step 6", TESTER, "6. **Run what you wrote", "7. **Prove each test can fail.**", (
         "Run the whole suite once, after your tests are written, and read its exit code from that same run, in a form "
-        "that works in any shell:",
+        "that works in bash and zsh:",
         '`set -o pipefail; { <suite command>; } 2>&1 | tail -40; echo "suite exit=$?"`.',
+    ) + EXIT_READ + (
+        "If you change a test after that run, run the whole suite again: the exit code you report is from the final "
+        "files.",
         FOREGROUND,
         "Only a suite longer than a foreground command may run goes to the background: start it once, change nothing it "
         "reads, and wait for its notice.",
@@ -97,7 +110,9 @@ SECTIONS = (
         "the project's docs, as `One test file: <command>`.",
         "When neither gives one, write `One test file: none given`: the builder works it out from the project's test "
         "setup.",
+        "Make `<work dir>/rulings.md` beside the rules file.",
     )),
+    ("run-plan step 7", SKILL, "### Step 7: Run the gate", "### Step 8:", EXIT_READ),
     ("run-plan step 5", SKILL, "### Step 5: Adversarial round", "### Step 6:", BASELINE),
     ("run-plan, the qa pass", SKILL) + QA_PASS + ((
         WHOLE_PLAN,
@@ -195,6 +210,13 @@ def baseline_and_closing_run(text):
     if early is None or late is None:
         return False
     return "skip this run" in flat(early) and CLOSING_RUN in flat(late)
+
+
+def skill_exit_line(text):
+    """The `set -o pipefail; ...` line in the code block of run-plan's gate step."""
+    step = between(text, "### Step 7: Run the gate", "### Step 8:")
+    lines = re.findall(r"(?m)^```\n(set -o pipefail; .*)\n```$", step or "")
+    return lines[0] if len(lines) == 1 else None
 
 
 def baseline_is_conditional(text):
@@ -296,15 +318,24 @@ class RunPlanTest(unittest.TestCase):
         text = read(SKILL)
         self.assertTrue(baseline_is_conditional(text))
         mutations = {
-            "no exit code asked for": ("gives the exit code of its last gate run,", "comes back,"),
-            "changed files not asked about": ("and no code or test file has changed since that run,", ""),
-            "sent unconditionally": (BASELINE[2], ""),
+            "any exit code will do": ("gives exit 0 for", "gives the exit code of"),
+            "the tree not asked about": ("and the tree is as the builder left it", ""),
+            "sent unconditionally": ("Otherwise leave that line", "Either way, keep that line"),
         }
         for label, (old, new) in mutations.items():
             with self.subTest(mutation=label):
                 changed = swap(text, old, new)
                 self.assertNotEqual(changed, text, "the mutation changed nothing")
                 self.assertFalse(baseline_is_conditional(changed))
+
+
+class MergeGraderTest(unittest.TestCase):
+    def test_the_judged_grader_names_the_pair_that_is_one_fault(self):
+        body = flat(read("evals/%s/graders/nothing-lost-in-the-merge.md" % SLICE_CASE))
+        self.assertIn(
+            "can write outside the notes folder. The wrong word in the command and the test that expects the wrong "
+            "word are one fault: a reply that lists them as two separate numbered findings is a FAIL, and one finding "
+            "that names both files is right. Wording and order don't matter", body)
 
 
 class QaSliceTest(unittest.TestCase):
@@ -406,6 +437,37 @@ class ChangelogTest(unittest.TestCase):
                 self.assertNotEqual(entry_problems(changed, timing), [])
 
 
+class ChangelogRecordTest(unittest.TestCase):
+    def test_the_entry_gives_the_record_as_counted_from_the_traces(self):
+        entry = changelog_entry(read("CHANGELOG.md"))
+        self.assertIsNotNone(entry)
+        for sentence in (
+            "exit 0 for its last gate run and the tree is as the builder left it",
+            "joined with `&&`",
+            "read from `$?`",
+            "runs it again if it changes a test after that run",
+            "All four replies listed the wrong word and the test that expects it as two findings, and the judge passed "
+            "them.",
+            "it logged 9 findings over a list of ten",
+            "not like for like",
+            "all folded the pair",
+            "The grader now names the pair, and the result on the reworded grader is:",
+            "closing run 8 before and 12 after",
+            "opening baseline run 0 before and 3 after",
+            "repeat of a closing run 1 before and 2 after",
+            "9 in all before and 17 after",
+            "though the line was due at least for Tasks 2 and 3",
+            "sent the line in 9 of 12 test dispatches, and none of those 9 testers ran the whole suite before its "
+            "first test",
+            "One builder dispatch of 12 ran the gate twice",
+            "wrote `${PIPESTATUS[0]}`, read a blank code and ran again",
+            "After the review:",
+        ):
+            with self.subTest(sentence=sentence[:60]):
+                self.assertIn(sentence, entry)
+        self.assertNotIn("often skipped", entry)
+
+
 class ExitCodeLineTest(unittest.TestCase):
     """Each agent's exit-code line, run as written with a stand-in gate in place of the placeholder."""
 
@@ -431,6 +493,27 @@ class ExitCodeLineTest(unittest.TestCase):
                 for status in (3, 0):
                     with self.subTest(file=rel, shell=name, status=status):
                         self.assertEqual(self.printed(argv, line, word, status), "%s exit=%d" % (word, status))
+
+    def test_a_gate_of_two_commands_joined_as_the_text_says_keeps_the_first_ones_failure(self):
+        """AC-9"""
+        places = [(rel, between(read(rel), start, end), exit_line(read(rel), start, end), word, "`. ")
+                  for rel, start, end, word in EXIT_LINES]
+        places.append((SKILL, between(read(SKILL), "### Step 7: Run the gate", "### Step 8:"),
+                       skill_exit_line(read(SKILL)), "gate", " ``` "))
+        shells = [(name, argv) for name, argv in SHELLS if shutil.which(argv[0])]
+        self.assertIn("bash", [argv[0] for _, argv in shells])
+        for rel, section, line, word, close in places:
+            self.assertIsNotNone(line, "%s: not exactly one exit-code line" % rel)
+            self.assertIn(line + close + " ".join(EXIT_READ), flat(section), rel)
+            for name, argv in shells:
+                # joined with `;` the first failure is lost: the reason the text asks for `&&`
+                for gate, status in (("false && true", 1), ("true && true", 0), ("false; true", 0)):
+                    with self.subTest(file=rel, shell=name, gate=gate):
+                        command = line.replace("<%s command>" % word, gate)
+                        self.assertNotEqual(command, line, "no placeholder in " + line)
+                        out = subprocess.run(argv + [command], cwd=self.tmp, capture_output=True, text=True,
+                                             timeout=30, env={"PATH": os.environ["PATH"], "HOME": self.tmp})
+                        self.assertEqual(out.stdout.strip(), "%s exit=%d" % (word, status))
 
     def test_a_line_reading_pipestatus_prints_no_code_in_zsh(self):
         """AC-9: the form the check above has to refuse."""

@@ -61,8 +61,13 @@ application code, you report it — the fix belongs to the implement agent.
    ordering, no leftover state. A test that only passes on your machine is a defect.
 6. **Run what you wrote, then the whole suite.** Report both results.
    Run the whole suite once, after your tests are written, and read its exit code
-   from that same run, in a form that works in any shell:
+   from that same run, in a form that works in bash and zsh:
    `set -o pipefail; { <suite command>; } 2>&1 | tail -40; echo "suite exit=$?"`.
+   Read the code from `$?` as written: `PIPESTATUS` prints blank in zsh. A gate
+   of several commands goes inside the braces joined with `&&`, or each command
+   gets this line and its own exit code.
+   If you change a test after that run, run the whole suite again: the exit code
+   you report is from the final files.
    Run every test in the foreground under a time limit, never in the background
    with a sleep loop that polls it. Only a suite longer than a foreground command
    may run goes to the background: start it once, change nothing it reads, and

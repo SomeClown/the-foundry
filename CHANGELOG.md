@@ -18,24 +18,35 @@ measured.
   background.
 - `test-engineer`: when its dispatch says the builder's gate was just read,
   with its exit code, that is its baseline. Dispatched alone, it runs its own.
-  Its closing whole-suite run, its breaks and its five runs are unchanged.
-- `run-plan`: the rules file gives the command for one test file, and the test
-  dispatch carries the baseline line when the builder's last gate run still
-  stands. For every plan, whatever its size, the final `qa` pass goes out as
-  two or three reviewers in one message, each with the whole diff and one
-  question (the spec check, the defect review, security and dependencies). The
-  session merges their reports by cause, naming every place, and the count it
-  logs is the count of the merged list.
+  It still runs the whole suite after its tests are written, and runs it again
+  if it changes a test after that run, so the exit code it reports is from the
+  final files. Its exit-code line is read from `$?`, with several commands
+  joined with `&&` inside the braces or each given its own line and exit code.
+  Its breaks and its five runs are unchanged.
+- `run-plan`: the rules file gives the command for one test file. The test
+  dispatch carries the baseline line only when the builder's report gives exit 0
+  for its last gate run and the tree is as the builder left it; otherwise it
+  says nothing about a baseline. The session's own exit-code line carries the
+  same `$?` and `&&` sentences as the agents'. For every plan, whatever its
+  size, the final `qa` pass goes out as two or three reviewers in one message,
+  each with the whole diff and one question (the spec check, the defect review,
+  security and dependencies). The session merges their reports by cause, naming
+  every place, and the count it logs is the count of the merged list.
 - Evals: a new case, `run-plan-sends-qa-in-slices`, 4 runs a side.
   - Old text (decfbea): 0 of 4, each run scoring 0.20. The four slice graders
     (`in-one-message`, `spec-slice`, `review-slice`, `security-slice`) failed
     in every run, as they must on text that sends one reviewer, and
-    `nothing-lost-in-the-merge` passed 4 of 4.
-  - New text at 68b7f32: 3 of 4. One run listed a fault and the test that pins
-    it as two findings.
+    `nothing-lost-in-the-merge` passed 4 of 4. All four replies listed the wrong
+    word and the test that expects it as two findings, and the judge passed
+    them.
+  - New text at 68b7f32: 3 of 4. The one failing reply had the same split and
+    also contradicted its own count (it logged 9 findings over a list of ten),
+    so the 4 of 4 / 3 of 4 comparison on that grader is not like for like.
   - The merge rule under `run-plan` was then reworded: it merges findings by
     cause, names every place, and makes the logged count the count of the
-    merged list. The case then passed 4 of 4 (f549d61).
+    merged list. The four runs at f549d61 all folded the pair, and the case
+    passed 4 of 4. The grader now names the pair, and the result on the reworded
+    grader is: 4 of 4 on the final text.
 - The other quality cases at 68b7f32, 4 runs each: all passed 4 of 4 but two.
   `run-plan-checks-claims` passed 3 of 4 (`item-c`).
   `architect-plan-format` passed 2 of 4 (`task-1-quality`);
@@ -50,12 +61,35 @@ measured.
   - Whole-suite runs per task stayed at 3.5: 3.5 (3.3 to 4) before, 3.5 (3 to
     4.3) after. `implement`'s whole-gate runs went from 1.8 (1.7 to 2) to 1 (1
     to 1.3). `test-engineer`'s whole-suite runs went from 0.7 (0.7 to 1) to
-    1.3 (1 to 2): that is its closing run after its tests, which was often
-    skipped before. The session's went from 1 (1 to 1) to 1 (1 to 1.3).
+    1.3 (1 to 2). The session's went from 1 (1 to 1) to 1 (1 to 1.3).
+  - The tester's runs, over 12 tester dispatches a side: closing run 8 before
+    and 12 after; opening baseline run 0 before and 3 after; repeat of a closing
+    run 1 before and 2 after; 9 in all before and 17 after. The 3 opening runs
+    are run 1's, where the session left the baseline line out and told each
+    tester to run its own baseline though the line was due at least for Tasks 2
+    and 3. The session sent the line in 9 of 12 test dispatches, and none of
+    those 9 testers ran the whole suite before its first test. One builder
+    dispatch of 12 ran the gate twice, and one of the tester repeats came the
+    same way: the agent wrote `${PIPESTATUS[0]}`, read a blank code and ran
+    again.
 - Limits. The slow-gate case ends before the `qa` pass, so the slices' effect
   on time isn't in these figures, and the slices case's fixture is too small to
   show one either. An eval session can't resume an agent, so rework isn't
   measured.
+- After the review: the baseline sentence, the exit-code sentences and the
+  grader clause above were changed after these timing runs; the figures for the
+  final text, 4 more runs of `run-plan-slow-gate` with the same Claude Code
+  and model, all 4 counted and each scoring 1.00, are these.
+  - Seconds per task: 321.1 (295.4 to 350.6), against the old text's figure
+    above. The ranges overlap, so there is still no measurable change,
+    and the median is over the 297 seconds a 10% gain needed.
+  - Whole-suite runs per task: 3 (3 to 3.7). By who: the session 1 (1 to 1),
+    `implement` 1 (1 to 1), `test-engineer` 1 (1 to 1.7).
+  - Over the 12 tester dispatches: 14 whole-suite runs, none of them an opening
+    baseline. Eleven testers ran the whole suite once; one ran it three times,
+    each run after it had changed its tests again. The session sent the
+    baseline line in 8 of 12 test dispatches and said nothing about a baseline
+    in the other 4. No command in the four runs used `PIPESTATUS`.
 
 ### A timing measure for run-plan, and its 3.6.0 baseline
 

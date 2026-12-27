@@ -360,7 +360,7 @@ class RulingsFileTest(unittest.TestCase):
 
     def test_section_1_step_6_makes_rulings_md_beside_the_rules_file(self):
         step6 = norm(section1_step6(self.text))
-        self.assertIn("Make `<work dir>/rulings.md` beside it.", step6)
+        self.assertIn("Make `<work dir>/rulings.md` beside the rules file.", step6)
 
     def test_each_ruling_logged_in_decisions_is_appended_there_in_the_same_words_at_the_same_time(self):
         step6 = norm(section1_step6(self.text))

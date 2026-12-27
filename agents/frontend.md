@@ -78,10 +78,14 @@ the project's existing patterns and note it in your report.
 6. **Run the tests**, if the project has any. While you work, run only the tests
    that cover what you just changed. When you believe the task is done, run the
    whole gate once (the whole suite, when no gate is named). Read its exit code
-   from that same run, in a form that works in any shell:
+   from that same run, in a form that works in bash and zsh:
    `set -o pipefail; { <gate command>; } 2>&1 | tail -40; echo "gate exit=$?"`.
+   Read the code from `$?` as written: `PIPESTATUS` prints blank in zsh. A gate
+   of several commands goes inside the braces joined with `&&`, or each command
+   gets this line and its own exit code.
    If it fails, fix that, check the fix with the failing tests alone, then run
-   the whole gate once more.
+   the whole gate once more. If that run fails too, report the failure as it
+   stands. A failure the rules file marks as expected is not yours to fix.
    Run every test in the foreground under a time limit, never in the background
    with a sleep loop that polls it. Only a gate longer than a foreground command
    may run goes to the background: start it once, change nothing it reads, and
