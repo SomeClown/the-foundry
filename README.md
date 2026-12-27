@@ -378,6 +378,7 @@ version, so you don't have to take my word for it:
   repository's own marketplace brings them along; they still run only when you
   run them.
   `evals/scorecard.py` (Python) is run by hand too: it reads result JSON and adds rows to `evals/SCORECARD.md`, uses no network, and starts no model session.
+  `evals/timing.py` (Python) is run by hand as well: it reads result JSON and the kept traces it names, prints how long a plan run took and where the time went, adds a row to `evals/TIMING.md` only when asked with `--record`, uses no network, and starts no model session.
 
 None of it sends your code or data anywhere beyond what any Claude Code
 session already does with the files it reads. The

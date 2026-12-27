@@ -59,6 +59,8 @@ writes only under its own root folder.
 
 `evals/scorecard.py` is run by hand the same way: it reads result JSON, writes rows into `evals/SCORECARD.md`, and uses no network.
 
+`evals/timing.py` is run by hand the same way: it reads result JSON and the traces it names, writes a row into `evals/TIMING.md` only when asked, and uses no network.
+
 The README's "What it runs, sends, and fetches" section has the full list. If
 something here is ever wrong, that's a bug: please
 [open an issue](https://github.com/SomeClown/the-foundry/issues).

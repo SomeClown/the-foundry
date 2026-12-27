@@ -433,8 +433,8 @@ class ScriptListsTest(unittest.TestCase):
     def on_disk(self):
         return {p.stem for p in EXPENSIVE.glob("*.py")} | {p.stem for p in (ROOT / "evals").glob("*.py")}
 
-    def test_the_readme_names_all_eight_scripts_and_each_exists(self):
-        self.assertEqual(len(self.readme_scripts()), 8)
+    def test_the_readme_names_all_nine_scripts_and_each_exists(self):
+        self.assertEqual(len(self.readme_scripts()), 9)
         for name in self.readme_scripts():
             with self.subTest(script=name):
                 self.assertTrue((EXPENSIVE / (name + ".py")).is_file() or (ROOT / "evals" / (name + ".py")).is_file())
@@ -445,7 +445,7 @@ class ScriptListsTest(unittest.TestCase):
     def test_both_name_every_script_in_evals_and_evals_expensive(self):
         self.assertEqual(self.on_disk(), self.readme_scripts())
         self.assertEqual(self.on_disk(), self.privacy_scripts())
-        self.assertEqual(self.on_disk(), {"compare", "sync_case", "sync_big_sweep", "check_parts", "save_parts", "run_big_sweep", "measure_reply", "scorecard"})
+        self.assertEqual(self.on_disk(), {"compare", "sync_case", "sync_big_sweep", "check_parts", "save_parts", "run_big_sweep", "measure_reply", "scorecard", "timing"})
 
     def test_the_comparison_sees_a_script_missing_from_either_file(self):
         readme = self.readme_scripts() - {"measure_reply"}
