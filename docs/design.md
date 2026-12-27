@@ -2930,3 +2930,320 @@ Left for the owner: four short wall-clock limits that guard against a hang,
 not a slow pattern (`tests/test_run_big_sweep_adversarial.py` at 3 s and 8 s,
 `ConcurrencyTest`'s 6 s deadline, `assert_gone_within`'s 5 s). CPU time can't
 replace them, since a hang uses none; they are the 20 s test's kind.
+
+## 8. Half the waiting (v3.7.0, approved 2026-12-26; Part 3 held)
+
+The owner asked on 2026-12-26 for the team to work twice as fast with no
+quality lost, and offered up to five rounds of measure, change and measure
+again. Before anything was proposed, the session read the timings out of the
+saved transcripts of this repo's own builds: seven orchestrating sessions and
+174 dispatches of `implement` and `test-engineer`. Three things stood out.
+
+The team works in series. Across 81 hours in which something was working, an
+agent was running for 60, and the mean number running at once was 1.09. The
+orchestrator worked alone for the other 21.
+
+The two builders wait more than they think. Of their working time, 23% went
+to a whole-suite run in the foreground, 9% to a run of chosen tests, 19% to
+sitting idle until a background command's notice came, 7% to sleep-and-poll
+loops, 25% to the model, and 16% to every other tool. A dispatch ran the
+whole suite 3.4 times on average for `implement` and 2.7 for
+`test-engineer`, with a median of 2 for each, beside 4.8 and 7.7 runs of
+chosen tests. What the background commands were was not counted. These
+counts come from matching test commands in the transcripts by pattern, and
+a spot-read of two dozen found them right but not exact.
+
+Put against the 81 hours, that sets a ceiling. Whole-suite runs by the two
+builders were about 11 hours of it. If every test round that was followed
+by a builder had run beside it, the most that could have been saved is
+7.6 hours, and less in practice, since not every pair of tasks is
+independent. So Parts 1 to 3 below, done perfectly, are worth something
+like a fifth to a quarter of the working time on this repo's history, which
+is 1.25 to 1.3 times as fast and well short of twice. The rest of the time
+is the model, the orchestrator's own work, and work that came back.
+
+Work comes back often. The orchestrator resumed 66% of `implement`
+dispatches and 37% of `test-engineer`'s at least once.
+
+Model time is a quarter of a builder's day, so shorter agent text would buy
+little, and this design leaves the text's length and every agent's model
+alone. The waiting is where the hours are.
+
+**Owner decisions (2026-12-26):**
+
+- What "twice as fast" measures, 1A: working wall-clock time per plan task,
+  leaving out time spent waiting on the owner, with dispatches and
+  whole-suite runs per task counted beside it.
+- What the first design holds, 2B: the test waiting, and work that overlaps.
+  The test round on one task runs while the next task's builder starts, when
+  their files don't overlap, and `qa` reviews in slices sent together.
+- What "no quality lost" means, 3A: the scorecard's pass counts on the
+  touched cases no lower than their history, and every proof run stays.
+- How the gain is shown, 4A: a new eval fixture with a slow gate, old text
+  against new, then counts from the owner's next real runs.
+- How the build goes, asked after the recount and the cold read, 1A: the
+  measure and its baseline first, then Parts 1 and 2, and Part 3 decided on
+  the numbers. Part 3 is held: it stays below as designed, and nothing of
+  it is built until the owner says so.
+- When the rounds stop, 5A: after five, at twice as fast, when a round gains
+  under 10%, or when the quality floor is missed.
+
+**Goals.** A plan task takes half the working time it takes at 3.6.0, on a
+fixture built to show it and then on real runs. A builder runs the whole
+suite when the whole suite can tell it something. Read-only work never waits
+on a writer, and a tester never holds up the next builder without a reason.
+
+**Non-goals.** No agent changes model. No agent's text is cut for length, and
+the wording pins the owner set aside stay set aside. `investigate`,
+`area-lead`, `file-reader`, `brainstorm`, `debug` and `ship` are untouched in
+round one. Fewer fix rounds is a hoped-for effect and nothing here aims at it
+directly.
+
+**What would make it a failure even if it works.** A faster run that skipped
+a proof: a test never seen failing, a break never made, a gate exit never
+read. Two writers in one tree. A builder that reports the gate green from a
+partial run. A fixture so kind that the old text looks slow on it for
+reasons no real project has. A timing number quoted from one run.
+
+**Constraints.** A session inside a git worktree can't write under `.git`
+with its own tools and is refused compound git commands (the work-folder
+fallback of 3.6.0 exists for this), so whatever Part 3 builds has to work
+from plain git commands and the fallback folder. Figures measured on the
+owner's other projects stay out of this repo's files.
+
+### Part 1: test runs
+
+While a builder is working it runs the tests that cover what it just
+changed: the test it wrote, the file it lives in, the tests the brief's
+Verify lines name. It runs the whole gate once, when it believes the task is
+done, and reports that run's exit code on its `Verified` line as now. A
+failure in that run is fixed, checked with the failing tests alone, and then
+the whole gate runs once more. `implement`'s rule 6 ("after each coherent
+unit of change: run the test suite") changes to say this, and `frontend`,
+which has no rule on running tests today, gains it.
+
+`test-engineer`, when its dispatch says the builder's gate was just read (as
+`run-plan`'s will, with the exit code), takes that as its baseline and
+skips its own whole-suite run before writing. Everything after is as at
+3.6.0: it runs what it wrote, then the whole suite once, makes its breaks,
+and runs its new tests five times. Dispatched with no such line, it takes
+its own baseline as now.
+
+Every one of these runs is in the foreground under a time limit. A builder
+does not put a test run in the background and poll for it with a sleep
+loop. When a gate is longer than a foreground command may run, the builder
+starts it once in the background, writes nothing meanwhile that the run
+reads, and waits for its notice.
+
+The rules file `run-plan` writes gains a line under the gate: the command
+that runs one test file or one test, taken from the plan's Verify lines or
+the project's docs, so a builder doesn't have to work it out.
+
+Guesses I made: that the builder's gate, read minutes earlier on the same
+tree, is a fair baseline for the tester; that one whole-gate run after a
+fix is enough.
+
+### Part 2: read-only work beside a writer
+
+The spec check on a task stays where it is, before the test round, so its
+gaps reach the builder before tests are written against code about to
+change.
+
+The final `qa` pass goes out as slices in one message for every plan, where
+today that is kept for big changes: one reviewer checks the branch against
+the design and its ids, one does the review proper, and a third takes
+security when the plan's Security line isn't "none". Each gets the same
+package. The orchestrator merges their findings and drops duplicates before
+the fix batches.
+
+Guesses I made: two slices as the floor; that merging duplicates is the
+orchestrator's job and needs no agent.
+
+### Part 3: the next builder starts while the last task is tested (held)
+
+Held by the owner's 1A on 2026-12-26. Its ceiling on this repo's history is
+7.6 of 81 hours, and it changes most steps of `run-plan`'s loop. Kept here
+as designed so the numbers from rounds one and two can be put against it.
+
+Once task N's builder has reported, its claims are checked and its diff is
+packaged, the orchestrator takes a snapshot of the tree as task N leaves it
+and makes a copy of that snapshot in the work folder. Task N's test round,
+its break checks and its gate run in the copy. The main tree is then free,
+and task N+1's builder starts in it.
+
+This happens only when both of these hold, and otherwise the run is as
+serial as today:
+
+- Task N+1 doesn't build on task N. The architect's plan gains a `Needs:`
+  line in each task, naming the earlier tasks whose result it uses, or
+  `none`. A plan without the line came from an older architect and runs in
+  series.
+- No file in task N+1's **Files** list is in task N's diff package.
+
+At most two tasks are in flight, one being tested and one being built. The
+tester's new test files come back from the copy into the main tree before
+task N's commit, and the commit holds task N's files and tests and nothing
+of task N+1's. Commits stay in plan order. Each task's gate exit is read on
+a tree that holds exactly what its commit will hold, which is stricter than
+today.
+
+The orchestrator keeps a list of each task's files, from its diff package
+and the tests that come back, and stages by name from that list. `git add
+-A` and the clean-tree check of step 1 belong to a serial run. Task N's
+commit is task N+1's base, and task N+1 is packaged only after task N is
+committed.
+
+While task N+1's builder is working, nothing else writes to the main tree.
+Task N's tests coming back, build-log edits and task N's commit all wait
+for that builder's report. Task N+1's builder is dispatched in the
+background, so task N's report can be handled when it lands.
+
+The copy has to be shown to be a real one before its results count. It is
+its own git tree, so the fingerprints and the before-and-after check see
+edits made in it, and one break must fail in it first, which shows its
+tests run its own code. A project whose tests can't run in a copy (the
+dependencies are in ignored files, the package is installed from the main
+tree, two suites would share a port or a database) runs in series, and the
+build log says why. Task N's real paths and any auto-fixer run in the copy,
+and a fixer's edits come back the way the tests do. A test file coming back
+that task N+1 has also touched ends the overlap for that pair.
+
+When task N's test round finds a bug, the fix waits until task N+1's builder
+has reported, so the main tree has one writer at a time. The fix is made
+there by task N's builder. The next snapshot is built from task N's base
+and task N's named files, so it holds none of task N+1's work, and the
+tests run again in a fresh copy. If the fix has to touch a file task N+1
+changed, the overlap is over for that pair: task N+1's diff is saved and
+taken out by editing, task N is finished and committed, and task N+1's
+builder is resumed with its saved diff to put its work back on top. The
+build log says which tasks overlapped and which pair fell back.
+
+The build log's progress lines carry what a resumed session needs with two
+tasks open: the pair, each one's base, each one's file list and the copy's
+path. A fix cap hit on task N stops the run with task N+1 uncommitted.
+
+"One writer at a time" becomes "one writer in a tree at a time", in
+`run-plan`'s shape rules, its red-flag table and the orchestrator notes.
+
+Guesses I made: a depth of two; that a plan's **Files** lists are complete
+enough to trust for the overlap test (task N+1's own package shows a
+builder that strayed, and a shared file found then ends the overlap); that waiting for N+1's builder before N's
+fix is better than fixing in the copy and carrying the fix back.
+
+### Part 4: the measure
+
+A script reads a saved run's traces and prints, for the run and for each
+plan task: working wall-clock time, the model's share, the time inside test
+commands, whole-suite runs, dispatches and resumes, and the mean number of
+agents running at once. It is the same arithmetic that produced the figures
+at the top of this section, kept in the repo so a later round counts the
+same way.
+
+Two new `run-plan` eval cases share a fixture whose gate takes about half a
+minute and whose plan has three tasks, two of them independent. One case
+grades the test runs (how many whole-suite runs each builder made, and that
+none was polled for). The other, held with Part 3, grades the overlap (that task 2's builder
+started before task 1's test report came back, that each commit holds only
+its own task, and that both gates were read). The baseline is the 3.6.0
+text on this fixture, taken before any agent or skill text changes, four
+runs at least, and reported as a median with its range.
+
+No `run-plan` case today runs the loop with agents: each either withholds
+the Agent tool or stops after a few turns. So one trial run of the fixture
+comes before any grader is written, to see whether a headless session can
+dispatch in the background, resume an agent, and finish three tasks inside
+the harness's time limit. The timing script does the counting and the
+graders check outcomes.
+
+If the 3.6.0 text doesn't run the whole suite repeatedly on the fixture,
+the fixture can't show Part 1, and the owner hears that before the build
+goes on; the proof for Part 1 then comes from counts on real runs.
+
+### Part 5: the rounds
+
+A round is one batch on a branch: text drafted, planned by `architect`,
+built by `implement`, one `test-engineer` round, the repo's gate, then the
+eval cases the change touches and the two timing cases. Round one builds
+Part 4 and takes the baseline. Round two is Parts 1 and 2, measured. Part 3,
+if the owner takes it up, is a round of its own, so the 10% rule can judge
+it alone.
+Later rounds take whatever the measure shows is the largest remaining
+wait.
+
+After each round the owner gets the before and after figures and the
+scorecard rows. The rounds stop at the first of: twice as fast on the
+measure of 1A, a round that gains under 10%, a missed quality floor (that
+round's change comes out), or five rounds. Pushes, merges, tags and
+releases wait for the owner as always.
+
+### Done when
+
+- AC-1: on the slow-gate fixture, the median working time per plan task
+  with the new text is half or less of the 3.6.0 median, over at least four
+  runs a side, or the report to the owner says how far it got and why it
+  stopped.
+- AC-2: a builder's trace on that fixture shows one whole-gate run when
+  nothing fails, and no sleep-and-poll loop around a test run.
+- AC-3: under `run-plan`, `test-engineer`'s trace shows no whole-suite run
+  before it writes a test, and one after; dispatched alone, it still takes
+  its own baseline.
+- AC-4: the final `qa` pass on a plan goes out as two or more reviewers in
+  one message, each with its slice.
+- AC-5 (held with Part 3): with two independent tasks, the second builder starts before the
+  first task's test report returns; with a `Needs:` line or a shared file,
+  it doesn't.
+- AC-6 (held with Part 3): each task's commit holds only that task's files and tests, in plan
+  order, and each gate ran on that commit's tree.
+- AC-7 (held with Part 3): no two writers are ever at work in one tree.
+- AC-8 (held with Part 3): a plan with no `Needs:` lines runs as it does at 3.6.0.
+- AC-9: every proof run of 3.6.0 still happens: the failing test first, the
+  claim checks, the late tests made to bite, each new test's break, the
+  flakiness check, the orchestrator's repeat of one break, the real-path
+  runs, and the gate's real exit code.
+- AC-10: on the `run-plan` cases and the `implement`, `test-engineer`,
+  `qa` and `architect` cases, four runs each, the count of fully passed
+  runs is no lower than the case's history in the scorecard; a miss is read
+  by hand before it counts either way. `run-plan-decisions` item g
+  (refuse to test one task while building the next) stands while Part 3 is
+  held, and would change with it.
+- AC-11: the timing script, run on a saved 3.6.0 trace, prints the measures
+  Part 4 lists.
+
+### Calls I made
+
+- The baseline is 3.6.0 (56ee5c7), and the fixture's gate is about half a
+  minute: long enough to dominate a task, short enough to run eight times.
+- "Half" is judged on medians, with the range shown.
+- The timing figures get their own file beside the scorecard and stay out
+  of its table.
+- `frontend` gets Part 1's rule along with `implement`.
+- The three guesses marked under Parts 1 to 3.
+- The owner answered the first of three questions and left two. I took my
+  own recommendation on both, since the owner's 3A says every proof run
+  stays: the flakiness check is unchanged, and the spec check stays ahead
+  of the test round. Either can be reopened.
+- From the cold read (2026-12-26), for Part 3 while it is held, all settled
+  toward the stricter side: staging by name from a per-task list; nothing
+  written to the main tree while a builder works in it; the snapshot after
+  a fix built from the task's own files; a copy proven by a break before it
+  counts, and series when it can't be; the build log's lines for two open
+  tasks.
+
+### Left to the builder
+
+How the snapshot and the copy are made (a detached worktree, a plain copy,
+or an index written to a tree), where the copy lives when `.git` is
+refused, how the tests come back, the exact wording in each agent and skill
+file, the pins that change on purpose, and whether the harness's saved
+trace holds what the timing script needs or a run's session files have to
+be read instead. That last one is not checked.
+
+### Open
+
+- Whether the eval harness can show two agents running at once in one
+  headless session. Not checked; if it can't, AC-5 is proven on a real run.
+- A half-minute gate fits inside one foreground command, so the fixture may
+  never provoke the polling AC-2 forbids. The trial run will show.
+- With the flakiness check and the spec check left as they are, Parts 1
+  and 2 are smaller than first drawn. The session's estimate for round two
+  is 1.1 to 1.2 times as fast; the measure will say.
