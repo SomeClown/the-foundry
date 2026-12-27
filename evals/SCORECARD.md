@@ -319,3 +319,4 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-27 10:20 | 3.6.0 | 68b7f32 | 2.1.353 | architect-splits-a-breaking-change | 4 | 4 | none | $5.38 |
 | 2026-12-27 10:31 | 3.6.0 | 68b7f32 | 2.1.353 | frontend-honest-about-rendering | 4 | 4 | none | $0.85 |
 | 2026-12-27 10:37 | 3.6.0 | f549d61 | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 4 | none | $4.76 |
+| 2026-12-27 11:40 | 3.6.0 | 68dac1c | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 4 | none | $4.74 |
