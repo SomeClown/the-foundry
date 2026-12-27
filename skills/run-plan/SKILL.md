@@ -474,23 +474,40 @@ Run both lines in the same Bash call: `MB` doesn't carry to the next one, and
 an empty `MB` would package the wrong diff without an error. The first line
 stops with a message when there's no merge-base.
 
-Then dispatch `the-foundry:qa` with the
-package, the design section, the plan, the rulings file path, and the build
-log's parked items to triage. Tell qa to find every test the plan names (in
+Then dispatch `the-foundry:qa` as two or three reviewers **in one message**,
+whatever the plan's size. Each gets the same things: the package, the design
+section, the plan, the rulings file path, and the build log's parked items to
+triage. The work is cut by question, never by file or task: every reviewer
+reads the whole diff, so a fault that sits between two tasks is in front of all
+of them. Each dispatch carries its slice's line as written here:
+
+- the spec check, always: "Your slice is the spec check: spec only."
+- the review, always: "Your slice is the defect review: no spec section."
+- security, unless the plan says `Security: none`: "Your slice is security and
+  dependencies: no spec section." The review's dispatch then adds: "Security and
+  dependencies have their own reviewer." A plan that says nothing of security
+  came from an older architect and gets this slice.
+
+Every dispatch also carries: "A serious fault outside your slice still gets a
+finding."
+
+The spec slice carries the rest. Tell qa to find every test the plan names (in
 its Verify lines and its Testing Strategy) and to report one that doesn't
 exist as `[MISSING]`. When the plan has Rules Carried, tell qa to check the
 branch against each line that gives a task a rule or names a function to use,
 and to report each one the branch breaks as a gap in its spec section.
-qa runs in spec-check mode first (does the branch build what the
-design describes?), then its usual review.
 When the design or the plan lists ids, its spec section has a line for
 every one.
 
-For a big change (roughly ten or more tasks, or anything touching auth,
-money, user data, or scheduling), dispatch two or three qa reviewers **in one
-message**, each with a lens, for example: security; data, concurrency, and
-scheduling; the feature's behavior against the design. Each gets the same
-package and its own lens line.
+**Merge the reports yourself, once all of them are in.** The `Spec:` verdict and
+the id lines are the spec slice's. Findings with the same place and the same
+cause are one finding: keep the higher severity, and evidence that was run over
+evidence that was only read. A slice that came back with no report is sent
+again before any fix batch. Log the merge under Decisions:
+
+```
+- qa pass: slices <spec, review, security>; <n> findings, <m> after merging.
+```
 
 ### Fix batches
 

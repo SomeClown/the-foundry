@@ -1,14 +1,17 @@
-"""Task 2 of docs/plans/2026-12-27-half-the-waiting-round-two.md: how often the builders and testers run tests.
+"""Tasks 2 and 3 of docs/plans/2026-12-27-half-the-waiting-round-two.md: how often the builders and testers run tests
+(Task 2), and the final qa pass sent in slices (Task 3).
 
 Covers:
 - AC-2: `implement` and `frontend` run the covering tests while they work and the whole gate once at the end, with no
   background sleep-and-poll loop.
 - AC-3: under `run-plan`, `test-engineer` takes the builder's gate as its baseline and still runs the whole suite after
   its tests are written; dispatched alone, it runs its own.
+- AC-4: the final `qa` pass on a plan goes out as two or more reviewers in one message, each with its slice.
 - AC-9: the gate's real exit code is still read, in a form that works in bash and in zsh.
 
 The sentences are read out of the files as written, each between its own step's bounds. The exit-code lines are run in
-bash and `zsh -f` with a stand-in gate. Nothing is written to the repo; no network; standard library only (Python 3.9
+bash and `zsh -f` with a stand-in gate. The skill's three slice lines are run through the slice graders of the case
+`run-plan-sends-qa-in-slices`. Nothing is written to the repo; no network; standard library only (Python 3.9
 and later).
 """
 import os
@@ -22,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import test_eval_cases as T  # noqa: E402
 from test_run_plan_commands import SHELLS  # noqa: E402
 from test_run_plan_reads_rules_carried import flat, swap  # noqa: E402
 
@@ -30,6 +34,12 @@ IMPLEMENT = "agents/implement.md"
 FRONTEND = "agents/frontend.md"
 TESTER = "agents/test-engineer.md"
 SKILL = "skills/run-plan/SKILL.md"
+WALKTHROUGH = "docs/walkthrough.md"
+
+QA_PASS = ("### The qa pass", "### Fix batches")
+WHOLE_PLAN = ("Then dispatch `the-foundry:qa` as two or three reviewers **in one message**, whatever the plan's size.")
+SLICE_CASE = "run-plan-sends-qa-in-slices"
+SLICE_GRADERS = ("spec-slice", "review-slice", "security-slice")
 
 FOREGROUND = "Run every test in the foreground under a time limit, never in the background with a sleep loop that polls it."
 GATE_TAIL = (
@@ -87,6 +97,34 @@ SECTIONS = (
         "setup.",
     )),
     ("run-plan step 5", SKILL, "### Step 5: Adversarial round", "### Step 6:", BASELINE),
+    ("run-plan, the qa pass", SKILL) + QA_PASS + ((
+        WHOLE_PLAN,
+        "Each gets the same things: the package, the design section, the plan, the rulings file path, and the build "
+        "log's parked items to triage.",
+        "The work is cut by question, never by file or task: every reviewer reads the whole diff, so a fault that sits "
+        "between two tasks is in front of all of them.",
+        "Each dispatch carries its slice's line as written here:",
+        '- the spec check, always: "Your slice is the spec check: spec only."',
+        '- the review, always: "Your slice is the defect review: no spec section."',
+        '- security, unless the plan says `Security: none`: "Your slice is security and dependencies: no spec '
+        'section."',
+        'The review\'s dispatch then adds: "Security and dependencies have their own reviewer."',
+        "A plan that says nothing of security came from an older architect and gets this slice.",
+        'Every dispatch also carries: "A serious fault outside your slice still gets a finding."',
+        "The spec slice carries the rest.",
+        "**Merge the reports yourself, once all of them are in.**",
+        "The `Spec:` verdict and the id lines are the spec slice's.",
+        "Findings with the same place and the same cause are one finding: keep the higher severity, and evidence that "
+        "was run over evidence that was only read.",
+        "A slice that came back with no report is sent again before any fix batch.",
+        "Log the merge under Decisions:",
+        "- qa pass: slices <spec, review, security>; <n> findings, <m> after merging.",
+    ),),
+    ("walkthrough, the qa pass", WALKTHROUGH, "**The qa pass.**", "Spec: GAPS", (
+        "Three `qa` reviewers go out in one message, each with the whole diff: one checks the branch against the "
+        "design, one reviews it for defects, and one takes security, since the plan doesn't say `Security: none`.",
+        "The spec check finds:",
+    )),
 )
 
 # (file, the step's bounds, what the line ends with)
@@ -102,7 +140,7 @@ def read(rel):
 
 
 def texts():
-    return {rel: read(rel) for rel in (IMPLEMENT, FRONTEND, TESTER, SKILL)}
+    return {rel: read(rel) for rel in (IMPLEMENT, FRONTEND, TESTER, SKILL, WALKTHROUGH)}
 
 
 def between(text, start, end):
@@ -153,6 +191,33 @@ def baseline_is_conditional(text):
     return step is not None and " ".join(BASELINE) in flat(step)
 
 
+def slices_for_every_plan(text):
+    """The slices are tied to no plan size: the sentence opens its own paragraph, and the big-plan rule is gone."""
+    step = between(text, *QA_PASS)
+    if step is None or "For a big change" in flat(text) or "big change" in flat(step):
+        return False
+    return any(flat(paragraph).startswith(WHOLE_PLAN) for paragraph in step.split("\n\n"))
+
+
+def slice_graders():
+    return {name: T.pattern_of(SLICE_CASE, name) for name in SLICE_GRADERS}
+
+
+def slice_problems(text, graders):
+    """Where the skill's slice lines and the case's graders disagree: each line is one grader's, and no other's."""
+    step = between(text, *QA_PASS)
+    lines = re.findall(r'"(Your slice is [^"]*)"', flat(step or ""))
+    if len(lines) != len(graders):
+        return ["%d slice lines for %d graders" % (len(lines), len(graders))]
+    hits = {name: [n for n, line in enumerate(lines)
+                   if T.tool_input_matches(meta, "Agent", {"subagent_type": "the-foundry:qa", "prompt": line})]
+            for name, meta in graders.items()}
+    found = ["%s matches lines %s" % (name, got) for name, got in hits.items() if len(got) != 1]
+    if not found and len({got[0] for got in hits.values()}) != len(graders):
+        found.append("two graders match one line: %s" % hits)
+    return found
+
+
 def exit_line(text, start, end):
     """The one `set -o pipefail; ...` line in a step, without its backticks."""
     step = between(text, start, end)
@@ -162,11 +227,11 @@ def exit_line(text, start, end):
 
 class SentenceTest(unittest.TestCase):
     def test_every_added_sentence_is_once_in_its_own_step(self):
-        """AC-2, AC-3, AC-9"""
+        """AC-2, AC-3, AC-4, AC-9"""
         self.assertEqual(problems(texts()), [])
 
     def test_removing_doubling_or_moving_any_sentence_is_noticed(self):
-        """AC-2, AC-3, AC-9"""
+        """AC-2, AC-3, AC-4, AC-9"""
         base = texts()
         for label, rel, start, end, sentences in SECTIONS:
             for sentence in sentences:
@@ -229,6 +294,48 @@ class RunPlanTest(unittest.TestCase):
                 changed = swap(text, old, new)
                 self.assertNotEqual(changed, text, "the mutation changed nothing")
                 self.assertFalse(baseline_is_conditional(changed))
+
+
+class QaSliceTest(unittest.TestCase):
+    def test_the_slices_go_out_whatever_the_plans_size(self):
+        """AC-4"""
+        text = read(SKILL)
+        self.assertTrue(slices_for_every_plan(text))
+        mutations = {
+            "the big-plan paragraph is back": text + "\nFor a big change (ten or more tasks), dispatch two or three.\n",
+            "slices hang on a size": swap(text, "Then dispatch `the-foundry:qa` as two",
+                                          "On a plan of ten tasks or more, then dispatch `the-foundry:qa` as two"),
+            "the size clause dropped": swap(text, ", whatever the plan's size.", "."),
+        }
+        for label, changed in mutations.items():
+            with self.subTest(mutation=label):
+                self.assertNotEqual(changed, text, "the mutation changed nothing")
+                self.assertFalse(slices_for_every_plan(changed))
+
+    def test_the_skills_slice_lines_are_the_ones_the_cases_graders_look_for(self):
+        """AC-4"""
+        self.assertEqual(slice_problems(read(SKILL), slice_graders()), [])
+
+    def test_rewording_a_slice_line_or_its_grader_alone_is_noticed(self):
+        """AC-4"""
+        text, graders = read(SKILL), slice_graders()
+        phrases = {"spec-slice": "the spec check", "review-slice": "the defect review",
+                   "security-slice": "security and"}
+        for name, phrase in phrases.items():
+            with self.subTest(reworded="the skill", grader=name):
+                changed = swap(text, "Your slice is " + phrase, "Your part is " + phrase)
+                self.assertNotEqual(changed, text, "the mutation changed nothing")
+                self.assertNotEqual(slice_problems(changed, graders), [])
+            with self.subTest(reworded="the grader", grader=name):
+                pattern = graders[name]["input_match"]
+                changed = pattern.replace("Your slice is", "Your part is")
+                self.assertNotEqual(changed, pattern, "the mutation changed nothing")
+                self.assertNotEqual(slice_problems(text, dict(graders, **{name: dict(graders[name],
+                                                                                     input_match=changed)})), [])
+
+    def test_the_walkthrough_no_longer_sends_two_reviewers(self):
+        """AC-4"""
+        self.assertNotIn("two `qa` reviewers", flat(read(WALKTHROUGH)))
 
 
 class ExitCodeLineTest(unittest.TestCase):

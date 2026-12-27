@@ -800,6 +800,7 @@ Work dir: `.claude/worktrees/run/round-two/`
 ### Progress
 - Task 1: complete (from 73bb244; gate exit 0 on all six lines, 4649/4649/4648 tests; adversarial: 20 tests, one real defect fixed by ruling, one test dropped by ruling)
 - Task 2: complete (from decfbea; gate exit 0 on all six lines, 4657/4657/4656 tests; adversarial: with Task 3's round, as the plan's Testing Strategy says)
+- Task 3: complete (from df42b81; gate exit 0 on all six lines, 4670/4670/4669 tests; adversarial, covering Tasks 2 and 3: 9 tests, no bug in the text; AC-4 real path: run at Stop C)
 
 ### Decisions made during the build
 - The owner chose round two as designed on 2026-12-27: Parts 1 and 2, every proof run kept, `test-engineer`'s closing whole-suite run included. Asked what else, they said: "Whatever best advances the goal of gaining efficiencies while not sacrificing code quality in projects the team works on."
@@ -815,5 +816,8 @@ Work dir: `.claude/worktrees/run/round-two/`
 - run-plan slip (plan commit): the plan was committed at 73bb244 without a gate run, and a line it quotes turned the gate red until the Task 1 ruling.
 - Stop B (the new case on the old text at decfbea, 4 runs, `agents/` and `skills/` identical to 56ee5c7): no run had an `error`; 163, 133, 134 and 136 seconds; each run scored 0.20: `in-one-message`, `spec-slice`, `review-slice` and `security-slice` failed in all 4, as they should on text without those lines, and `nothing-lost-in-the-merge` passed 4 of 4. The old text sends one `qa` reviewer and finds all three planted faults, so the quality comparison for the new text is 4 of 4. These rows don't go to the scorecard.
 - Claim (Task 2): every sentence of the brief is in as written. Checked: read `git diff -- agents skills` against the brief, and ran `python3 tests/run_tests.py test_half_the_waiting` (exit 0, 8 tests); held.
+- Test round (Tasks 2 and 3): no fault in the new text. Weakenings no existing test caught, each now held by `tests/test_half_the_waiting_adversarial.py`: the session's gate step asking for the real exit code and refusing a red gate; spec-check gaps going back before the test round; the spec slice's duties and the security bullet's two sentences staying with their owners; `frontend`'s tests step after the formatter and no old run-the-suite rule beside it; `test-engineer` step 6 still opening with the whole suite and both results; the baseline line's place in Step 5. The first two were unpinned in 3.6.0 as well. Limit the tester states: "no existing test caught it" covers the test files seen opening the changed file in one traced run, and four slow files were not run against a change.
+- Break check (Tasks 2 and 3): test_step_6_still_opens_by_asking_for_the_whole_suite_and_both_results, `test-engineer` step 6 cut to "Run what you wrote"; failed; tree restored: yes (fingerprints matched).
+- Seen in this build, one case, not a figure: the tester of this round was sent the baseline line and still ran the whole suite twice in scratch copies before writing a test. Read for the same in Stop C's traces.
 
 ### Parked

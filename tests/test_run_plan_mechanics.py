@@ -70,7 +70,7 @@ def section3(text):
 
 
 def section4_qa_pass(text):
-    return between(text, "Then dispatch `the-foundry:qa` with the", ["For a big change"])
+    return between(text, "Then dispatch `the-foundry:qa`", ["### Fix batches"])
 
 
 def docs_dispatch(text):

@@ -220,9 +220,9 @@ task, a plan wrong enough to change what gets built, anything irreversible, or
 a secret would stop it. None came up. Commits stay local; pushing waits.
 
 **The qa pass.** The session packages the whole branch against its merge base.
-It touches scheduling and admin mutations, so two `qa` reviewers run in one
-message, one with a security lens and one on scheduling behavior against the
-design. Both do the spec check first, and one finds:
+Three `qa` reviewers go out in one message, each with the whole diff: one checks
+the branch against the design, one reviews it for defects, and one takes
+security, since the plan doesn't say `Security: none`. The spec check finds:
 
 ```
 Spec: GAPS
