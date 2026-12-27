@@ -851,6 +851,7 @@ Work dir: .claude/worktrees/run/timing (the worktree's ignored run folder; write
 
 ### Progress
 - Task 1: complete (from f7e6115; gate exit 0 on all six lines, 4582/4582/4581 tests; spec check: 4 gaps fixed in round 1; adversarial: 17 tests, 3 bugs and one ruling fixed in round 2; AC-11)
+- Task 2: complete (from 3559669; gate exit 0 on all six lines, 4594/4594/4593 tests; adversarial: folded into Task 3's round by ruling)
 
 ### Decisions made during the build
 - No real-path checks before Task 3: the plan names one, AC-11's, at Task 3.
@@ -869,6 +870,8 @@ Work dir: .claude/worktrees/run/timing (the worktree's ignored run folder; write
 - Ruling (Task 1): `test_a_bad_start_time_on_an_ascii_terminal_still_exits_2` is a real bug: every refusal exits 2.
 - Ruling (Task 1): the `waiting` share is a share of the time it is divided by: the session's own waiting is printed on its own line and stays out of the share, so no share passes 100%. Why: the test round found the worked example's Task 2 adding to 117%. If wrong: the brief's worked figures for waiting change, and the builder says which.
 - Break check (Task 1): test_a_heredoc_opened_inside_parentheses_is_still_only_text, heredoc reading switched off in `commands_run`; failed; tree restored: yes.
+- Claim (Task 2): the scaffold builds the fixture and its gate takes about 30 seconds. Checked: ran `scaffold.sh` in a scratch folder (exit 0), then `python3 -B -m unittest discover -s tests -q` in `work` (10 tests, OK, 30.1 s); held. That settles the Checked Value "the scaffold builds the fixture".
+- Ruling (Task 2): no separate adversarial round for Task 2; its test file and its case get one in Task 3's round, which extends the same file, and Stop A's trial is the fixture's real proof in between. Why: the task adds no behaviour a user runs except through a model session, and the trial is that run. If wrong: a fixture fault is found at the trial instead of in a test, which costs one trial.
 
 ### Parked
 - Task 1: while the session writes a second dispatch in one message, that time counts as neither model time nor agent-seconds (test round, no test), parked because no run so far dispatches two agents at once; it matters only if Part 3 is taken up.
