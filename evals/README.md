@@ -121,6 +121,43 @@ python3 evals/scorecard.py --commit "$(git rev-parse --short HEAD)" "$WORK/resul
 Run on a clean tree, so the commit is the one that ran: the result file doesn't hold it, so the script takes it from `--commit`. Each argument after the options is an `aggregate-result.json` or a folder that holds one. The script checks every input before it writes anything, and refuses with a `CAN'T RECORD:` line and exit 2 when a file is missing or isn't JSON, its `schemaVersion` isn't 1, the run is partial, the plugin `the-foundry` isn't listed, a case has no `arms.with` list, the commit isn't 7 to 40 hex digits, or the scorecard has lost its table header. A row whose started time, case and commit are already in the table is skipped, so running it twice adds nothing. `--dry-run` prints the rows and writes nothing, and `--scorecard PATH` points at another file. It uses no network and starts no model session.
 A result with no cases in it prints `no cases in <file>` on stderr and exits 1.
 
+## Timing a plan run
+
+`evals/timing.py` reads the traces the harness keeps and says how long a `run-plan` run took and where the time went. The case it was built for is `evals-expensive/run-plan-slow-gate`: a made-up repo whose gate takes about 30 seconds, with a plan of three small tasks of which the first two are independent. The loop runs with real agents and ends at Task 3's commit, with no qa pass, retro or docs. One run may take up to an hour, which is why the case sits in `evals-expensive/`.
+
+Its seven graders check that an agent was dispatched, that `implement` and `test-engineer` were each dispatched three times or more, that there is a commit for each of the three tasks in order, that the report command prints its two lines, that the probe and its slow tests are unchanged, and that the gate exits 0. The four that are regular expressions over the trace also match a final message that only repeats the printed lines. The figures don't rest on the graders: a run is counted only when the script finds the three `Task N:` commits.
+
+An eval session has no `SendMessage`, so it can't resume an agent. A fix round in these runs is a fresh agent, and a count of 0 resumes comes from that.
+
+Run these from the repo root on a clean tree. `WORK` is a scratch folder, as an absolute path. The four runs go one at a time, so they don't share the machine or the rate limit.
+
+```bash
+claude plugin eval . --eval-dir evals-expensive --case run-plan-slow-gate --ablation none --scaffold --trust-plugin --allow-tools Bash Write Edit --runs 4 --keep-temp -j 1 --no-publish --output-dir "$WORK/baseline-1"
+python3 evals/timing.py --gate 'python3 -B -m unittest discover -s tests -q' --gate 'python3 -m unittest discover' --gate 'python3 -m unittest' --gate 'python3 -m unittest discover tests' --test 'python3 -m unittest' --tasks 3 --show-commands "$WORK/baseline-1"; echo "timing exit=$?"
+```
+
+Both `--ablation none` and `--keep-temp` are needed. A session without the plugin can't load the skill the case runs. The script reads each run's kept `trace.jsonl`, which `aggregate-result.json` names by its path in a temporary folder, so run the script, and record its row, before that folder is cleared.
+
+**What the figures mean.**
+
+- A task ends at the result of the session's first Bash call that commits with a subject starting `Task N:`. The first task starts at the session's first tool call that names `task-1-brief.md` or sets `N=1`, and each later one starts where the one before it ended. Time before the first task and after the last commit is in the run's figures and in no task's.
+- **Model** time is time no tool call covers that ends in a message from the model. An agent's final report leaves no event in the trace, so an agent's last stretch ends at its task notification.
+- **Waiting** is the rest of the time no tool call covers. The session's own waiting is printed on its own line and stays outside agent-seconds and every share.
+- **Agent-seconds** are the time of the session and every agent added up, less the session's waiting and its time inside `Agent` calls. **Model share** is model time over agent-seconds.
+- **Agents at once** is the agents' working time added up, over the time at least one agent was working. The session isn't counted as an agent.
+- A run is counted when the harness reports no error for it and every task finished. The others are named with the reason and left out, an errored run even when its trace can't be read. Naming one trace twice is refused.
+- A run's per-task figure is its tasks' total divided by the number of tasks. The summary gives the median of that over the counted runs, with the range. Model share and agents at once are ratios of the tasks' totals instead.
+
+**What counts as a test run.** The script reads each Bash call the way a shell would and looks at the commands it runs. It takes the program's base name (`python3` and `python3.12` are both `python`) and drops quiet, verbose and similar flags. A command equal to a `--gate` is a whole-suite run; otherwise one that starts with a `--test` is a chosen-test run. The trap is a command that only carries the test command's name: a heredoc that writes a report, a quoted argument to `grep`, a comment. None of those is counted. A test command sent to the background is counted apart and adds no test time.
+
+The limits:
+
+- A loop counts as one test run, though all its time is counted.
+- Tests started from inside a Python script, or from a heredoc fed to a shell, aren't seen. In the 3.6.0 baseline (4 runs), read by hand, `test-engineer` started tests from Python scripts it wrote, so the chosen-test figures are a floor and that time sits in other tools.
+- Tasks are told apart by their commits, which holds only for tasks run one after another.
+
+**What is recorded.** The same command without `--show-commands` and with `--record --commit <sha>` adds one row to `evals/TIMING.md`, and nothing to the scorecard. It needs result files and at least four counted runs that share a case, plugin version, Claude Code version and session model. A row whose started time, case and commit are already there is skipped. A refusal prints `CAN'T TIME:`, exits 2 and writes nothing. The script uses no network and starts no model session. The 3.6.0 baseline, from 4 runs, is the row in that file.
+
 ## The expensive cases: `evals-expensive/`
 
 `evals-expensive/` holds the paid head-to-head for per-file investigation: a

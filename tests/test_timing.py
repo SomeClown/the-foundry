@@ -8,6 +8,8 @@ Standard library only.
 import importlib.util
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -662,6 +664,31 @@ class SafetyTest(TimingCase):
         proc = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(proc.stdout.splitlines()[-1], "OPENED %r" % [str(trace)])
+
+
+class DocsTest(unittest.TestCase):
+    def section(self):
+        text = (ROOT / "evals" / "README.md").read_text(encoding="utf-8")
+        found = re.search(r"(?ms)^## Timing a plan run\n.*?(?=^## )", text)
+        self.assertIsNotNone(found, "evals/README.md has no section on timing a plan run")
+        return found.group(0)
+
+    def test_the_readme_names_the_script_the_case_and_the_timings_file(self):
+        section = self.section()
+        for name in ("evals/timing.py", "evals-expensive/run-plan-slow-gate", "evals/TIMING.md"):
+            with self.subTest(name=name):
+                self.assertIn(name, section)
+
+    def test_the_changelog_has_the_entry(self):
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("\n### A timing measure for run-plan, and its 3.6.0 baseline\n", text)
+
+    def test_every_flag_in_the_documented_command_is_one_the_parser_takes(self):
+        commands = [line for line in self.section().split("\n") if line.startswith("python3 evals/timing.py ")]
+        self.assertTrue(commands, "the section gives no timing command")
+        flags = {word.split("=")[0] for line in commands for word in shlex.split(line) if word.startswith("--")}
+        self.assertLessEqual({"--gate", "--test", "--tasks"}, flags)
+        self.assertLessEqual(flags, set(timing.build_parser()._option_string_actions))
 
 
 if __name__ == "__main__":

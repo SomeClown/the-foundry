@@ -4,6 +4,36 @@ All notable changes to The Foundry. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning policy is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [Unreleased]
+
+### A timing measure for run-plan, and its 3.6.0 baseline
+
+Nothing measured how long a `run-plan` run takes or where the time goes. No
+agent or skill file changed.
+
+- Evals: `evals/timing.py` turns the harness's kept traces into seconds per
+  task, the model's share of the time, time in whole-suite and chosen-test
+  runs, dispatches, resumes and agents at once. It adds a row to
+  `evals/TIMING.md` only when asked with `--record`, from four counted runs or
+  more. `evals/README.md` says what each figure means and what the script
+  can't see.
+- Evals: a new case, `evals-expensive/run-plan-slow-gate`, runs the loop with
+  real agents over three small tasks in a made-up repo whose gate takes about
+  30 seconds.
+- The 3.6.0 baseline, 4 runs on 2026-12-27 (UTC) at f36fb9e, with Claude Code
+  2.1.353 and `claude-opus-5-5`: all 4 runs counted, each scoring 1.00. Each
+  figure is the median of the 4 runs, with the range.
+  - Seconds per task: 330 (322.7 to 350.8).
+  - Model share: 41% (39% to 43%).
+  - Whole-suite seconds per task: 125.6 (115.5 to 137.8).
+  - Chosen-test seconds per task: 47.1 (42.8 to 54.5). This is a floor: tests
+    that `test-engineer` started from Python scripts it wrote aren't seen.
+  - Whole-suite runs per task: 3.5 (3.3 to 4). By who: the session 1 (1 to 1),
+    `implement` 1.8 (1.7 to 2), `qa` 0 (0 to 0), `test-engineer` 0.7 (0.7
+    to 1).
+  - Dispatches per task: 3 (3 to 3.3). Resumes per task: 0 (0 to 0), since an
+    eval session has no `SendMessage`. Agents at once: 1.00 (1.00 to 1.00).
+
 ## [3.6.0] — 2026-12-26
 
 ### The rules-carried eval case no longer trips the permission check
