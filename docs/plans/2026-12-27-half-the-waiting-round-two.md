@@ -799,6 +799,7 @@ Work dir: `.claude/worktrees/run/round-two/`
 
 ### Progress
 - Task 1: complete (from 73bb244; gate exit 0 on all six lines, 4649/4649/4648 tests; adversarial: 20 tests, one real defect fixed by ruling, one test dropped by ruling)
+- Task 2: complete (from decfbea; gate exit 0 on all six lines, 4657/4657/4656 tests; adversarial: with Task 3's round, as the plan's Testing Strategy says)
 
 ### Decisions made during the build
 - The owner chose round two as designed on 2026-12-27: Parts 1 and 2, every proof run kept, `test-engineer`'s closing whole-suite run included. Asked what else, they said: "Whatever best advances the goal of gaining efficiencies while not sacrificing code quality in projects the team works on."
@@ -812,5 +813,7 @@ Work dir: `.claude/worktrees/run/round-two/`
 - Limits (Task 1, test round): a slice sent twice fails `max: 1`; the slice lines are matched with their capitals; `in-one-message` misses two `qa` blocks written in one event line, which the probe's trace didn't do.
 - Break check (Task 1): test_the_security_line_wrapped_as_the_skill_wraps_it_is_counted, the grader's allowance for the line break taken out; failed; tree restored: yes (fingerprints matched).
 - run-plan slip (plan commit): the plan was committed at 73bb244 without a gate run, and a line it quotes turned the gate red until the Task 1 ruling.
+- Stop B (the new case on the old text at decfbea, 4 runs, `agents/` and `skills/` identical to 56ee5c7): no run had an `error`; 163, 133, 134 and 136 seconds; each run scored 0.20: `in-one-message`, `spec-slice`, `review-slice` and `security-slice` failed in all 4, as they should on text without those lines, and `nothing-lost-in-the-merge` passed 4 of 4. The old text sends one `qa` reviewer and finds all three planted faults, so the quality comparison for the new text is 4 of 4. These rows don't go to the scorecard.
+- Claim (Task 2): every sentence of the brief is in as written. Checked: read `git diff -- agents skills` against the brief, and ran `python3 tests/run_tests.py test_half_the_waiting` (exit 0, 8 tests); held.
 
 ### Parked

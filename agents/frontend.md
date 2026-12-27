@@ -75,7 +75,18 @@ the project's existing patterns and note it in your report.
      isn't installed, say so in your report, naming `@axe-core/cli`, instead of
      silently skipping
 5. **Run the project's formatter/linter** if one exists before reporting done.
-6. **Stop the preview server** when finished.
+6. **Run the tests**, if the project has any. While you work, run only the tests
+   that cover what you just changed. When you believe the task is done, run the
+   whole gate once (the whole suite, when no gate is named). Read its exit code
+   from that same run, in a form that works in any shell:
+   `set -o pipefail; { <gate command>; } 2>&1 | tail -40; echo "gate exit=$?"`.
+   If it fails, fix that, check the fix with the failing tests alone, then run
+   the whole gate once more.
+   Run every test in the foreground under a time limit, never in the background
+   with a sleep loop that polls it. Only a gate longer than a foreground command
+   may run goes to the background: start it once, change nothing it reads, and
+   wait for its notice.
+7. **Stop the preview server** when finished.
 
 If the project genuinely can't be run in a browser (e.g. a native UI), verify with
 whatever the project's own preview mechanism is, and say what you could and

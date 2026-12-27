@@ -58,6 +58,11 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    expected to show, marked as not this task's to fix. The brief starts at
    the task's heading, so this file is the only place a builder sees the
    gate. Every dispatch points at it.
+   Under the gate, write the command that runs one test file or one test, taken
+   from the plan's Verify lines or the project's docs, as
+   `One test file: <command>`. When neither gives one, write
+   `One test file: none given`: the builder works it out from the project's test
+   setup.
    Make `<work dir>/rulings.md` beside it. Each ruling you write to the build
    log's Decisions goes into this file in the same words, at the same time.
    Every dispatch points at it too, with this line: "Where the brief and a
@@ -281,8 +286,12 @@ step 1 written in as a literal (`abc1234` here) and keep the output as the
 Dispatch `the-foundry:test-engineer` with the brief, the builder's report, the
 diff package, the rules file, and the plan's Testing Strategy section by
 heading (the brief holds only the task's own section). Give it the rulings
-file path too: "Where the brief and a ruling disagree, the ruling wins." Tell
-it not to stage or commit. Its job is to break this task's behavior,
+file path too: "Where the brief and a ruling disagree, the ruling wins."
+When the builder's report gives the exit code of its last gate run, and no code
+or test file has changed since that run, add: "The builder's gate was just read:
+`<gate command>`, exit <n>. Take it as your baseline." Otherwise leave that line
+out, and test-engineer runs its own baseline.
+Tell it not to stage or commit. Its job is to break this task's behavior,
 not to admire it: the brief's edge cases, error paths, boundary values, and
 every exact value the brief specifies. It writes tests only and leaves application code as it found it, reports failing
 tests as bugs with the test name and what the code did, writes its report to

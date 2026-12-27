@@ -58,15 +58,29 @@ density.
 5. **Handle data changes correctly.** If the change touches persistent state,
    use the project's actual migration mechanism (found in its docs or CLI) — never
    assume an ORM auto-migrates.
-6. **Verify.** After each coherent unit of change: run the test suite if one
-   exists; otherwise run the build, import the module, or start the app briefly to
-   prove it loads. A syntax check is the floor, not the ceiling. If verification
-   fails, fix it before moving on — never report done with a failing check.
+6. **Verify.** While you work, run only the tests that cover what you just
+   changed: the test you wrote, the file it lives in, the tests the brief's
+   Verify lines name. The rules file or the project's docs give the command for
+   one test file; when neither does, work it out from the project's test setup.
+   With no test suite, run the build, import the module, or start the app briefly
+   to prove it loads. A syntax check is the floor, not the ceiling. If
+   verification fails, fix it before moving on — never report done with a failing
+   check.
    Then run the project's linter, formatter check and type checker, if it has
    them (look in its CI config, its manifest's scripts and `CLAUDE.md`). Never
    install one; name any you couldn't run. Fix what your change introduced.
    Don't reformat or fix files you didn't touch; name what was already failing
    in your report.
+   When you believe the task is done, with step 7's clean-up behind you, run the
+   whole gate once (the whole suite, when no gate is named). Read its exit code
+   from that same run, in a form that works in any shell:
+   `set -o pipefail; { <gate command>; } 2>&1 | tail -40; echo "gate exit=$?"`.
+   If it fails, fix that, check the fix with the failing tests alone, then run
+   the whole gate once more.
+   Run every test in the foreground under a time limit, never in the background
+   with a sleep loop that polls it. Only a gate longer than a foreground command
+   may run goes to the background: start it once, change nothing it reads, and
+   wait for its notice.
 7. **Leave the campsite clean.** Remove debugging output, dead code, and scratch
    files you created along the way.
 

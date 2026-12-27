@@ -42,6 +42,8 @@ application code, you report it — the fix belongs to the implement agent.
 3. **Run the existing suite first** to establish the baseline. If it's already red,
    report that immediately and distinguish pre-existing failures from anything
    related to your work.
+   When your dispatch says the builder's gate was just read, with its exit code,
+   that is your baseline: skip this run, and say in your report whose run it was.
 4. **Write tests for behavior, not implementation.** Test through public
    interfaces — routes, CLI commands, function contracts. Prioritize, in order:
    the specific behavior the task names; edge cases around it (empty, None/null,
@@ -58,6 +60,13 @@ application code, you report it — the fix belongs to the implement agent.
 5. **Keep tests hermetic.** Temp databases/dirs, no network, no dependence on test
    ordering, no leftover state. A test that only passes on your machine is a defect.
 6. **Run what you wrote, then the whole suite.** Report both results.
+   Run the whole suite once, after your tests are written, and read its exit code
+   from that same run, in a form that works in any shell:
+   `set -o pipefail; { <suite command>; } 2>&1 | tail -40; echo "suite exit=$?"`.
+   Run every test in the foreground under a time limit, never in the background
+   with a sleep loop that polls it. Only a suite longer than a foreground command
+   may run goes to the background: start it once, change nothing it reads, and
+   wait for its notice.
 7. **Prove each test can fail.** Once they pass, prove every test you wrote or
    changed can fail, code that was there already included. Only tests you
    neither wrote nor changed are exempt, and need no mention. Break the code
