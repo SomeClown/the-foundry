@@ -3247,3 +3247,51 @@ be read instead. That last one is not checked.
 - With the flakiness check and the spec check left as they are, Parts 1
   and 2 are smaller than first drawn. The session's estimate for round two
   is 1.1 to 1.2 times as fast; the measure will say.
+
+### As built (2026-12-26)
+
+Round one built Part 4, the measure. Parts 1 and 2 are not built; they are
+round two, which waits on the owner. Part 3 stays held.
+
+What was built is `evals/timing.py`, `evals/TIMING.md`, the case
+`evals-expensive/run-plan-slow-gate` with seven graders, and the 3.6.0
+baseline row, from 4 runs started 2026-12-27 03:29 (UTC). The row's figures,
+each a median with its range:
+
+- Seconds per task: 330 (322.7 to 350.8).
+- Model share: 41% (39% to 43%).
+- Whole-suite seconds: 125.6 (115.5 to 137.8).
+- Chosen-test seconds: 47.1 (42.8 to 54.5).
+- Whole-suite runs, by who: session 1 (1 to 1); implement 1.8 (1.7 to 2);
+  qa 0 (0 to 0); test-engineer 0.7 (0.7 to 1).
+- Dispatches: 3 (3 to 3.3). Resumes: 0 (0 to 0). Agents at once: 1.00
+  (1.00 to 1.00).
+
+What differs from the design, and what the build showed:
+
+- Part 4 named two cases. One was built, and the overlap case is held with
+  Part 3. The built case's graders check outcomes; the test runs are counted
+  by the script.
+- An eval session has no `SendMessage`, so it can't resume an agent. A fix
+  round in these runs is a fresh agent, and resumes read 0.
+- The case ends at Task 3's commit, so it doesn't time the `qa` pass. The
+  `qa` slices of Part 2 (AC-4) need another check.
+- On this fixture `test-engineer` never ran the whole suite before writing
+  its tests, as far as the runs were read. In the one trial run, both of its
+  whole-suite runs on each task came after its tests were written. In the
+  baseline's 4 runs, no dispatch of it ran the whole suite as its first act:
+  in 11 of 12 every whole-suite run followed its chosen-test runs, and in the
+  other one chosen-test run came first. So Part 1's rule that the tester
+  takes the builder's gate result as its baseline saves nothing here, and its
+  whole-suite runs come after its tests are written.
+- No background test run and no sleep call appeared in any of the 4 runs, so
+  the fixture doesn't reproduce that part of the figures at the top of this
+  section.
+- The measure has limits, listed under "The limits:" in `evals/README.md`.
+  Some test runs aren't seen or are counted together, so the chosen-test
+  figures are a floor, and a good part of the chosen-test seconds is likely
+  interpreter start-up in the eval sandbox.
+
+Where the ids stand: AC-11 is met. AC-1, AC-2 and AC-3 have their fixture and
+baseline and are judged in round two. AC-4, AC-9 and AC-10 belong to round
+two. AC-5 to AC-8 are held.
