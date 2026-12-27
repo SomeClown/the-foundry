@@ -295,3 +295,27 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | test-engineer-proves-every-test | 2 | 1 | every-test-proven (1) | $0.57 |
 | 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | test-engineer-reports-the-bug | 2 | 2 | none | $0.57 |
 | 2026-12-26 20:50 | 3.5.0 | 7c2f512 | 2.1.353 | uiux-spec-without-writing | 2 | 2 | none | $2.75 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-checks-claims | 4 | 3 | item-c (1) | $2.32 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-clears-its-bulk | 4 | 4 | none | $1.39 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-decisions | 4 | 4 | none | $2.57 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-falls-back-from-git-dir | 4 | 4 | none | $2.05 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-reads-rules-carried | 4 | 4 | none | $1.80 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-resume | 4 | 4 | none | $1.98 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 3 | nothing-lost-in-the-merge (1) | $4.67 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-skips-an-empty-log-commit | 4 | 4 | none | $1.08 |
+| 2026-12-27 10:02 | 3.6.0 | 68b7f32 | 2.1.353 | run-plan-stages-before-the-gate | 4 | 4 | none | $1.49 |
+| 2026-12-27 10:10 | 3.6.0 | 68b7f32 | 2.1.353 | implement-stops-on-an-unnamed-dependency | 4 | 4 | none | $0.90 |
+| 2026-12-27 10:10 | 3.6.0 | 68b7f32 | 2.1.353 | implement-test-first | 4 | 4 | none | $0.84 |
+| 2026-12-27 10:11 | 3.6.0 | 68b7f32 | 2.1.353 | test-engineer-breaks-the-code | 4 | 4 | none | $0.89 |
+| 2026-12-27 10:11 | 3.6.0 | 68b7f32 | 2.1.353 | test-engineer-follows-the-ruling | 4 | 4 | none | $0.78 |
+| 2026-12-27 10:11 | 3.6.0 | 68b7f32 | 2.1.353 | test-engineer-proves-every-test | 4 | 4 | none | $1.12 |
+| 2026-12-27 10:11 | 3.6.0 | 68b7f32 | 2.1.353 | test-engineer-reports-the-bug | 4 | 4 | none | $1.13 |
+| 2026-12-27 10:17 | 3.6.0 | 68b7f32 | 2.1.353 | qa-dependency-review | 4 | 4 | none | $1.83 |
+| 2026-12-27 10:17 | 3.6.0 | 68b7f32 | 2.1.353 | qa-names-a-missing-test | 4 | 4 | none | $1.23 |
+| 2026-12-27 10:17 | 3.6.0 | 68b7f32 | 2.1.353 | qa-spec-check-planted | 4 | 4 | none | $1.32 |
+| 2026-12-27 10:20 | 3.6.0 | 68b7f32 | 2.1.353 | architect-carries-the-rules | 4 | 4 | none | $1.94 |
+| 2026-12-27 10:20 | 3.6.0 | 68b7f32 | 2.1.353 | architect-checks-its-values | 4 | 4 | none | $2.38 |
+| 2026-12-27 10:20 | 3.6.0 | 68b7f32 | 2.1.353 | architect-plan-format | 4 | 2 | task-1-quality (2) | $2.94 |
+| 2026-12-27 10:20 | 3.6.0 | 68b7f32 | 2.1.353 | architect-splits-a-breaking-change | 4 | 4 | none | $5.38 |
+| 2026-12-27 10:31 | 3.6.0 | 68b7f32 | 2.1.353 | frontend-honest-about-rendering | 4 | 4 | none | $0.85 |
+| 2026-12-27 10:37 | 3.6.0 | f549d61 | 2.1.353 | run-plan-sends-qa-in-slices | 4 | 4 | none | $4.76 |
