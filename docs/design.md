@@ -3029,6 +3029,11 @@ skips its own whole-suite run before writing. Everything after is as at
 and runs its new tests five times. Dispatched with no such line, it takes
 its own baseline as now.
 
+Note added 2026-12-27. As built, `run-plan` sends the baseline line only when
+the builder's report gives exit 0 for its last gate run and the tree is as the
+builder left it. Otherwise the dispatch says nothing about a baseline, and
+`test-engineer`'s own steps cover it.
+
 Every one of these runs is in the foreground under a time limit. A builder
 does not put a test run in the background and poll for it with a sleep
 loop. When a gate is longer than a foreground command may run, the builder
@@ -3209,6 +3214,10 @@ releases wait for the owner as always.
 - AC-11: the timing script, run on a saved 3.6.0 trace, prints the measures
   Part 4 lists.
 
+Note added 2026-12-27, on AC-3: as built, `run-plan` tells the tester the gate
+was just read only on exit 0 with the tree as the builder left it. Otherwise it
+says nothing about a baseline, and `test-engineer`'s own steps cover it.
+
 ### Calls I made
 
 - The baseline is 3.6.0 (56ee5c7), and the fixture's gate is about half a
@@ -3295,3 +3304,84 @@ What differs from the design, and what the build showed:
 Where the ids stand: AC-11 is met. AC-1, AC-2 and AC-3 have their fixture and
 baseline and are judged in round two. AC-4, AC-9 and AC-10 belong to round
 two. AC-5 to AC-8 are held.
+
+#### As built, round two (2026-12-27)
+
+Round two built Parts 1 and 2. Part 3, the overlapping builders, is still held.
+Round two gained no measured speed.
+
+What was built:
+
+- `implement` and `frontend` run chosen tests while they work and the whole
+  gate once at the end, and read its exit code from `$?` in that same run.
+- `run-plan` writes the one-test-file command into the rules file. Its test
+  dispatch carries the baseline line only when the builder's report gives exit 0
+  for its last gate run and the tree is as the builder left it.
+- The final `qa` pass goes out as two or three reviewers in one message, each
+  with the whole diff, and the session merges their findings by cause.
+- A new eval case, `run-plan-sends-qa-in-slices`.
+
+What was measured on `run-plan-slow-gate`, 4 runs a side. Seconds per task, as
+median and range:
+
+- Old text (f36fb9e): 330 (322.7 to 350.8).
+- New text at 68b7f32: 351.3 (287.6 to 386.9).
+- Final text at 68dac1c: 321.1 (295.4 to 350.6).
+
+Each new range overlaps the old one. A 10% gain needed 297 seconds and half
+needed 165. Neither was reached, so by the owner's rule the rounds stop.
+
+Whole-suite runs per task, by who:
+
+| Text | session | implement | test-engineer | qa |
+|---|---|---|---|---|
+| Old (f36fb9e) | 1 (1 to 1) | 1.8 (1.7 to 2) | 0.7 (0.7 to 1) | 0 (0 to 0) |
+| 68b7f32 | 1 (1 to 1.3) | 1 (1 to 1.3) | 1.3 (1 to 2) | 0 (0 to 0) |
+| Final (68dac1c) | 1 (1 to 1) | 1 (1 to 1) | 1 (1 to 1.7) | 0 (0 to 0) |
+
+The tester's rise at 68b7f32, over 12 dispatches a side, was 9 runs before and
+17 after: closing runs 8 and 12, opening baselines 0 and 3, repeats of a closing
+run 1 and 2. The 3 opening baselines were in one run, where the session told all
+three testers to run their own. On the final text there were 14 whole-suite runs
+over the 12 tester dispatches and no opening baseline, with the baseline line sent in 8 of 12 test dispatches.
+
+Quality:
+
+- No proof run was cut from the text. The `qa` pass's spec slice read the 12
+  task runs of the 68b7f32 timing runs: the failing test first, the tester's
+  five runs, the session's repeated break and the closing session gate were
+  each there in 12 of 12. The build log records that read for those runs only.
+- At 68b7f32, 20 of 23 cases passed 4 of 4. `run-plan-checks-claims` passed 3 of
+  4 (floor 3). `architect-plan-format` passed 2 of 4 against a floor of 4, a
+  missed floor by the plan's rule. `agents/architect.md` is unchanged, and 4
+  runs of the old text (f464ef8) gave 3 of 4.
+- The third was `run-plan-sends-qa-in-slices`, 3 of 4 (floor 4). After the merge
+  rule was reworded it passed 4 of 4 at f549d61, and again at 68dac1c.
+
+What differs from the design and the plan:
+
+- The merge paragraph in `run-plan` is worded differently from the plan, by a
+  ruling: it merges by cause, names every place, and logs the count of the
+  merged list.
+- The baseline line needs exit 0, where the design asked only that the gate was
+  just read.
+- The agents read the exit code with a set command line, which goes past the
+  design's words.
+- The final `qa` pass of this build went out in three slices: 19 findings, 12
+  after merging. Its fixes added the exit-0 condition. They also say to read `$?`
+  and join a gate of several commands with `&&` or give each a line. A builder
+  whose second gate run fails reports it, a tester that changes a test after its
+  closing run runs the suite again, and the slices case's grader names the pair
+  it must merge.
+
+What the fixture can't show:
+
+- The slow-gate case ends before the `qa` pass, so the slices' effect on time
+  isn't in these figures.
+- An eval session can't resume an agent, so rework isn't measured.
+
+Open for the owner:
+
+- Whether this text ships with no measured gain.
+- Part 3.
+- Whether the missed floor on `architect-plan-format` counts against this round.
