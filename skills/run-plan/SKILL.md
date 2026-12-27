@@ -500,10 +500,13 @@ When the design or the plan lists ids, its spec section has a line for
 every one.
 
 **Merge the reports yourself, once all of them are in.** The `Spec:` verdict and
-the id lines are the spec slice's. Findings with the same place and the same
-cause are one finding: keep the higher severity, and evidence that was run over
-evidence that was only read. A slice that came back with no report is sent
-again before any fix batch. Log the merge under Decisions:
+the id lines are the spec slice's. Findings with the same cause are one finding,
+in however many places the reviewers saw it: name every place, keep the higher
+severity, and evidence that was run over evidence that was only read. A fault
+and the test that pins the wrong behaviour are one finding that names both
+files. Number the merged list once: the count in the log line is the count of
+lines in the list. A slice that came back with no report is sent again before
+any fix batch. Log the merge under Decisions:
 
 ```
 - qa pass: slices <spec, review, security>; <n> findings, <m> after merging.

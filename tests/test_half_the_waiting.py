@@ -114,8 +114,10 @@ SECTIONS = (
         "The spec slice carries the rest.",
         "**Merge the reports yourself, once all of them are in.**",
         "The `Spec:` verdict and the id lines are the spec slice's.",
-        "Findings with the same place and the same cause are one finding: keep the higher severity, and evidence that "
-        "was run over evidence that was only read.",
+        "Findings with the same cause are one finding, in however many places the reviewers saw it: name every place, "
+        "keep the higher severity, and evidence that was run over evidence that was only read.",
+        "A fault and the test that pins the wrong behaviour are one finding that names both files.",
+        "Number the merged list once: the count in the log line is the count of lines in the list.",
         "A slice that came back with no report is sent again before any fix batch.",
         "Log the merge under Decisions:",
         "- qa pass: slices <spec, review, security>; <n> findings, <m> after merging.",
@@ -332,6 +334,11 @@ class QaSliceTest(unittest.TestCase):
                 self.assertNotEqual(changed, pattern, "the mutation changed nothing")
                 self.assertNotEqual(slice_problems(text, dict(graders, **{name: dict(graders[name],
                                                                                      input_match=changed)})), [])
+
+    def test_one_cause_in_two_files_is_merged_into_one_counted_line(self):
+        step = flat(between(read(SKILL), *QA_PASS))
+        self.assertIn("A fault and the test that pins the wrong behaviour are one finding that names both files", step)
+        self.assertIn("the count in the log line is the count of lines in the list", step)
 
     def test_the_walkthrough_no_longer_sends_two_reviewers(self):
         """AC-4"""
