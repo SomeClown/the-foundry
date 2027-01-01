@@ -3392,3 +3392,391 @@ Open for the owner:
 - Whether this text ships with no measured gain.
 - Part 3.
 - Whether the missed floor on `architect-plan-format` counts against this round.
+
+## 9. Twice as fast (design written 2027-01-01; waiting on the owner's read)
+
+The owner asked again on 2027-01-01 for the work to get done twice as fast,
+with no rise in the error rate and with test-driven development kept, and
+pointed at the notes a session building another project had left: 82
+numbered notes from one run of four tasks, every one a proposal. Section 8
+is the first attempt at the same goal. It measured, built two parts and
+gained nothing that could be measured. This section starts from what that
+taught.
+
+What section 8 showed. The team works in series (1.09 agents at once over
+81 working hours). The orchestrator worked alone for 21 of those hours. A
+builder spent 58% of its time in test runs or waiting on them and 25% in
+the model. Work came back often: 66% of `implement` dispatches were resumed
+at least once. Round two changed who runs the whole suite and when, inside
+a loop that stayed serial, and the per-task time did not move.
+
+What the notes add. In four tasks no bug was found in the code. Every
+correction was to a plan, a brief or a test, and the notes sort most of
+them into four patterns: facts and breaks written into a plan untried (A),
+tests whose expected value comes from the program under test (B), figures
+written down uncounted (C), and a later task changing what an earlier
+task's tests read (D). The costliest single miss was in `brainstorm`: a
+choice the owner made by letter without seeing the output cost a fourth
+task, a test round and a gate.
+
+So the time is in four places: work done one after another, the same thing
+run more than once, clerk work done by a model, and work that comes back.
+No one of them is worth a doubling. This design takes some from each.
+
+**Owner decisions (2027-01-01):**
+
+- Work may overlap, in stages. The hold on section 8's Part 3 is lifted in
+  a wider form: first the tester beside the builder on one task, then tasks
+  that don't depend on each other in lanes. Each is its own measured round.
+- The plugin may ship a helper script. Until now it has been text only.
+- A task the approved plan marks as words only may skip the adversarial
+  round.
+- The design comes to the owner before any agent or skill file changes.
+
+Section 8's decisions stand where this section doesn't change them: the
+measure is working wall-clock time per plan task (1A), quality is the
+scorecard's floors on the touched cases (3A), and the rounds stop by the
+rule in "The rounds" below.
+
+**Goals.** A plan task takes half the working time it takes at 3.6.0, on
+the slow-gate fixture and on the owner's real runs. The rate of work coming
+back is no higher than before, counted the same way each round. Every run
+says where its own time went.
+
+**Non-goals.** No agent changes model. No proof is dropped from a task that
+changes code. `investigate`, `area-lead`, `file-reader`, `debug` and `ship`
+are untouched. The notes' proposals outside patterns A to D and note 68
+are not built here; they are listed under "Parked" so none is lost.
+
+**What would make it a failure even if it works.** Two writers in one tree.
+A test brought over from a copy and never seen failing. A gate result read
+for a tree other than the one it ran on. A words-only task that changed
+something a program reads. A helper script that a project can't run, or
+that does something its name doesn't say. A faster figure quoted from one
+run, or a faster run with more fix rounds in it.
+
+**Constraints.** A session in a git worktree can't run `git worktree add`,
+can't write under `.git` with its own tools and is refused compound git
+commands, so a copy of the tree is a plain folder made by the helper, in
+the work folder or its fallback. The repo's own rule that nothing outside
+`tests/`, `evals/`, `evals-expensive/`, `docs/plans/` and `.github/` may be
+a script changes on purpose, for one file. The helper uses Python's
+standard library only and runs on the `/usr/bin/python3` of a stock macOS.
+Figures measured on the owner's other projects stay out of this repo's
+files.
+
+### Part 1: the helper
+
+One script, `skills/run-plan/scripts/foundry_run.py`, with a subcommand for
+each fixed step of `run-plan`'s loop. The skill's long shell blocks become
+one line each, and the script is what the tests pin.
+
+- `base`: checks the tree is clean apart from the build log, prints the
+  short sha.
+- `brief N`: what the awk block in step 2 does today, byte for byte.
+- `fingerprint`: the one value for the tree, as step 3 defines it.
+- `package N`: stages as step 4 says and writes the diff package; refuses
+  when `HEAD` has moved from the recorded base, and says so.
+- `before N` and `after N`: the two lists of step 5 and their difference.
+- `gate`: runs the gate command from the rules file, prints the tail and
+  the real exit code, and files a receipt (Part 2).
+- `ruling`: writes one ruling to the build log and to `rulings.md` in the
+  same words; with `--rule`, to `rules.md` too; with `--replaces K`, marks
+  ruling K superseded in place.
+- `count`: runs a counting command and writes the number beside the
+  command that gave it. A figure in a ruling or a log line comes from this
+  or from a pasted command output.
+- `log N`: writes the task's progress or `complete` line, and reports
+  whether the plan file changed.
+- `copy NAME` and `drop NAME`: make and remove a copy of the tree (Part 4).
+- `stamp`: see below.
+
+Every subcommand prints what it did in one line and exits non-zero when it
+did nothing. None of them commits, pushes, deletes outside the work folder
+or reads a secret. The script is started by its path inside the skill's
+own folder; how the skill text names that path is left to the builder, and
+whether the installed plugin exposes it to the session is tried in Task 1
+before anything else leans on it.
+
+**The flight recorder.** Every subcommand appends a line to
+`<work dir>/stamps.tsv`: the time, the task, the step, and the seconds the
+call took. `stamp --open STEP` and `stamp --close STEP` mark the steps the
+script can't see: a dispatch going out and its report coming back. At the
+end of the run, `times` prints a table per task and per step: working
+seconds, seconds inside the gate, seconds waiting on each agent, fix
+rounds. The table goes into the build log under `### Where the time went`.
+The retro gains a seventh kind word, `[slow]`, for a step that took more
+than twice its median on the run's other tasks, so a slow step repeats in
+`~/.foundry/retro.md` the way a missed one does.
+
+**The plan lint.** `lint` reads a plan before Task 1 and checks what a
+machine can: each task has **Files**, **Verify**, **Covers** where the
+design has ids, **Needs** and **Weight** (Parts 3 and 5); Checked Values
+exists and holds a line for each break and each guard the plan names; an
+absolute path in a command comes with the line that says which checkout it
+assumes; every id in the design's **Done when** is on some task's
+**Covers** line. It prints one line a fault. `run-plan` runs it in "Before
+Task 1"; each fault is fixed by ruling or sent back to the architect before
+a brief is cut. A plan from an older architect fails on the missing fields
+and runs as today, with the lint's output in the build log.
+
+### Part 2: nothing runs twice
+
+**Gate receipts.** `gate` files its result in the work folder under the
+tree's fingerprint: the command, the exit code, the time, the tail of the
+output. `gate --read` prints the receipt for the tree as it stands, or
+says there is none. `run-plan` step 7 reads before it runs. The builder's
+closing gate and the tester's closing suite run go through the same
+subcommand, so when the tester's closing run and the session's gate are on
+the same tree the second is a read. A receipt is good only for the exact
+fingerprint and the exact command; any edit makes a new fingerprint and
+the gate runs. Every exit code the run reports is then tied to the tree it
+was read on, which is stricter than today.
+
+**One build folder for break runs.** On a compiled project the work folder
+holds one build folder for runs of code broken on purpose, shared by the
+run's test rounds and cleared at the end (note 37). `break-run` is the
+ready-made way to run one: a time limit, that build folder, no fail-fast,
+a checksum before and after (note 52). The rules file names it.
+
+**The five runs as one command.** `test-engineer`'s step 8 runs the new
+tests five times in one command, in parallel where the runner has a way,
+and says so. The count of runs is unchanged.
+
+### Part 3: the tester beside the builder (round B)
+
+For a task whose **Weight** is `contract` or `foundation`, `run-plan`
+sends two dispatches in one message.
+
+The builder works in the main tree as today, test-first as today.
+
+The tester works in a copy of the tree taken at the task's base. It has
+the brief, the rules and the rulings, and no sight of the builder's code,
+because that code doesn't exist yet. It writes the tests the brief's
+contract calls for, in new test files whose names the dispatch gives, so
+the two never write the same file. For each test it reports the line of
+the brief its expected value comes from. It runs them once in the copy and
+reports how each fails: the report is the record that each was red before
+the code was written.
+
+When both have reported, the orchestrator checks the builder's claims as
+today, brings the tester's files into the main tree with `copy --bring`,
+and runs them. A test that fails is a bug or a misread, decided against
+the brief and logged as a ruling, as step 5 says now. The same tester is
+then resumed in the main tree for the second half, which is today's steps
+7 and 8: a break for every test, the five runs, and any test the diff
+shows is needed that the brief couldn't. The orchestrator's repeat of one
+break, the before-and-after check, the gate and the real paths follow
+unchanged.
+
+The spec check no longer has to come before the tests, since the tests
+were written against the brief and not against code that might change. It
+runs beside the gate.
+
+A task runs in series, as today, when the plan's **Files** list shows the
+project keeps tests inside the files the builder edits, when the copy
+can't be proven (Part 4), or when the plan marks it so. The build log says
+which and why.
+
+This is test-first done by two agents: the builder's own failing test, and
+a second set written by someone who never saw the code. It is also pattern
+B's cure at the root, since an expected value can't be taken from a
+program that isn't there.
+
+### Part 4: lanes (round C)
+
+The architect's plan gains a `Needs:` line in each task, naming the
+earlier tasks whose result it uses, or `none`. Tasks whose `Needs` are
+committed, and whose **Files** lists share no file with a task in flight,
+may run at once, each in its own copy, each with Part 3's pair. At most
+three tasks are in flight. Commits land in plan order: a finished lane
+waits for the tasks before it.
+
+A lane's work comes back as its diff package, applied to the main tree by
+the orchestrator when its turn comes, and the gate runs on the main tree
+before the commit. So each commit's gate exit is read on exactly the tree
+the commit holds. A package that doesn't apply cleanly ends the overlap
+for that task: it is rebuilt in the main tree, in series, by the same
+builder, resumed.
+
+**A copy is proven before its results count.** It is its own git
+repository, so fingerprints work in it. One break must fail in it first,
+which shows its tests run its own code. A project whose tests can't run in
+a copy (dependencies in ignored files, a package installed from the main
+tree, a shared port or database) runs in series, and the build log says
+why.
+
+**Breaks fan out.** The tester's breaks each run in a throwaway copy,
+several at once. A copy that is thrown away needs no restore and no
+checksum, so a tree left broken can't happen.
+
+Section 8's Part 3 wording on staging by name, on what a resumed session
+needs in the build log with more than one task open, and on a fix that
+touches another lane's file carries over, with "pair" read as "the tasks in
+flight". `run-plan-decisions` item g changes with this round and not
+before.
+
+### Part 5: weight
+
+Each task in a plan carries `Weight:`, set by the architect and approved
+with the plan.
+
+- `words`: the task changes prose only (docs, comments, a changelog) and
+  nothing a program or a test reads. It gets the builder or the docs agent,
+  the claim check, the gate and the commit. No adversarial round.
+- `contract`: everything, as today. A task with no `Weight` line is this.
+- `foundation`: a contract task that later tasks build on. It also gets
+  the spec check before anything is built on it.
+
+Before a `words` task is committed, the orchestrator checks its diff
+against the claim: `package` lists the changed files, and a file that a
+test reads or a program loads turns the task into `contract` by ruling. The
+final `qa` pass reads the whole branch whatever the weights were.
+
+### Part 6: fewer things coming back
+
+Text changes, each small, each from the notes.
+
+- `architect`, pattern A (notes 19, 32, 33, 41, 55, 71): Checked Values
+  holds a line for each break the plan names and each test it calls a
+  guard, as `worked out` or `not tried`; a fact about what a function
+  receives says whether it was checked against the call or only against
+  the source text; text the plan gives word for word is a checked value;
+  each break names the tests it should fail.
+- `test-engineer`, pattern B (note 51): for each new test, where the
+  expected value comes from; if from the program under test, what
+  independent thing pins it.
+- `run-plan`, pattern C (notes 38, 39, 48, 56): a figure in a ruling, a
+  parked item or a log line comes from `count` or a pasted output. The
+  helper's `log` and `gate` close note 48 by construction.
+- `run-plan`, pattern D (note 21): the test brief says what a later task
+  in the plan will add to what this task's tests read.
+- `brainstorm` (note 68): for a change someone will judge by eye, the
+  playback shows the real output, before and after, for the place the eye
+  lands first.
+
+### The measure
+
+Speed: working seconds per plan task. On the slow-gate fixture, old text
+against new, four runs a side, median and range, as section 8. On real
+runs, from the flight recorder's table.
+
+Error rate, counted per task from the build log by `times`: fix rounds,
+rulings that correct the plan, misread tests, findings in the final `qa`
+pass. The four are reported beside the speed figure every round. On the
+fixture the scorecard's floors stand in, as in section 8: four runs a
+touched case, a miss read by hand before it counts.
+
+The fixture still can't resume an agent and still ends before the `qa`
+pass. Round B needs a second case on the same fixture that checks the
+outcomes of Part 3: two dispatches in one message, the tester's files
+absent from the builder's diff, each brought test seen failing in the
+copy's report, one commit a task. Whether a headless eval session can run
+two agents at once is not checked; if it can't, Part 3 is proven on a
+real run and the design says so.
+
+### The rounds
+
+- **Round A:** Parts 1, 2, 5 and 6. No overlap, no proof touched on a code
+  task.
+- **Round B:** Part 3.
+- **Round C:** Part 4.
+
+A round is one batch on a branch, built by the team's own loop: text
+drafted, planned by `architect`, built by `implement`, one `test-engineer`
+round, the repo's gate, then the eval cases the change touches and the
+timing case. After each round the owner gets the before and after figures,
+the error counts and the scorecard rows. The rounds stop at the first of:
+twice as fast, a round that gains under 10%, a missed quality floor (that
+round's change comes out), or these three rounds. Pushes to `main`,
+merges, tags and releases wait for the owner.
+
+The session's estimate, not measured: overlap takes agent time per task to
+about 0.7 of today's, receipts and the shared build folder to about 0.85
+of that, the helper to about 0.88, fewer returns to about 0.88. Multiplied,
+about 0.46. Every factor is a guess from section 8's figures. A plan whose
+tasks each build on the last gets nothing from Part 4. Round A builds the
+recorder first so the guesses are replaced by counts.
+
+### Done when
+
+- AC-1: on the slow-gate fixture, the median working time per plan task
+  with the new text is half or less of the 3.6.0 median (330 seconds),
+  over at least four runs a side, or the report to the owner says how far
+  it got and why it stopped.
+- AC-2: each subcommand in Part 1 exists, does what its line says, and
+  exits non-zero when it did nothing; `brief` gives the same bytes as the
+  awk block on every fixture the brief command's tests hold.
+- AC-3: a run's work folder holds `stamps.tsv`, and its build log holds
+  the `### Where the time went` table made from it.
+- AC-4: `lint` reports each fault Part 1 lists on a plan built to have it,
+  and nothing on a plan without faults.
+- AC-5: a second gate call on an unchanged tree reads the receipt and runs
+  nothing; after any edit it runs.
+- AC-6 (round B): for a contract task, builder and tester go out in one
+  message; the tester's files are new files, absent from the builder's
+  diff; its report shows each brought test failing in the copy.
+- AC-7 (round B): every proof run of 3.6.0 still happens on a contract
+  task: the builder's failing test first, the claim checks, a break for
+  every new test, the five runs, the orchestrator's repeat of one break,
+  the real paths, and the gate's real exit code.
+- AC-8 (round C): two tasks with `Needs: none` and no shared file are in
+  flight together; with a `Needs` line or a shared file, they aren't.
+- AC-9 (round C): each commit holds one task's files and tests, in plan
+  order, and its gate ran on that commit's tree. No two writers are ever
+  at work in one tree.
+- AC-10: a `words` task has no adversarial round and a gate; one whose
+  diff touches a file a test reads is run as `contract`.
+- AC-11: a plan with no `Needs` and no `Weight` lines runs as it does at
+  3.6.0, apart from the helper.
+- AC-12: the four error counts are in every round's report, and on the
+  touched scorecard cases, four runs each, the count of fully passed runs
+  is no lower than the case's history.
+- AC-13: the text changes of Part 6 are in their files, each with a case
+  or a test that fails on the old text.
+
+### Calls I made
+
+- The helper lives inside the `run-plan` skill's folder and is one file.
+- A receipt is keyed by fingerprint and command together.
+- The tester in Part 3 writes new files only. A project that keeps tests
+  in the files the builder edits runs in series.
+- Three lanes at most.
+- A lane's work returns as a diff package and the gate that counts is the
+  one on the main tree.
+- `[slow]` means more than twice the run's own median for that step.
+- Round A takes only patterns A to D and note 68 from the notes. The rest
+  is parked by name, so the batch stays one batch.
+- The baseline stays 3.6.0's 330 seconds, so the three rounds and section
+  8's two are judged on one line.
+
+### Left to the builder
+
+How the skill text names the script's path. How a copy is made (a plain
+copy of tracked and untracked files with its own `git init`, or an
+archive) and where it lives when `.git` is refused. The format of a
+receipt and of `stamps.tsv`. How `copy --bring` tells a test file from
+anything else. The exact wording in each agent and skill file, and the
+pins that change on purpose, the script rule in `tests/test_structure.py`
+among them. Whether `dist` needs a line for the new folder.
+
+### Open
+
+- Whether an installed plugin's skill folder can be reached by path from
+  the session's Bash. Not checked. If it can't, the script is written into
+  the work folder by the skill at "Before Task 1" from a fenced block, and
+  Part 1 is otherwise unchanged.
+- Whether a headless eval session can run two agents at once. Not checked.
+- How much of a real run's time the fixed steps take. Section 8 counted
+  the orchestrator's hours alone, not what filled them. The recorder says,
+  on the first real run after round A.
+
+### Parked
+
+From the notes, by number, not built here and not declined: brainstorm 1,
+2, 3, 4; architect 6, 7, 13, 23, 24, 64, 69; run-plan 8, 14, 15, 26, 31,
+35, 40, 43, 44, 45, 49, 58, 59, 63, 65, 66, 72, 75, 76, 77, 81; implement
+12, 17, 25, 27, 28, 61, 74; test-engineer 16; report contracts 29, 47.
+The helper closes 26, 52, 53, 57, 60 and 81 as a side effect where its
+subcommands replace hand-typed shell; those are checked off in round A's
+build log if they hold.
