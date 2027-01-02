@@ -601,8 +601,13 @@ Branch: claude/elegant-planck-b95jdx, from 59f7f68
 Work dir: <written by the session>
 
 ### Progress
+- Task 1: complete (from 3851767; gate exit 0; adversarial: 25 tests, 1 bug (an edit hidden by index flags or filemode got past `--bring`), fixed in round 1; spec check MET, 0 High; AC-2; the session reran the three hidden-edit tests against the unfixed helper: 3 failed)
 
 ### Decisions made during the build
+- Ruling (Task 1): the builder changed two tests the brief did not list: `tests/test_foundry_run_record_adversarial.py` (two table rows gain the `test-copy` cell) and the no-commit guard in `tests/test_twice_as_fast_docs_adversarial.py` (reads `copy_git` calls too; `check-ignore`, `init`, `ls-tree` and `write-tree` join its allowed git commands). Accepted: the ban on commit, push, fetch, pull and clone is unchanged. Why: the plan missed both pins. [R1; plan]
+- Ruling (Task 1): `copy N --bring` lists what differs in the copy through a fresh temporary index read from the recorded tree, with file modes compared, not through the copy's own index and config. Why: the tester showed assume-unchanged, skip-worktree and `core.filemode false` in the copy each hide an edited base file from the diff the plan names, against the plan's own table. If wrong: the three `HiddenEditTest` tests say so. [R2; plan]
+- Ruling (Task 1): the no-commit guard also allows `read-tree`, which only fills the temporary index of R2. A force-added ignored new file in the copy is now not seen, as the table says. [R3]
+- Parked (Task 1, spec check and builder): the copy's own config can still hide a content change from `--bring` (`core.autocrlf`, a clean filter, a `git replace` ref; read, not run); `--bring` does not notice a base moved since the copy was made; an untracked plan file is not in the copy; after a partly failed bring `drop` says `not brought:` for a file that was; `GIT_LITERAL_PATHSPECS=1` makes `copy` fail with a git error; step 3 of `copy` is never reached past step 2; `GIT_COMMON_DIR` and `GIT_OBJECT_DIRECTORY` are not refused (run: harmless); a relative link that leaves the top folder and returns is refused, stricter than the table.
 
 ### Parked
 

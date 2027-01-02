@@ -132,8 +132,8 @@ class TimesEdgeTest(record.Record):
                      (121, "2", "log", "call", 0.1, "complete exit=0"))
         out = self.out("times")
         # Working 110 and 121 - 1 = 120; alone 110 - 30 = 80 and 120 - 80 = 40.
-        self.assertIn("| 1 | 110 | 0 | 0 | 0 | 30 | 0 | 80 |", out)
-        self.assertIn("| 2 | 120 | 0 | 0 | 0 | 80 | 0 | 40 |", out)
+        self.assertIn("| 1 | 110 | 0 | 0 | 0 | 0 | 30 | 0 | 80 |", out)
+        self.assertIn("| 2 | 120 | 0 | 0 | 0 | 0 | 80 | 0 | 40 |", out)
 
     def test_fix_rounds_are_not_read_from_the_complete_text(self):
         """Brief: the `fix rounds` part is there only when r isn't 0, ahead of TEXT. With none,

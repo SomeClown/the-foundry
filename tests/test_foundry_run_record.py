@@ -493,7 +493,7 @@ def task_rows(n, start, build, gate=5.0):
     ]
 
 
-COLUMNS = ("| Task | Working | Gate | build | spec-check | test | fix | Session alone | Fix rounds "
+COLUMNS = ("| Task | Working | Gate | build | test-copy | spec-check | test | fix | Session alone | Fix rounds "
            "| Plan rulings | Misread tests |")
 
 
@@ -525,10 +525,10 @@ class TimesTest(Record):
         self.stamped(*rows)
         out = self.out("times").split("\n")
         self.assertEqual(out[0], COLUMNS)
-        self.assertEqual(out[2], "| 1 | 180 | 5 | 100 | 70 | 0 | 0 | 90 | 2 | 2 | 1 |")
-        self.assertEqual(out[3], "| 2 | 310 | 5 | 200 | 0 | 0 | 0 | 110 | 0 | 0 | 0 |")
-        self.assertEqual(out[4], "| 3 | 1010 | 5 | 900 | 0 | 0 | 0 | 110 | - | 0 | 0 |")
-        self.assertEqual(out[5], "| median | 310 | 5 | 200 | 0 | 0 | 0 | 110 | 1 | 0 | 0 |")
+        self.assertEqual(out[2], "| 1 | 180 | 5 | 100 | 0 | 70 | 0 | 0 | 90 | 2 | 2 | 1 |")
+        self.assertEqual(out[3], "| 2 | 310 | 5 | 200 | 0 | 0 | 0 | 0 | 110 | 0 | 0 | 0 |")
+        self.assertEqual(out[4], "| 3 | 1010 | 5 | 900 | 0 | 0 | 0 | 0 | 110 | - | 0 | 0 |")
+        self.assertEqual(out[5], "| median | 310 | 5 | 200 | 0 | 0 | 0 | 0 | 110 | 1 | 0 | 0 |")
         self.assertIn("Median working seconds per task: 310 (180 to 1010), 3 tasks.", out)
         self.assertIn("Findings in the final qa pass, after merging: 4.", out)
         self.assertIn("slow: Task 3, build, 900s (median of the others 150s)", out)
@@ -537,7 +537,7 @@ class TimesTest(Record):
     def test_a_step_never_closed_shows_open(self):
         self.stamped((0, "3", "base", "call", 0.1, "exit=0"), (5, "3", "test", "open", 0, ""))
         out = self.out("times")
-        self.assertIn("| 3 | open | 0 | 0 | 0 | open | 0 | open | - | 0 | 0 |", out)
+        self.assertIn("| 3 | open | 0 | 0 | 0 | 0 | open | 0 | open | - | 0 | 0 |", out)
         self.assertIn("Median working seconds per task: no completed task.", out)
 
     def test_write_replaces_an_earlier_table_and_goes_before_retro(self):

@@ -143,6 +143,8 @@ class HelperAsDocumentedTest(unittest.TestCase):
             called = getattr(node.func, "attr", getattr(node.func, "id", None))
             if called == "git" and isinstance(node.func, ast.Attribute):
                 words = node.args
+            elif called == "copy_git":
+                words = node.args[2:]
             elif called == "run_git":
                 words = node.args[1].elts if len(node.args) > 1 and isinstance(node.args[1], ast.Tuple) else []
                 first = words[0] if words else None
@@ -157,7 +159,11 @@ class HelperAsDocumentedTest(unittest.TestCase):
         self.assertEqual(unread, [], "run_git calls that can't be read, by line")
         words = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         self.assertEqual(words & {"commit", "push", "fetch", "pull", "clone"}, set())
-        self.assertEqual(named - {"add", "diff", "diff-files", "hash-object", "ls-files", "rev-parse", "status"}, set())
+        # init and write-tree are `copy`'s, for the copy's own git folder: neither makes a commit.
+        # read-tree fills the throwaway index `copy --bring` compares through.
+        allowed = {"add", "check-ignore", "diff", "diff-files", "hash-object", "init", "ls-files", "ls-tree",
+                   "read-tree", "rev-parse", "status", "write-tree"}
+        self.assertEqual(named - allowed, set())
 
     def test_the_helper_imports_nothing_that_opens_a_connection(self):
         """Brief: it never uses the network."""

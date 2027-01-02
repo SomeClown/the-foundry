@@ -35,8 +35,8 @@ BATCH = 100
 DECISIONS = "Decisions made during the build"
 PROGRESS = "Progress"
 TIMES = "Where the time went"
-STEPS = ("build", "spec-check", "test", "fix", "qa", "docs", "owner")
-COLUMNS = ("build", "spec-check", "test", "fix")
+STEPS = ("build", "test-copy", "spec-check", "test", "fix", "qa", "docs", "owner")
+COLUMNS = ("build", "test-copy", "spec-check", "test", "fix")
 LOCK_WAIT = 10.0
 LOCK_STALE = 60.0
 BREAK_TIMEOUT = 600.0
@@ -305,9 +305,12 @@ class Run:
         return base
 
 
-def run_git(git, args, cwd, data=None):
+def run_git(git, args, cwd, data=None, index=None):
+    """`index` names the index file for this one call. `env` sets it, so that the process
+    environment is never copied here."""
+    command = [git, *args] if index is None else ["env", "GIT_INDEX_FILE=" + index, git, *args]
     try:
-        return subprocess.run([git, *args], cwd=cwd, input=data, capture_output=True)
+        return subprocess.run(command, cwd=cwd, input=data, capture_output=True)
     except OSError as error:
         raise Stop(2, "can't run git: %s" % error)
 
@@ -1755,6 +1758,371 @@ def cmd_break_run(run):
     return break_end(run, files)
 
 
+# copy, copy --bring and drop
+
+def refuse_git_variables():
+    """With one of these set, git would work on the main tree's index from inside the copy."""
+    found = [name for name, there in (("GIT_DIR", "GIT_DIR" in os.environ),
+                                      ("GIT_WORK_TREE", "GIT_WORK_TREE" in os.environ),
+                                      ("GIT_INDEX_FILE", "GIT_INDEX_FILE" in os.environ)) if there]
+    if found:
+        raise Stop(2, "unset %s first: git would use it inside the copy" % ", ".join(found))
+
+
+def copy_places(run):
+    """(the copies folder, the task's copy, the copy's git folder)."""
+    copies = os.path.abspath(run.path("copies"))
+    folder = os.path.join(copies, "task-" + run.args.n)
+    return copies, folder, folder + ".git"
+
+
+def copy_git(run, folder, *args, index=None):
+    """git's stdout, with the copy's own git folder and work tree named. With `index`, that
+    file stands in for the copy's index, and the copy's config can't turn the comparing of
+    modes or links off."""
+    settings = () if index is None else ("-c", "core.filemode=true", "-c", "core.symlinks=true",
+                                         "-c", "diff.autoRefreshIndex=true")
+    done = run_git(run.git_name, ("--git-dir", folder + ".git", "--work-tree", folder, *settings, *args),
+                   folder, index=index)
+    if done.returncode != 0:
+        reason = done.stderr.decode("utf-8", "replace").strip()
+        raise Stop(1, "git %s failed in the copy (exit %d): %s" % (args[0], done.returncode, reason))
+    return done.stdout
+
+
+def differences(run, folder, tree):
+    """The names that differ in the copy from the recorded tree, and those it doesn't hold.
+
+    Read through a new index made from the tree: the copy's own index can mark a file as not
+    to be looked at, and an edit would then not show.
+    """
+    scratch = tempfile.mkdtemp(prefix=".index-", dir=os.path.abspath(run.work))
+    try:
+        index = os.path.join(scratch, "index")
+        copy_git(run, folder, "read-tree", tree, index=index)
+        differ = split0(copy_git(run, folder, "diff", "--name-only", "--no-renames", "-z", tree, index=index))
+        others = split0(copy_git(run, folder, "ls-files", "-o", "--exclude-standard", "-z", index=index))
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    return differ + others
+
+
+def is_ignored(run, name, folder=None):
+    """Whether the ignore rules of the main tree, or of the copy at `folder`, cover this name."""
+    # The ./ keeps a name that starts with a colon from being read as pathspec magic.
+    path = b"./" + name
+    if folder:
+        done = run_git(run.git_name, ("--git-dir", folder + ".git", "--work-tree", folder,
+                                      "check-ignore", "-q", "--no-index", "--", path), folder)
+    else:
+        done = run_git(run.git_name, ("check-ignore", "-q", "--no-index", "--", path), run.top)
+    if done.returncode not in (0, 1):
+        reason = done.stderr.decode("utf-8", "replace").strip()
+        raise Stop(1, "git check-ignore failed (exit %d): %s" % (done.returncode, reason))
+    return done.returncode == 0
+
+
+def way_fault(top, name):
+    """What stands in the way of the folders this name goes in, under `top`, or None."""
+    path = top
+    for part in name.split(b"/")[:-1]:
+        path = os.path.join(path, part)
+        if os.path.islink(path):
+            return "reached through a link"
+        if not os.path.lexists(path):
+            break
+        if not os.path.isdir(path):
+            return "a file stands on the way to it"
+    return None
+
+
+def name_fault(run, name, listed):
+    """Why this name can't take a new file in the main tree, or None."""
+    parts = name.split(b"/")
+    if os.path.isabs(name) or any(part in (b"", b".", b"..") for part in parts):
+        return "not a path from the top folder"
+    if run.in_work(name):
+        return "in the work folder"
+    if any(part.lower() == b".git" for part in parts):
+        return "in a .git folder"
+    top = os.fsencode(run.top)
+    fault = way_fault(top, name)
+    if fault:
+        return fault
+    if name in listed:
+        return "git lists it"
+    if os.path.lexists(os.path.join(top, name)):
+        return "something stands there"
+    if is_ignored(run, name):
+        return "git ignores it"
+    return None
+
+
+def named(faults):
+    """The lines of a refusal: each name with its reason."""
+    return "".join("\n  %s: %s" % (shown(name), why) for name, why in faults)
+
+
+def leaves_top(top, name):
+    """Whether following the link at this name is ever taken out of the top folder, by an
+    absolute target or by a step above it. A way out and back in counts: from the copy it
+    would lead somewhere else."""
+    done, left, hops = [], name.split(b"/"), 0
+    while left:
+        part = left.pop(0)
+        if part in (b"", b"."):
+            continue
+        if part == b"..":
+            if not done:
+                return True
+            done.pop()
+            continue
+        path = os.path.join(top, *done, part)
+        if not os.path.islink(path):
+            done.append(part)
+            continue
+        target = os.readlink(path)
+        hops += 1
+        if hops > 40 or os.path.isabs(target):
+            return True
+        left = target.split(b"/") + left
+    return False
+
+
+def copy_sources(run):
+    """((name, mode, link target) for each file git lists, (name, reason) for each that
+    can't be copied). A link has no mode; a file has no target."""
+    top = os.fsencode(run.top)
+    found, faults = [], {}
+    for item in split0(run.git("ls-files", "-s", "-z")):
+        meta, name = item.split(b"\t", 1)
+        mode, _, stage = meta.split()
+        path = os.path.join(top, name)
+        if stage != b"0":
+            faults[name] = "an unmerged entry"
+        elif mode == b"160000":
+            faults[name] = "a submodule"
+        elif way_fault(top, name):
+            faults[name] = way_fault(top, name)
+        else:
+            try:
+                now = os.lstat(path).st_mode
+            except (FileNotFoundError, NotADirectoryError):
+                faults[name] = "listed by git and not on disk"
+                continue
+            if stat.S_ISLNK(now):
+                if leaves_top(top, name):
+                    faults[name] = "a link that is absolute or leads outside the top folder"
+                else:
+                    found.append((name, None, os.readlink(path)))
+            elif stat.S_ISREG(now):
+                found.append((name, 0o755 if now & stat.S_IXUSR else 0o644, None))
+            else:
+                faults[name] = "not a file or a link"
+    return found, sorted(faults.items())
+
+
+def new_file(path, data, mode):
+    """Write a file that isn't there yet, with this mode whatever the umask."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        os.fchmod(handle.fileno(), mode)
+        handle.write(data)
+
+
+def fill_copy(run, folder, sources):
+    """Write the files, give the copy a git of its own, and return the id of its tree."""
+    top, into = os.fsencode(run.top), os.fsencode(folder)
+    for name, mode, target in sources:
+        path = os.path.join(into, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if target is None:
+            with open(os.path.join(top, name), "rb") as handle:
+                new_file(path, handle.read(), mode)
+        else:
+            os.symlink(target, path)
+    run.git("init", "-q", "--template=", "--separate-git-dir", folder + ".git", folder)
+    exclude = os.path.join(top, run.git("rev-parse", "--git-path", "info/exclude").rstrip(b"\n"))
+    if os.path.isfile(exclude):
+        os.makedirs(os.path.join(folder + ".git", "info"), exist_ok=True)
+        shutil.copyfile(exclude, os.fsencode(os.path.join(folder + ".git", "info", "exclude")))
+    # -f: a tracked file that an ignore rule covers is listed, so it belongs in the tree.
+    copy_git(run, folder, "add", "-A", "-f")
+    return copy_git(run, folder, "write-tree").strip().decode("ascii")
+
+
+def make_copy(run):
+    n = run.args.n
+    base = run.recorded_base(n)
+    head = run.git("rev-parse", "HEAD").strip()
+    if head != run.git("rev-parse", "--verify", base + "^{commit}").strip():
+        raise Stop(1, "HEAD is %s, not Task %s's recorded base %s: something was committed. No copy"
+                      % (head.decode()[:len(base)], n, base))
+    check_clean(run, run.plan_name())
+    if run.work_name is not None:
+        listed = split0(run.git("ls-files", "-o", "--exclude-standard", "-z"))
+        listed = [name for name in listed if run.in_work(name)]
+        if listed:
+            raise Stop(1, "git would list the work folder's files: ignore it, or put it under the git "
+                          "directory:" + "".join("\n  " + shown(name) for name in listed))
+    copies, folder, git_dir = copy_places(run)
+    if os.path.islink(copies):
+        raise Stop(1, "no copy: %s is a link" % shown(copies))
+    if os.path.lexists(folder) or os.path.lexists(git_dir):
+        raise Stop(1, "there is a copy for Task %s already, or part of one: run drop %s first" % (n, n))
+
+    names = [os.fsencode(name) for name in run.args.paths]
+    listed = set(split0(run.git("ls-files", "-z")))
+    faults = []
+    for i, name in enumerate(names):
+        if name in names[:i]:
+            why = "named twice"
+        elif any(name.startswith(other + b"/") for other in names):
+            why = "inside another named file"
+        else:
+            why = name_fault(run, name, listed)
+        if why:
+            faults.append((name, why))
+    if faults:
+        raise Stop(1, "no copy: these can't be new files:" + named(faults))
+    sources, faults = copy_sources(run)
+    if faults:
+        raise Stop(1, "no copy: these can't be copied:" + named(faults))
+
+    os.makedirs(copies, exist_ok=True)
+    # Outside the try: what another call made is not this one's to remove.
+    os.mkdir(folder)
+    try:
+        tree = fill_copy(run, folder, sources)
+        with locked(run.work):
+            state = run.state()
+            task_entry(state, n)["copy"] = {"files": run.args.paths, "tree": tree, "brought": False}
+            save_state(run.work, state)
+            if "test-copy" not in open_steps(run.work, n):
+                stamp(run.work, n, "test-copy", "open")
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(git_dir, ignore_errors=True)
+        raise
+    say("copy: %s (%d files)" % (shown(folder), len(sources)))
+    return 0
+
+
+def bring(run):
+    """Every check comes before the first write; the lock is held from the first to the last."""
+    n = run.args.n
+    state = run.state()
+    made = state["tasks"].get(n, {}).get("copy") if state else None
+    copies, folder, git_dir = copy_places(run)
+    if not made or any(os.path.islink(path) or not os.path.isdir(path) for path in (copies, folder, git_dir)):
+        raise Stop(1, "no copy for Task %s: run copy %s -- FILE... first" % (n, n))
+    if made["brought"]:
+        raise Stop(1, "Task %s's files were brought already: drop %s removes the copy" % (n, n))
+    names = [os.fsencode(name) for name in made["files"]]
+    tree = made["tree"]
+    held = set(split0(copy_git(run, folder, "ls-tree", "-r", "-z", "--name-only", tree)))
+    # Measured against the tree: a commit or a mark in the copy's index hides nothing.
+    differ = differences(run, folder, tree)
+    faults = [(name, "differs from the base in the copy") for name in sorted(set(differ) & held)]
+
+    top, there = os.fsencode(run.top), os.fsencode(folder)
+    listed = set(split0(run.git("ls-files", "-z")))
+    found = []
+    for name in names:
+        path = os.path.join(there, name)
+        why = way_fault(there, name)
+        if not why:
+            try:
+                mode = os.lstat(path).st_mode
+            except (FileNotFoundError, NotADirectoryError):
+                why = "isn't in the copy"
+            else:
+                if not stat.S_ISREG(mode):
+                    why = "a link or a folder in the copy, not a file"
+                elif is_ignored(run, name, folder):
+                    why = "git ignores it in the copy"
+        if why:
+            faults.append((name, why))
+        taken = name_fault(run, name, listed)
+        if taken:
+            faults.append((name, "in the main tree: " + taken))
+        if not why and not taken:
+            with open(path, "rb") as handle:
+                found.append((name, handle.read(), 0o755 if mode & stat.S_IXUSR else 0o644))
+    if faults:
+        raise Stop(1, "nothing is brought:" + named(faults))
+    left = sorted(name for name in set(differ) - held - set(names)
+                  if os.path.lexists(os.path.join(there, name)))
+
+    for i, (name, data, mode) in enumerate(found):
+        try:
+            path = os.path.join(top, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            new_file(path, data, mode)
+        except OSError as error:
+            raise Stop(1, "a write failed: %s\nbrought: %s\nnot brought: %s (the first of these may be "
+                          "there in part)" % (error, ", ".join(shown(other) for other in names[:i]) or "none",
+                                              ", ".join(shown(other) for other in names[i:])))
+    made["brought"] = True
+    save_state(run.work, state)
+    if "test-copy" in open_steps(run.work, n):
+        stamp(run.work, n, "test-copy", "close")
+    for name in names:
+        say("brought " + shown(name))
+    for name in left:
+        say("left " + shown(name))
+    say("copy: brought %d files, left %d" % (len(names), len(left)))
+    return 0
+
+
+def cmd_copy(run):
+    refuse_git_variables()
+    if not run.args.bring:
+        return make_copy(run)
+    with locked(run.work):
+        return bring(run)
+
+
+def cmd_drop(run):
+    with locked(run.work):
+        return drop(run)
+
+
+def drop(run):
+    n = run.args.n
+    copies, folder, git_dir = copy_places(run)
+    links = [path for path in (copies, folder, git_dir) if os.path.islink(path)]
+    if links:
+        raise Stop(1, "nothing removed: a link: " + ", ".join(shown(path) for path in links))
+    there = [path for path in (folder, git_dir) if os.path.lexists(path)]
+    if not there:
+        raise Stop(1, "no copy for Task %s: nothing to remove" % n)
+    state = run.state()
+    made = state["tasks"].get(n, {}).get("copy") if state else None
+    if made and not made["brought"]:
+        for name in made["files"]:
+            if os.path.lexists(os.path.join(folder, name)):
+                say("not brought: " + shown(name))
+    failed = []
+    for path in there:
+        try:
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+        except OSError as error:
+            failed.append("\n  %s: %s" % (shown(error.filename or path), error.strerror or error))
+    if failed:
+        raise Stop(1, "not removed:" + "".join(failed))
+    if made:
+        del state["tasks"][n]["copy"]
+        save_state(run.work, state)
+    if "test-copy" in open_steps(run.work, n):
+        stamp(run.work, n, "test-copy", "close")
+    say("drop: removed " + shown(folder))
+    return 0
+
+
 # The command line
 
 COMMANDS = {
@@ -1772,6 +2140,8 @@ COMMANDS = {
     "times": cmd_times,
     "lint": cmd_lint,
     "break-run": cmd_break_run,
+    "copy": cmd_copy,
+    "drop": cmd_drop,
 }
 CREATES_WORK = ("base", "brief", "lint")
 
@@ -1856,19 +2226,26 @@ def parser():
     form.add_argument("--end", action="store_true")
     form.add_argument("--clear", action="store_true")
     breaks.add_argument("--timeout", type=seconds_above_zero, metavar="S")
+    add("copy").add_argument("--bring", action="store_true", help="bring the named files back")
+    add("drop")
     return top
 
 
 def parse(argv):
-    """The arguments. Paths after `--` are package's own, and are taken off first."""
+    """The arguments. Paths after `--` are package's and copy's own, and are taken off first."""
     paths = None
-    if argv[:1] == ["package"] and "--" in argv:
+    if argv[:1] in (["package"], ["copy"]) and "--" in argv:
         split = argv.index("--")
         argv, paths = argv[:split], argv[split + 1:]
     top = parser()
     args = top.parse_args(argv)
     if paths == []:
         top.error("no path after --")
+    if args.command == "copy":
+        if args.bring and paths is not None:
+            top.error("--bring takes no files: it brings the ones the copy was made with")
+        if not args.bring and paths is None:
+            top.error("copy takes the new files after --")
     args.paths = paths
     if args.command == "break-run" and args.timeout is not None and args.run is None:
         top.error("--timeout goes with --run")
