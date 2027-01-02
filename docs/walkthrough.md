@@ -174,7 +174,8 @@ starts the build log as the plan's last section. Then, per task, using Task 2:
    in spec-check mode on a small model with the brief, the design section, the
    report, and the diff: `Spec: MATCHES`. Task 3 (regenerate as a draft) and
    Task 5 (a plain form) skip this; the final qa pass covers them.
-3. *Adversarial round.* `test-engineer` tries to break the task: twelve tests,
+3. *Adversarial round.* `test-engineer` tries to break the task (its tests are
+   usually written beside the build, in a copy of the tree): twelve tests,
    two fail. A team idle in the final round loses its bye once a blackout
    shifts the rounds, which is a real bug nobody briefed. The other test
    expects an error for a blackout before the season starts, when the brief

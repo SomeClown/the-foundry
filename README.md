@@ -359,7 +359,9 @@ version, so you don't have to take my word for it:
   `skills/run-plan/scripts/foundry_run.py`. It cuts the task briefs, packages
   the diffs, runs your project's own gate and the counting and test commands
   your session gives it, keeps receipts and times in the run's work folder,
-  writes to the plan's build log, and stages files. The script never commits,
+  writes to the plan's build log, and stages files. It also copies the files git
+  lists into that work folder for the tester, and writes the tester's new test
+  files from there into your project. The script never commits,
   pushes, or uses the network (the commands it is given do what they would in
   your Bash), and it deletes only inside that work folder, apart from its own
   temporary file when a write to the plan fails. The plugin directory's install

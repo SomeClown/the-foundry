@@ -109,6 +109,8 @@ Working rules:
   readers 10 at a time, so run `investigate` dispatches one at a time, with
   nothing else that starts agents alongside. Other read-only agents still run
   in parallel. Never run two file-writing agents on the same branch at once.
+  `run-plan` sends a task's builder and tester out together, the tester in a
+  copy of the tree, when it can make that copy.
 - Outside review comments (PR reviewers, bots) get checked against the code
   before you agree with them; when they're wrong, push back with evidence.
   The same goes for the Foundry's own findings: one `qa` shows only by

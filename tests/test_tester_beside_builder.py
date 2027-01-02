@@ -1,5 +1,5 @@
-"""Tasks 2 and 3 of docs/plans/2027-01-02-twice-as-fast-round-b.md: the tester's two halves, a plan two agents can build
-from, and the loop that sends the builder and the tester as a pair.
+"""Tasks 2, 3 and 5 of docs/plans/2027-01-02-twice-as-fast-round-b.md: the tester's two halves, a plan two agents can build
+from, the loop that sends the builder and the tester as a pair, and the docs that say so.
 
 Covers:
 - AC-6 (round B): for a contract task, builder and tester go out in one message, the tester's files are new files that
@@ -11,6 +11,7 @@ Covers:
 Each added passage stands once between its bounds. Nothing is written to the repo; no network; standard library only
 (Python 3.9 and later). No model session is started.
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -233,6 +234,66 @@ class TwoHalvesTextTest(unittest.TestCase):
                     changed[name] = text[:i] + R.swap(text[i:], sentence, "")
                     self.assertNotEqual(changed[name], text, "the mutation changed nothing")
                     self.assertNotEqual(T.problems(changed, SECTIONS), [])
+
+
+ENTRY_HEADING = "### The tester writes beside the builder, in a copy of the tree"
+PLAN = "docs/plans/2027-01-02-twice-as-fast-round-b.md"
+NUMBER = r"\d+(?:\.\d+)*"
+
+
+def entry():
+    """The entry under its heading, whatever version heading stands above it; empty when it is not there."""
+    found = re.search(r"(?ms)^%s\n.*?(?=^##|\Z)" % re.escape(ENTRY_HEADING), T.read("CHANGELOG.md"))
+    return found.group(0) if found else ""
+
+
+def fold(value):
+    return " ".join(value.split())
+
+
+class DocsTest(unittest.TestCase):
+    def test_the_changelog_entry_names_what_changed(self):
+        """Task 5's brief: the entry names run-plan, test-engineer, architect and the script."""
+        body = entry()
+        self.assertTrue(body, "the entry is not there")
+        for name in ("`run-plan`", "`test-engineer`", "`architect`", "`skills/run-plan/scripts/foundry_run.py`"):
+            with self.subTest(name=name):
+                self.assertIn(name, body)
+
+    def test_no_number_in_the_changelog_entry_is_missing_from_the_stop_b_lines(self):
+        """Task 5's brief: the figures of the Stop B lines and nothing that isn't in them."""
+        logged = "\n".join(line for line in T.read(PLAN).split("\n") if line.startswith("- Stop B"))
+        self.assertIn("201.3", logged, "the Stop B lines were not read")
+        self.assertTrue(entry(), "the entry is not there")
+        self.assertEqual(sorted(set(re.findall(NUMBER, entry())) - set(re.findall(NUMBER, logged))), [])
+
+    def test_the_changelog_entry_says_what_the_stop_table_said(self):
+        """AC-12: the measured seconds, the result under 10%, what follows from it, and the cases under 4 of 4."""
+        body = fold(entry())
+        for phrase in (
+            "198 (176.7 to 233.4)", "201.3 (187.8 to 207.7)", "under 10%", "round C is not started",
+            "Whether the text stays is the owner's call.", "`run-plan-resume` 0 of 4",
+            "`architect-splits-a-breaking-change` 2 of 4", "`architect-plan-format` 3 of 4",
+            "`test-engineer-breaks-the-code` 2 of 4",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, body)
+
+    def test_the_readme_and_privacy_say_what_the_helper_copies_and_writes(self):
+        """Task 5's brief: the README bullet and PRIVACY's sentence on the helper."""
+        readme = T.read("README.md")
+        start = readme.index("- **Commands the skills give your session.**")
+        bullet = fold(readme[start:readme.index("\n- **", start + 5)])
+        self.assertIn("It also copies the files git lists into that work folder for the tester, and writes the "
+                      "tester's new test files from there into your project.", bullet)
+        self.assertIn("It copies the files git lists into the run's work folder for a tester, and writes the "
+                      "tester's new test files into the project.", fold(T.read("PRIVACY.md")))
+
+    def test_the_orchestrator_doc_says_the_pair_goes_out_together(self):
+        """Task 5's brief: the sentence after the one on two file-writing agents."""
+        self.assertIn("Never run two file-writing agents on the same branch at once. `run-plan` sends a task's "
+                      "builder and tester out together, the tester in a copy of the tree, when it can make that copy.",
+                      fold(T.read("docs/orchestrator.md")))
 
 
 if __name__ == "__main__":

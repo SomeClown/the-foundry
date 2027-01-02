@@ -47,9 +47,11 @@ covers that part.
 Bash. On an install from this repo's marketplace, `run-plan` also runs
 `skills/run-plan/scripts/foundry_run.py`: it cuts briefs, packages diffs, runs
 your project's gate and the commands your session gives it, writes to the
-plan's build log and stages files. It never commits, pushes or uses the network
-itself, and it deletes only inside the run's work folder, apart from its own
-temporary file when a write to the plan fails. Its receipts hold the last lines
+plan's build log and stages files. It copies the files git lists into the run's
+work folder for a tester, and writes the tester's new test files into the
+project. It never commits, pushes or uses the network itself, and it deletes
+only inside that work folder, apart from its own temporary file when a write to
+the plan fails. Its receipts hold the last lines
 of the gate's output, in that work folder on your machine. The plugin
 directory's install doesn't have the script and uses shell commands.
 

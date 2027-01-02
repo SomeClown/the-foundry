@@ -6,6 +6,57 @@ All notable changes to The Foundry. Format loosely follows
 
 ## [Unreleased]
 
+### The tester writes beside the builder, in a copy of the tree
+
+The fourth round of work on how long a `run-plan` run takes. It made no measured
+gain: on the slow-gate fixture a task took about as long as before.
+
+- `skills/run-plan/scripts/foundry_run.py`: `copy` makes a copy of the tree for
+  the tester, `copy --bring` brings its new test files into the project, and
+  `drop` removes the copy. `copy` refuses a file name that the plan's **Files**
+  lines give a task.
+- `run-plan`: when it can make the copy, it sends a task's builder and tester
+  out in one message. The test step after the build becomes the tester's second
+  half, and a spec check goes out beside the gate. Otherwise the task runs in
+  series, as before.
+- `test-engineer`: with a copy in its dispatch, it works in two halves. It
+  writes the tests in the copy and sees them fail there, then proves them in the
+  main tree.
+- `architect`: a task's text gives the names a tester needs before the code
+  exists, and an **In series** line marks a task whose tests can't be written
+  that way.
+- `evals-expensive/run-plan-tester-beside-builder` (new case), `evals/README.md`
+  and `evals/timing.py`, which now says a test run in a copy counts like any
+  other.
+- `README.md`, `PRIVACY.md`, `docs/orchestrator.md` and `docs/walkthrough.md`
+  say what the copy is.
+- Measured on `run-plan-slow-gate`, four runs a side, old and new in turn, one
+  at a time, Claude Code 2.1.358, seconds per task as median and range:
+  - Old text (59f7f68): 198 (176.7 to 233.4).
+  - New text (837b551): 201.3 (187.8 to 207.7).
+  - A 10% gain needed 178.2, and it was not reached. Neither was 130 or 165.
+    Every run of both sides scored 1.
+  - Model seconds per task were 127.9 old and 165.6 new, and dispatches per task
+    3 old and 4 new.
+- What the stop table said: under 10%, so the rounds end by the owner's rule and
+  round C is not started. Writing the tests is 25 seconds of a test round of
+  about 90; the proving still waits for the code, and the second dispatch costs
+  about what the overlap saves. Whether the text stays is the owner's call.
+- Cases scored on the new text (837b551), four runs each:
+  - The new case passed 4 of 4, all seven graders. On the old text it passed 0
+    of 2.
+  - Of the 18 other cases, these did not pass all four runs, and the rest did.
+    No floor was missed. One task of 12 ran four repeat runs where five are
+    asked, counting the gate as the fifth. In 6 of 12 tasks the spec check was
+    not sent with the gate, and in 6 of 12 the first-half report was not opened
+    before the tests were brought in.
+    - `run-plan-resume` 0 of 4, and 0 of 4 on the old text the same day.
+    - `architect-splits-a-breaking-change` 2 of 4. Both missed replies split the
+      change into ordered releases when read by hand, and the old text the same
+      day scored 1 of 4.
+    - `architect-plan-format` 3 of 4, its floor.
+    - `test-engineer-breaks-the-code` 2 of 4, floor 1.
+
 ### A helper for run-plan, one gate per tree, and a weight for each task
 
 More work on how long a `run-plan` run takes. On the slow-gate
