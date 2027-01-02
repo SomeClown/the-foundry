@@ -95,7 +95,7 @@ class HelperLinesRunTest(unittest.TestCase):
             ("<helper>", "%s %s" % (shlex.quote(sys.executable), shlex.quote(str(SCRIPT)))),
             ("<what goes after the gate's code>", "one test added"),
             ("<work dir>", str(self.work)), ("<plan>", "plan.md"), ("<paths>", "app.py"), ("<step>", step),
-            ("<line>", "a note"), ("<state>", "fix round 1/3 done"), ("<what>", "a ruling"),
+            ("<line>", "a note"), ("<state>", "fix round 1/3 done"), ("<what>", "a ruling"), ("<command>", "echo 3"),
             ("<reason>", "a reason"), ("<cost>", "a cost"),
         ):
             line = line.replace(old, new)
@@ -354,6 +354,67 @@ class WeightWordsAgreeTest(unittest.TestCase):
         self.assertIn("AC-2: on no Covers line", self.lint(self.plan(**plan)))
         line = found.group(1).replace("AC-n", "AC-2").replace("<which>", "round B")
         self.assertEqual(self.lint(self.plan(strategy=line + "\n", **plan)), ["lint: no faults"])
+
+
+class ArchitectFormsPassLintTest(unittest.TestCase):
+    """AC-13 (Task 5): the break, guard, label and Checkout forms agents/architect.md shows are the ones `lint` reads.
+
+    The plans are built from the architect's own forms. The fault messages are the rules of the plan's Task 2 list, in
+    the words tests/test_foundry_run_record.py already pins.
+    """
+
+    setUp = WeightWordsAgreeTest.setUp
+    lint = WeightWordsAgreeTest.lint
+    bullet = WeightWordsAgreeTest.bullet
+    CLEAN = ["no design named: ids not checked", "lint: no faults"]
+
+    def forms(self):
+        """(Break line, Guard line, the Checked Values forms), each placeholder filled."""
+        task = re.findall(r"`([^`]+)`", self.bullet("Breaks and guards"))
+        found = re.search(r"opens with its label: `([^`]+)` or `([^`]+)`", flat(ARCHITECT.read_text(encoding="utf-8")))
+        self.assertEqual(len(task), 2, task)
+        self.assertIsNotNone(found)
+        fill = lambda form: re.sub(r"<[^>]+>", "x", form)
+        return fill(task[0]), fill(task[1]), [fill(form) for form in found.groups()]
+
+    def labelled(self, lines, checked, more=""):
+        return ("# P\n\n### Task 1: t\n\n- **Files:** `a`\n- **Verify:** v\n- **Needs:** none\n- **Weight:** contract\n"
+                + "".join("- %s\n" % line for line in lines) + more
+                + "\n### 7. Checked Values\n\n" + "".join(line + "\n\n" for line in checked))
+
+    def test_the_architects_break_and_guard_forms_pass_lint_with_either_checked_form(self):
+        """AC-13"""
+        brk, guard, checked = self.forms()
+        for form in checked:
+            with self.subTest(form=form):
+                plan = self.labelled([brk, guard], [form, form.replace("B1:", "G1:")])
+                self.assertEqual(self.lint(plan), self.CLEAN)
+
+    def test_a_break_without_the_should_fail_part_of_the_form_is_a_fault(self):
+        """AC-13"""
+        brk, guard, checked = self.forms()
+        cut = brk.split("; should fail:")[0]
+        self.assertNotEqual(cut, brk)
+        plan = self.labelled([cut, guard], [checked[0], checked[0].replace("B1:", "G1:")])
+        self.assertIn("Task 1: Break B1 has no '; should fail: ' part", self.lint(plan))
+
+    def test_a_label_with_no_line_in_either_checked_form_is_a_fault_for_break_and_guard(self):
+        """AC-13: a label line that says neither `worked out` nor `not tried` does not account for it."""
+        brk, guard, _ = self.forms()
+        for written in (["B1: looks right", "G1: looks right"], ["B1 worked out: x", "G1 not tried: x"], []):
+            with self.subTest(written=written):
+                said = self.lint(self.labelled([brk, guard], written))
+                self.assertIn("Task 1: Break B1 has no line in Checked Values", said)
+                self.assertIn("Task 1: Guard G1 has no line in Checked Values", said)
+
+    def test_the_architects_checkout_field_is_the_one_that_clears_a_machine_path(self):
+        """AC-13: the field's name is the architect's; the path is made from pieces so no scanner reads it as one."""
+        name = re.search(r"(?m)^- \*\*(Checkout)\*\* — ", ARCHITECT.read_text(encoding="utf-8")).group(1)
+        command = "- **Verify:** `ls %s`\n" % "/".join(["", "home", "someone", "repo"])
+        bare = self.labelled([], [], more=command)
+        self.assertIn("is on one machine, and the plan has no Checkout: line", "\n".join(self.lint(bare)))
+        named = self.labelled([], [], more=command + "- **%s:** this one\n" % name)
+        self.assertEqual(self.lint(named), self.CLEAN)
 
 
 def weight_block():

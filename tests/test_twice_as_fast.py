@@ -1,5 +1,6 @@
 """Tasks 3 and 4 of docs/plans/2027-01-01-twice-as-fast-round-a.md: the run-plan skill and three agents use the helper,
 and the architect's `Needs` and `Weight` lines, which run-plan reads.
+Task 5: the text against repeated returns, in three agents' files and two skills (one class a file).
 
 Covers:
 - AC-3: the session runs the recorder and puts the time table in the build log.
@@ -7,6 +8,7 @@ Covers:
 - AC-10: a `words` task has no adversarial round and a gate; one whose diff touches a file a test reads is run as
   `contract`.
 - AC-11: a plan with no `Needs` and no `Weight` lines is logged and run as it is.
+- AC-13: the text changes of Part 6 are in their files, each pinned by a test that fails on the old text.
 
 Each added sentence stands once between its step's bounds. Nothing is written to the repo; no network; standard
 library only (Python 3.9 and later). No model session is started.
@@ -184,10 +186,10 @@ def texts():
     return {name: (ROOT / name).read_text(encoding="utf-8") for name in (SKILL, TESTER, ARCHITECT) + BUILDERS}
 
 
-def problems(files):
-    """What is wrong with the added sentences in copies of the five files."""
+def problems(files, sections=SECTIONS):
+    """What is wrong with the added sentences in copies of the files."""
     found = []
-    for name, label, start, end, sentences in SECTIONS:
+    for name, label, start, end, sentences in sections:
         text = files[name]
         i = text.find(start)
         j = text.find(end, i + 1)
@@ -222,6 +224,103 @@ class HelperTextTest(unittest.TestCase):
 
 def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
+
+
+BRAINSTORM = "skills/brainstorm/SKILL.md"
+
+# Task 5's passages, as SECTIONS lays them out: one tuple of rows for each file, one string a passage
+ARCHITECT_RETURNS = (
+    (ARCHITECT, "the values to check", "6. **Check every exact value", "7. **Carry every rule", (
+        "Three more things are values. A break you name for the testers, and a test you call a guard: work out that "
+        "the break turns the named tests red and that the guard would notice, or mark it `not tried`. What a function "
+        "receives: say whether you checked it against the call or only read the function's source. And text the plan "
+        "gives word for word: run it past the project's own checks on such text, and say which.",
+    )),
+    (ARCHITECT, "breaks, guards and checkout", "### 2. Tasks", "### 3. Data / Schema Changes", (
+        "- **Breaks and guards** — when you name any, one line each, numbered through the plan: `Break B1: <the "
+        "edit>; should fail: <the tests>` and `Guard G1: <the test>: <what it would notice>`",
+        "- **Checkout** — when a command holds an absolute path, which checkout or machine it assumes",
+    )),
+    (ARCHITECT, "a line for each break and guard", "### 7. Checked Values", "### 8. Rules Carried", (
+        "Every break and guard has a line here that opens with its label: `B1: worked out: <the steps>` or `B1: not "
+        "tried: <why>`.",
+    )),
+)
+
+TESTER_RETURNS = (
+    (TESTER, "where an expected value comes from", "4. **Write tests for behavior", "5. **Keep tests hermetic.**", (
+        "Take each expected value from the brief, from a sum you can show, or from a reference outside the code. A "
+        "value copied from what the program under test printed only pins what it does today: find something "
+        "independent that gives the same value, or say in your report that nothing does.",
+    )),
+    (TESTER, "the report's line for it", "## What to Report Back", "## How Every Report Opens", (
+        "- Where each new test's expected value comes from: the line of the brief, the sum, or the reference. For one "
+        "that came from the program under test, the independent thing that pins it, or `nothing independent`",
+    )),
+)
+
+RUN_PLAN_RETURNS = (
+    (SKILL, "a total about to change", "### Step 5: Adversarial round", "### Step 6: Fix rounds", (
+        "When a later task in the plan adds to something this task's tests read (a file, a list, a count), say which "
+        "task and what it will add, so a test doesn't pin a total that is about to change.",
+    )),
+    (SKILL, "a counted figure", "## 6. The build log", "**Resuming.**", (
+        "**A figure is counted, not remembered.** A number in a ruling, a parked item or a log line comes from "
+        "`<helper> count '<command>'`, or from a command's output pasted beside it.",
+    )),
+)
+
+BRAINSTORM_RETURNS = (
+    (BRAINSTORM, "the real output", "## 5. Play the design back", "## 6. Size the work", (
+        "- **Show the real output when they'll judge it by eye.** For a change to how something looks or reads, the "
+        "part shows it before and after: the program's own output today, and the same output as it would be, for the "
+        "place the eye lands first. Mark an \"after\" you made by hand as a mock-up. A letter picked without seeing "
+        "the result isn't a decision yet.",
+    )),
+)
+
+
+class Returns:
+    """The real file holds each passage, and a copy with one moved out of its section is noticed."""
+
+    sections = ()
+
+    def files(self):
+        return {name: read(name) for name, _, _, _, _ in self.sections}
+
+    def test_the_real_file_holds_each_passage_in_its_section(self):
+        """AC-13"""
+        self.assertEqual(problems(self.files(), self.sections), [])
+
+    def test_each_passage_moved_out_of_its_section_in_a_copy_is_noticed(self):
+        """AC-13"""
+        base = self.files()
+        for name, label, start, _, sentences in self.sections:
+            for sentence in sentences:
+                with self.subTest(section=label, sentence=sentence):
+                    text = base[name]
+                    i = text.index(start)
+                    without = text[:i] + R.swap(text[i:], sentence, "")
+                    self.assertNotEqual(without, text, "the mutation changed nothing")
+                    changed = dict(base)
+                    changed[name] = without + "\n" + sentence + "\n"
+                    self.assertNotEqual(problems(changed, self.sections), [])
+
+
+class ArchitectReturnsTextTest(Returns, unittest.TestCase):
+    sections = ARCHITECT_RETURNS
+
+
+class TestEngineerReturnsTextTest(Returns, unittest.TestCase):
+    sections = TESTER_RETURNS
+
+
+class RunPlanReturnsTextTest(Returns, unittest.TestCase):
+    sections = RUN_PLAN_RETURNS
+
+
+class BrainstormReturnsTextTest(Returns, unittest.TestCase):
+    sections = BRAINSTORM_RETURNS
 
 
 class WeighsTheTaskCaseTest(unittest.TestCase):

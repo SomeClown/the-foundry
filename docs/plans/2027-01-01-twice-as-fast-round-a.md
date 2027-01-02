@@ -714,6 +714,7 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Task 2: complete (from 13e7c02; gate exit 0; spec check: 11 findings, 5 fixed in the helper, 3 to Task 3's text, 3 accepted or parked; adversarial: 3 bugs fixed in round 1; fix rounds: 1; AC-2, AC-4; real path AC-2: the sequence, each exit 0 (by the builder); real path AC-4: no faults, and 14 faults on the older plan)
 - Task 3: complete (from 4b00b31; gate exit 0; adversarial: 18 tests, no bug; fix rounds: 1; AC-3, AC-5, AC-11; real path AC-3: at Stop B, in a model session)
 - Task 4: complete (from 06b1286; gate exit 0; adversarial: no bug; fix rounds: 0; AC-9, AC-10; real path AC-10: new text 1.00, old text 0.25, four runs each)
+- Task 5: complete (from d226a56; gate exit 0; adversarial: no bug; fix rounds: 0; AC-12, AC-13)
 
 ### Decisions made during the build
 - The team here is general-purpose agents told to take `agents/architect.md`, `agents/implement.md` and `agents/test-engineer.md` as their role, on those files' models: this cloud session has no `the-foundry:` agent types.
@@ -757,9 +758,13 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Task 4's test round found no bug. Its session gate read the tester's receipt and ran nothing.
 - Break check (Task 4): the pins on the `words` line of the Weight paragraph, the line reworded to "all steps"; failed; tree restored: yes.
 - Real path AC-10, run early on a copy of the staged tree: `run-plan-weighs-the-task`, four runs a side, three judge votes an item. New text 1.00 in all four runs. Old text (ffbd8db, with the case copied in) 0.25 in all four: items a, b and d fail, c passes.
+- Ruling (Task 5): the skill's `<helper> count '<command>'` line stays as the brief has it. The test that runs every helper line gains one placeholder value, `("<command>", "echo 3")`, in `HelperLinesRunTest.fill` of `tests/test_twice_as_fast_adversarial.py`: a fixture value, not a changed expectation. Why: the test was written before that line existed. [R22]
+- Task 5's builder stopped NEEDS_CONTEXT on one question (R22) and finished on the answer; not counted as a fix round. Its test round found no bug; the session gate read the tester's receipt.
+- Break check (Task 5): the pins on the test-engineer's copied-value sentence, the sentence weakened; failed; tree restored: yes.
 - No real-path checks before Stop A beyond those the Testing Strategy gives Tasks 1 to 3.
 
 ### Parked
+- Task 5 (tester, read): in run-plan step 5, "Its report gives..." now follows the sentence about a later task, so "Its" is loose; `count` has no standard-input form though the paragraph above offers one for quoted text; the text pins can't notice a contradicting sentence added beside a pinned one.
 - Task 4 (tester, ran): `lint` faults a `Weight` or `Needs` value written in backticks, and the architect's text shows the values in backticks. A follow-up: lint strips them.
 - Task 4 (tester, read): the report-to-user list and `agents/qa.md` know ids as met, not met or dropped, not `later`; the architect's real-path sentence follows the `later` sentence though a `later` id has none; the skill's description still says a test round per task.
 - Task 3: `evals/timing.py` counts a `gate --read` that finds no receipt as a whole-suite run, and a ran gate plus a receipt read in one Bash call as no suite run (builder and tester, by test). Limits of the measure; in its docstring.

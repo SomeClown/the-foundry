@@ -359,6 +359,9 @@ not to admire it: the brief's edge cases, error paths, boundary values, and
 every exact value the brief specifies. It writes tests only and leaves application code as it found it, reports failing
 tests as bugs with the test name and what the code did, writes its report to
 `<work dir>/task-N-tests.md`, and replies with a short status.
+When a later task in the plan adds to something this task's tests read (a file, a
+list, a count), say which task and what it will add, so a test doesn't pin a total
+that is about to change.
 Its report gives each new test's break and its failure, or why it has none:
 already failing on a real bug, proves nothing, can't be broken safely, not seen
 failing: <why>. A break is its own edit: running a script or check that was
@@ -857,6 +860,10 @@ log's copy, progress lines too, in `<work dir>/held.md`, so the tree the tester'
 closing run was read on is still the tree at step 7. Write nothing into the plan
 file by hand in that stretch. A task that ends `BLOCKED` takes `<helper> log N
 --flush`.
+
+**A figure is counted, not remembered.** A number in a ruling, a parked item or a
+log line comes from `<helper> count '<command>'`, or from a command's output pasted
+beside it.
 
 **A ruling that changes what a user sees** (output text, accepted input such
 as a grammar or a flag, a default, an error message, an exit code) is tried

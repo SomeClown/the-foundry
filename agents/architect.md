@@ -63,6 +63,12 @@ project's files — never assume conventions from another ecosystem.
    an earlier task of your own plan will write counts too: the later task that
    changes what it pins names it. A value you couldn't check goes into the
    plan as `not tried`, with why.
+   Three more things are values. A break you name for the testers, and a test you
+   call a guard: work out that the break turns the named tests red and that the
+   guard would notice, or mark it `not tried`. What a function receives: say
+   whether you checked it against the call or only read the function's source.
+   And text the plan gives word for word: run it past the project's own checks on
+   such text, and say which.
 7. **Carry every rule that already binds the change.** Before the tasks,
    collect each rule and stated limit in the design section ("X is still off"
    is one) besides its `AC-n` items; each rule in the project's CLAUDE.md and
@@ -119,6 +125,11 @@ keep it exact). For each:
   (`pytest tests/test_parser.py -q` passes; the gate exits 0), never "check it
   works"
 - **Builder** — implement or frontend, if it isn't obvious
+- **Breaks and guards** — when you name any, one line each, numbered through the
+  plan: `Break B1: <the edit>; should fail: <the tests>` and
+  `Guard G1: <the test>: <what it would notice>`
+- **Checkout** — when a command holds an absolute path, which checkout or machine
+  it assumes
 - **Needs** — the earlier tasks whose result this one uses (`Task 1, Task 3`), or
   `none`
 - **Weight** — how much proof the task gets, one word: `words`, `contract` or
@@ -200,6 +211,8 @@ One line for each exact value the plan states, in one of four forms:
 A command you ran for one goes on your `Verified` line too. A `not tried`
 line makes the report `DONE_WITH_CONCERNS`, with the count in Concerns: the
 orchestrator tries or rules on each before Task 1.
+Every break and guard has a line here that opens with its label: `B1: worked out:
+<the steps>` or `B1: not tried: <why>`.
 
 ### 8. Rules Carried
 One line for each rule step 7 collected and each function it looked for, in

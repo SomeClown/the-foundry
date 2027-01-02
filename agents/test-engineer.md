@@ -56,6 +56,10 @@ application code, you report it — the fix belongs to the implement agent.
    as written (`AC-2`) in its docstring or a comment. An id the plan checks
    by hand or by a command, or one you can't test here (it needs a browser,
    production, a person's eye), gets no test and a reason in your report.
+   Take each expected value from the brief, from a sum you can show, or from a
+   reference outside the code. A value copied from what the program under test
+   printed only pins what it does today: find something independent that gives
+   the same value, or say in your report that nothing does.
    When your brief names a rulings file, read it before you write a test. Where the brief and a ruling disagree, the ruling wins: test what the ruling says, and name the ruling in the test's docstring or a comment.
 5. **Keep tests hermetic.** Temp databases/dirs, no network, no dependence on test
    ordering, no leftover state. A test that only passes on your machine is a defect.
@@ -148,6 +152,9 @@ application code, you report it — the fix belongs to the implement agent.
   its reason for having none: already failing on a real bug; proves nothing;
   can't be broken safely; not seen failing: <why> (the report is then
   `DONE_WITH_CONCERNS`). Then the checksum result for each file you broke
+- Where each new test's expected value comes from: the line of the brief, the sum,
+  or the reference. For one that came from the program under test, the independent
+  thing that pins it, or `nothing independent`
 - Final suite results, quoted honestly — including failures, with your read on
   whether each failure is a test problem or an application bug
 - Any application bugs discovered (file, line, reproduction) for the implement agent

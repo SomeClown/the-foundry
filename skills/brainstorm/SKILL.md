@@ -142,6 +142,11 @@ What's wrong or missing?
 ```
 
 - **Mark your guesses** as guesses. Only what they said goes in as theirs.
+- **Show the real output when they'll judge it by eye.** For a change to how
+  something looks or reads, the part shows it before and after: the program's own
+  output today, and the same output as it would be, for the place the eye lands
+  first. Mark an "after" you made by hand as a mock-up. A letter picked without
+  seeing the result isn't a decision yet.
 - **Each part gets its own approval.** "Part 2 looks right" approves Part 2;
   "looks right except X" means fix X and show the corrected bit, not the whole
   part again.
