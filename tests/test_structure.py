@@ -598,7 +598,7 @@ class SelfConsistencyPinsTest(unittest.TestCase):
         self.assertIn("check that `git rev-parse --short HEAD` is the sha noted at step 1", text)
         self.assertIn("a builder committed against its contract", text)
         self.assertIn("written into the command as a literal", text)
-        self.assertIn("git diff --cached --stat abc1234; git diff --cached -U10 abc1234", text)
+        self.assertIn("git diff --cached --no-ext-diff --no-color --stat abc1234; git diff --cached --no-ext-diff --no-color -U10 abc1234", text)
 
     # frontend and uiux never load the Foundry's own skills.
     def test_frontend_and_uiux_never_load_the_foundrys_own_skills(self):

@@ -419,6 +419,16 @@ def check_clean(run, plan):
         raise Stop(1, "the tree isn't clean; besides the plan file it has:" + listed)
 
 
+def check_resume(run, n, recorded, head):
+    """A recorded base stays: moving it to HEAD would drop what was committed since."""
+    if not recorded:
+        return
+    full = run_git(run.git_name, ("rev-parse", "--verify", recorded + "^{commit}"), run.top)
+    if full.returncode != 0 or full.stdout.strip() != run.git("rev-parse", "HEAD").strip():
+        raise Stop(1, "not resumed: Task %s's recorded base is %s and HEAD is %s: something was committed. "
+                      "The recorded base stays; package %s --moved packages against it" % (n, recorded, head, n))
+
+
 def cmd_base(run):
     n = run.args.n
     plan = plan_as_recorded(run, run.args.plan)
@@ -428,6 +438,8 @@ def cmd_base(run):
     sha = run.git("rev-parse", "--short", "HEAD").decode("ascii").strip()
     with locked(run.work):
         state = run.state() or new_state(run.git_name)
+        if run.args.resume:
+            check_resume(run, n, state["tasks"].get(n, {}).get("base"), sha)
         state.update(git=run.git_name, plan=plan, current=n)
         task = task_entry(state, n)
         task.pop("gate", None)
@@ -536,16 +548,18 @@ def cmd_package(run):
     if run.args.paths is None:
         run.git("add", "-A")
     else:
-        run.git("add", "--", *run.args.paths)
+        run.git("--literal-pathspecs", "add", "--", *run.args.paths)
     names = split0(run.git("diff", "--cached", "--name-only", "--no-renames", "-z", base))
     package = run.path("task-%s-diff.txt" % n)
     if not names:
         if os.path.lexists(package):
             os.remove(package)
         raise Stop(1, "the diff against %s is empty: no package" % base)
-    summary = run.git("diff", "--cached", "--stat", base)
+    # The user's diff settings don't reach the package: it holds git's own hunks.
+    plain = ("--cached", "--no-ext-diff", "--no-color", "--no-textconv")
+    summary = run.git("diff", *plain, "--stat", base)
     with open(package, "wb") as handle:
-        handle.write(summary + run.git("diff", "--cached", "-U10", base))
+        handle.write(summary + run.git("diff", *plain, "-U10", base))
     for name in names:
         say(shown(name))
     say("package: %s (%d files)" % (shown(package), len(names)))
@@ -715,7 +729,7 @@ def run_command(run, command, timeout):
     try:
         started = time.monotonic()
         try:
-            process = subprocess.Popen(["bash", "-c", command], cwd=run.top, stdin=subprocess.DEVNULL,
+            process = subprocess.Popen(["bash", "-o", "pipefail", "-c", command], cwd=run.top, stdin=subprocess.DEVNULL,
                                        stdout=fd, stderr=subprocess.STDOUT, start_new_session=True)
         except OSError as error:
             raise Stop(1, "can't run the command: %s" % error)
@@ -768,12 +782,18 @@ def cmd_gate(run):
     task = run.args.task or (run.state() or {}).get("current")
     run.task = task or "-"
     receipt_path = None
+    if run.args.fresh:
+        # A fresh run that doesn't finish must leave no older result behind.
+        record_gate(run, task, None)
     if not run.args.read:
         mark_new_files(run)
     tree, without, why = try_fingerprint(run)
     if tree:
         key = hashlib.sha256(tree.encode("ascii") + b"\0" + os.fsencode(command)).hexdigest()
         receipt_path = os.path.join(run.work, "receipts", key + ".json")
+        if run.args.fresh:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(receipt_path)
         receipt = None if run.args.fresh else read_receipt(receipt_path, tree, command)
         if receipt:
             code = receipt["exit"]
@@ -1127,7 +1147,8 @@ def write_log(run, text):
         part = DECISIONS if args.note is not None else PROGRESS
         log.section(part)
         if args.note is not None:
-            line = b"- " + text
+            # A template line copied with its dash gets one dash, not two.
+            line = b"- " + (text[2:] if text.startswith(b"- ") else text)
         else:
             line = b"- Task %s: %s" % (n.encode("ascii"), text)
             rounds = re.search(rb"fix round ([0-9]+)/3 done", text)
@@ -1277,6 +1298,17 @@ def task_times(rows, n):
     return figures, present
 
 
+def ruling_tags(log_lines, about):
+    """The tags of each ruling filed under `about`: `run`, or `Task N`."""
+    wanted = re.compile(r"- Ruling \(%s[),].*\[([^\]]*)\]\s*\Z" % about)
+    found = (wanted.match(line) for line in log_lines)
+    return [[tag.strip() for tag in match.group(1).split(";")] for match in found if match]
+
+
+def plan_tags(log_lines, about):
+    return [tags for tags in ruling_tags(log_lines, about) if "plan" in tags]
+
+
 def time_table(rows, log_lines):
     """The table and the lines under it."""
     numbers = sorted({row[1] for row in rows if row[1].isdigit() and row[2] == "base"
@@ -1293,13 +1325,8 @@ def time_table(rows, log_lines):
             # Right after the gate's code, where `log --complete` puts it; the rest is free text.
             rounds = re.match(r"[^;]*\(from [^;]*; gate exit [^;]*; fix rounds: ([0-9]+);", complete[-1])
             figures["Fix rounds"] = int(rounds.group(1)) if rounds else 0
-        tags = []
-        for line in log_lines:
-            found = re.match(r"- Ruling \(Task %s[),].*\[([^\]]*)\]\s*\Z" % n, line)
-            if found:
-                tags += [tag.strip() for tag in found.group(1).split(";")]
-        figures["Plan rulings"] = tags.count("plan")
-        figures["Misread tests"] = tags.count("misread")
+        figures["Plan rulings"] = len(plan_tags(log_lines, "Task " + n))
+        figures["Misread tests"] = sum("misread" in tags for tags in ruling_tags(log_lines, "Task " + n))
 
     def cell(figures, column):
         value = figures[column]
@@ -1328,6 +1355,11 @@ def time_table(rows, log_lines):
     merged = [found.group(1) for found in (re.match(r"- qa pass:.*\b([0-9]+) after merging", line)
                                            for line in log_lines) if found]
     under.append("Findings in the final qa pass, after merging: %s." % (merged[-1] if merged else "not run"))
+    # The table's rows are tasks, so a ruling filed under run is counted here.
+    of_run = len(plan_tags(log_lines, "run"))
+    if of_run:
+        total = of_run + sum(figures["Plan rulings"] for figures, _ in tasks.values())
+        under.append("Plan rulings in all: %d, %d of them under run." % (total, of_run))
     for n in numbers:
         figures, present = tasks[n]
         for step in COLUMNS:
@@ -1675,6 +1707,9 @@ def break_command(run, files):
         raise Stop(1, "every recorded file is as it was: nothing is broken")
     if "{build}" in command:
         build = os.path.join(os.path.abspath(run.work), "break-build")
+        # Inside quotes of the command's own, the quoting added here would become part of the name.
+        if shlex.quote(build) != build and re.search(r"""["']\{build\}|\{build\}["']""", command):
+            raise Stop(2, "{build} goes in unquoted: the path needs quoting, and the helper adds it")
         os.makedirs(build, exist_ok=True)
         command = command.replace("{build}", shlex.quote(build))
     timeout = run.args.timeout or BREAK_TIMEOUT

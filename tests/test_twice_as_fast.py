@@ -28,6 +28,7 @@ BUILDERS = ("agents/implement.md", "agents/frontend.md")
 TESTER = "agents/test-engineer.md"
 ARCHITECT = "agents/architect.md"
 WEIGH_CASE = "evals/run-plan-weighs-the-task"
+CONTRIBUTING = "CONTRIBUTING.md"
 
 BUILDER_SENTENCES = (
     "When the rules file has a `Gate through the helper:` line, use that command for this run in place of the line "
@@ -57,7 +58,8 @@ SECTIONS = (
         "It has no adversarial round.",
         "The builder can be `the-foundry:docs`.",
         "Before a `words` task goes to step 7, read the package's list of files.",
-        "Search the tests for each file's name and its folder's.",
+        "When one of them isn't prose, the task is `contract` by ruling, and step 5 runs.",
+        "Search the tests and the code for each file's name and its folder's.",
         "When a test names one, or a program loads one, the task is `contract` by ruling, and step 5 runs.",
         "A test that only scans every file in the repo doesn't count: the gate runs it.",
         "The qa pass reads the whole branch whatever the weights were.",
@@ -80,6 +82,8 @@ SECTIONS = (
         "On a compiled project the last one goes on: `with {build} in the command where the build folder goes`.",
     )),
     (SKILL, "the lint", "7. **Check task sizes once.**", "8. **Start or resume the build log**", (
+        "With the helper, before the first ruling, start the build log (step 8) and run the lint below: `ruling` "
+        "needs the plan that `lint` records and a `## Build log` heading.",
         "Then lint the plan: `<helper> lint '<plan>'`, with `--git <path>` when this session needs another git than "
         "the one on the `PATH`.",
         "What it prints goes in the build log.",
@@ -90,6 +94,9 @@ SECTIONS = (
     (SKILL, "step 1", "### Step 1: Record the base", "### Step 2: Write the brief", (
         "With the helper: `<helper> base N --plan '<plan>'` makes both checks and records the base.",
         "Give it `--git <path>` when this session needs another git than the one on the `PATH`.",
+        "When the leftover changes are explained and logged, `<helper> base N --plan '<plan>' --resume` takes the "
+        "tree as it is.",
+        "It refuses when a different base is already recorded.",
     )),
     (SKILL, "step 2", "### Step 2: Write the brief", "### Step 3: Dispatch the builder", (
         "With the helper: `<helper> brief N`. It cuts the same bytes as the command below.",
@@ -108,6 +115,10 @@ SECTIONS = (
         "Its value isn't the one the command above prints, so take both readings of a pair the same way.",
     )),
     (SKILL, "step 4", "### Step 4: Package the diff", "### Step 5: Adversarial round", (
+        "{ git diff --cached --no-ext-diff --no-color --stat; git diff --cached --no-ext-diff --no-color -U10; } > "
+        "<work dir>/task-N-diff.txt",
+        "{ git diff --cached --no-ext-diff --no-color --stat abc1234; git diff --cached --no-ext-diff --no-color "
+        "-U10 abc1234; } > <work dir>/task-N-diff.txt",
         "With the helper: `<helper> package N`, or `<helper> package N --work '<work dir>' -- <paths>` to stage by "
         "name.",
         "It lists the files in the package.",
@@ -124,7 +135,10 @@ SECTIONS = (
         "Its last line is the gate's own code, `gate exit=<n>`.",
         "When the tester's closing run was this command on this same tree, it prints that run's receipt and runs "
         "nothing, and that code is the gate's.",
-        "After any edit it runs.",
+        "After any edit to a file git doesn't ignore, it runs.",
+        "When something outside the tree changed (an ignored file, a dependency, a service, the environment), run "
+        "`<helper> gate --task N --fresh`, which runs the gate and replaces the receipt.",
+        "A receipt also can't see a change git normalises away (line endings under `text=auto` or `autocrlf`).",
         "No `gate exit=` line means nothing was read.",
     )),
     (SKILL, "step 8", "### Step 8: Commit and log", "## 3. Shape rules", (
@@ -140,15 +154,21 @@ SECTIONS = (
         "With the helper, a fix batch after the last task uses the shell blocks for its package and its log line, and "
         "the helper for `gate`, `ruling run`, `log run --note` and stamps.",
     )),
+    (SKILL, "the times table", "\n### Retro\n", "Add a `### Retro` section to the build log", (
+        "With the helper, first run `<helper> times --write`, before any retro line is written.",
+        "It puts the table under `### Where the time went` in the build log: where each task's time was spent, and "
+        "its fix rounds, plan rulings and misread tests.",
+        "Quote its median and those counts in the report to the user.",
+    )),
     (SKILL, "the slow kind", "\n### Retro\n", "\n### Docs\n", (
         "One more kind is for this skill alone: a step the helper's `times` lists as slow becomes `- <agent or skill> "
         "[slow]: <step> took <s> seconds; the median of the run's other tasks is <m> (Task N)`.",
     )),
-    (SKILL, "the times table", "\n### Docs\n", "### Report to the user", (
-        "With the helper, first run `<helper> times --write`.",
-        "It puts the table under `### Where the time went` in the build log: where each task's time was spent, and "
-        "its fix rounds, plan rulings and misread tests.",
-        "Quote its median and those counts in the report to the user.",
+    (SKILL, "a run ending early", "## 5. When to stop and ask", "## 6. The build log", (
+        "With the helper, when a run ends early inside a task, `<helper> log N --flush` comes first, then the retro.",
+    )),
+    (CONTRIBUTING, "the brace names", "A skill's text may not hold", "skill loads, the loader", (
+        "a brace name starting `CLAUDE_`, except the one quoted helper path in `run-plan`;",
     )),
     (SKILL, "the build log", "## 6. The build log", "**Resuming.**", (
         "**With the helper, it writes these lines.** `<helper> ruling N '<what>. Why: <reason>. If wrong: <cost>.'` "
@@ -166,6 +186,8 @@ SECTIONS = (
     (SKILL, "resuming", "**Resuming.**", "## Red flags", (
         "- **The work directory holds a `held.md`:** its lines aren't in the build log yet.",
         "`<helper> log N --flush` writes them, before anything else.",
+        "With the helper, `<helper> base N --plan '<plan>' --resume` then records the base of a task in progress.",
+        "It refuses when a different base is already recorded.",
     )),
     (BUILDERS[0], "implement, verify", "6. **Verify.**", "7. **Leave the campsite clean.**", BUILDER_SENTENCES),
     (BUILDERS[1], "frontend, tests", "6. **Run the tests**", "7. **Stop the preview server**", BUILDER_SENTENCES),
@@ -184,7 +206,7 @@ SECTIONS = (
 
 
 def texts():
-    return {name: (ROOT / name).read_text(encoding="utf-8") for name in (SKILL, TESTER, ARCHITECT) + BUILDERS}
+    return {name: (ROOT / name).read_text(encoding="utf-8") for name in (SKILL, TESTER, ARCHITECT, CONTRIBUTING) + BUILDERS}
 
 
 def problems(files, sections=SECTIONS):

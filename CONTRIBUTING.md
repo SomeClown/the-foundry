@@ -61,7 +61,8 @@ per-project agent overrides — that's what `.claude/agents/` shadowing is for.
    `skills/run-plan/scripts/foundry_run.py`, which `dist` leaves out. Agent and skill front matter takes only
    the keys the plugin directory accepts; the structural tests fail otherwise.
    A skill's text may not hold a dollar sign followed by a digit, or by a brace
-   and a digit; `$ARGUMENTS`; a brace name starting `CLAUDE_`; a backslash
+   and a digit; `$ARGUMENTS`; a brace name starting `CLAUDE_`, except the one
+   quoted helper path in `run-plan`; a backslash
    before a dollar sign; an exclamation mark before a backtick; or a fenced
    block opened with three or more backticks and an exclamation mark. When a
    skill loads, the loader swaps a dollar sign and digit and `$ARGUMENTS` for

@@ -83,7 +83,9 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    `Gate through the helper: <helper> gate --work '<work dir>'`; and
    `Break runs: <helper> break-run --work '<work dir>'`. On a compiled project the
    last one goes on: `with {build} in the command where the build folder goes`.
-7. **Check task sizes once.** Every task should be one implement or frontend
+7. **Check task sizes once.** With the helper, before the first ruling, start
+   the build log (step 8) and run the lint below: `ruling` needs the plan that
+   `lint` records and a `## Build log` heading. Every task should be one implement or frontend
    dispatch that leaves the gate green. Split a task that isn't; merge a run
    of tiny same-shape tasks (section 3). Record either as a ruling.
    A split task's ruling says which ids each part covers; a merged one
@@ -122,11 +124,12 @@ plan to run, so run it. Section 5 lists the only reasons to stop.
 - `words`: steps 1 to 4 without the spec check, then steps 7 and 8. It has no
   adversarial round. The builder can be `the-foundry:docs`.
 
-Before a `words` task goes to step 7, read the package's list of files. Search the
-tests for each file's name and its folder's. When a test names one, or a program
-loads one, the task is `contract` by ruling, and step 5 runs. A test that only
-scans every file in the repo doesn't count: the gate runs it. The qa pass reads
-the whole branch whatever the weights were.
+Before a `words` task goes to step 7, read the package's list of files. When one
+of them isn't prose, the task is `contract` by ruling, and step 5 runs. Search the
+tests and the code for each file's name and its folder's. When a test names one,
+or a program loads one, the task is `contract` by ruling, and step 5 runs. A test
+that only scans every file in the repo doesn't count: the gate runs it. The
+qa pass reads the whole branch whatever the weights were.
 
 ### Step 1: Record the base
 
@@ -140,7 +143,9 @@ going on. Changes the build log does explain are a task in progress: see
 
 With the helper: `<helper> base N --plan '<plan>'` makes both checks and records
 the base. Give it `--git <path>` when this session needs another git than the one
-on the `PATH`.
+on the `PATH`. When the leftover changes are explained and logged,
+`<helper> base N --plan '<plan>' --resume` takes the tree as it is. It refuses
+when a different base is already recorded.
 
 ### Step 2: Write the brief
 
@@ -292,7 +297,7 @@ Package the task's diff every time; the adversarial round uses it too:
 
 ```
 git add -A
-{ git diff --cached --stat; git diff --cached -U10; } > <work dir>/task-N-diff.txt
+{ git diff --cached --no-ext-diff --no-color --stat; git diff --cached --no-ext-diff --no-color -U10; } > <work dir>/task-N-diff.txt
 ```
 
 Staging first matters: builders don't commit, and a plain `git diff` leaves
@@ -318,7 +323,7 @@ literal (`abc1234` here):
 
 ```
 git add -A
-{ git diff --cached --stat abc1234; git diff --cached -U10 abc1234; } > <work dir>/task-N-diff.txt
+{ git diff --cached --no-ext-diff --no-color --stat abc1234; git diff --cached --no-ext-diff --no-color -U10 abc1234; } > <work dir>/task-N-diff.txt
 ```
 
 For a task that later tasks build on, or one with exact contracts (a schema, a
@@ -458,7 +463,11 @@ is green.
 With the helper: `<helper> gate --task N`. Its last line is the gate's own code,
 `gate exit=<n>`. When the tester's closing run was this command on this same tree,
 it prints that run's receipt and runs nothing, and that code is the gate's. After
-any edit it runs. No `gate exit=` line means nothing was read.
+any edit to a file git doesn't ignore, it runs. When something outside the tree
+changed (an ignored file, a dependency, a service, the environment), run
+`<helper> gate --task N --fresh`, which runs the gate and replaces the receipt.
+A receipt also can't see a change git normalises away (line endings under
+`text=auto` or `autocrlf`). No `gate exit=` line means nothing was read.
 
 **Run the task's real paths once the gate is green.** The architect's Testing
 Strategy gives an id's line one of these endings: `; real path at Task N (runs
@@ -632,6 +641,11 @@ package and its log line, and the helper for `gate`, `ruling run`,
 
 ### Retro
 
+With the helper, first run `<helper> times --write`, before any retro line is
+written. It puts the table under `### Where the time went` in the build log: where
+each task's time was spent, and its fix rounds, plan rulings and misread tests.
+Quote its median and those counts in the report to the user.
+
 Add a `### Retro` section to the build log: one line for each time the team
 needed correcting during the run, drawn from the log. Only what the loop
 didn't catch by itself counts:
@@ -735,11 +749,6 @@ folder: a fix goes through the user and the repo's own review.
 
 ### Docs
 
-With the helper, first run `<helper> times --write`. It puts the table under
-`### Where the time went` in the build log: where each task's time was spent, and
-its fix rounds, plan rulings and misread tests. Quote its median and those counts
-in the report to the user.
-
 Dispatch `the-foundry:docs` with the design section, the plan, the build
 log, and the rulings file path. It updates the project's CLAUDE.md, README, and runbooks, and adds an
 `### As built (YYYY-MM-DD)` subsection to the design section recording what
@@ -805,7 +814,9 @@ Only these stop the run:
 
 Everything else (an ambiguous brief, a misread test, a task to split, a qa
 finding to decline) you decide, log as a ruling, and keep going. A ruling the
-user can see and reverse costs less than a run parked on a question. When you
+user can see and reverse costs less than a run parked on a question. With the
+helper, when a run ends early inside a task, `<helper> log N --flush` comes first,
+then the retro. When you
 do stop, write the retro first (see "Retro" in section 4: the build log's
 section, then the append), put any repeat in the message, ask everything
 that's open in one numbered message, with options, and log the stop in the
@@ -910,7 +921,9 @@ Then:
   build log's rulings, and tell the next builder
   that the earlier report is lost and the working-tree diff is the record of
   what was tried. The builder's agent id is gone too, so the next round is a
-  fresh dispatch.
+  fresh dispatch. With the helper, `<helper> base N --plan '<plan>' --resume`
+  then records the base of a task in progress. It refuses when a different base
+  is already recorded.
 - **The work directory holds a `held.md`:** its lines aren't in the build log yet.
   `<helper> log N --flush` writes them, before anything else.
 

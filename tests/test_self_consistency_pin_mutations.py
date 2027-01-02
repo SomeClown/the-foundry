@@ -216,7 +216,7 @@ class SelfConsistencyPinMutationTest(unittest.TestCase):
 
     def test_run_plan_step_4_literal_command_goes_back_to_head(self):
         self.assertCaughtBy("skills/run-plan/SKILL.md", lambda t: t.replace(
-            "git diff --cached --stat abc1234; git diff --cached -U10 abc1234;", "git diff --cached --stat; git diff --cached -U10;", 1),
+            "git diff --cached --no-ext-diff --no-color --stat abc1234; git diff --cached --no-ext-diff --no-color -U10 abc1234;", "git diff --cached --no-ext-diff --no-color --stat; git diff --cached --no-ext-diff --no-color -U10;", 1),
             "test_run_plan_step_4_checks_head_against_the_noted_sha_and_packages_against_a_literal")
 
     # frontend and uiux

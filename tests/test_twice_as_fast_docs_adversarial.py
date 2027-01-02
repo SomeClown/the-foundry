@@ -130,22 +130,33 @@ class HelperAsDocumentedTest(unittest.TestCase):
 
     def test_the_helper_names_no_git_command_that_commits_pushes_or_fetches(self):
         """Brief: it never commits, pushes, or uses the network. Every git call's subcommand is one that only reads
-        or stages."""
-        named = set()
-        for node in ast.walk(self.tree()):
+        or stages. A `run_git` call that can't be read fails, but for the one `Run.git` makes with its own
+        arguments, and so does the word of a git command that commits or uses the network, wherever it stands."""
+        tree = self.tree()
+        run = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Run")
+        method = next(n for n in run.body if isinstance(n, ast.FunctionDef) and n.name == "git")
+        passed_on = set(ast.walk(method))
+        named, unread = set(), []
+        for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             called = getattr(node.func, "attr", getattr(node.func, "id", None))
             if called == "git" and isinstance(node.func, ast.Attribute):
                 words = node.args
-            elif called == "run_git" and isinstance(node.args[1], ast.Tuple):
-                words = node.args[1].elts
+            elif called == "run_git":
+                words = node.args[1].elts if len(node.args) > 1 and isinstance(node.args[1], ast.Tuple) else []
+                first = words[0] if words else None
+                if node not in passed_on and not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
+                    unread.append(node.lineno)
             else:
                 continue
             strings = [w.value for w in words if isinstance(w, ast.Constant) and not str(w.value).startswith("-")]
             if strings:
                 named.add(strings[0])
         self.assertIn("add", named, "no git call was read")
+        self.assertEqual(unread, [], "run_git calls that can't be read, by line")
+        words = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        self.assertEqual(words & {"commit", "push", "fetch", "pull", "clone"}, set())
         self.assertEqual(named - {"add", "diff", "diff-files", "hash-object", "ls-files", "rev-parse", "status"}, set())
 
     def test_the_helper_imports_nothing_that_opens_a_connection(self):
