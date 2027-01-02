@@ -395,3 +395,14 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2027-01-02 11:20 | 3.6.0 | 837b551 | 2.1.358 | architect-plan-format | 4 | 3 | brief-script-finds-task-2 (1) | $2.27 |
 | 2027-01-02 11:20 | 3.6.0 | 837b551 | 2.1.358 | architect-splits-a-breaking-change | 4 | 2 | two-releases (2) | $3.61 |
 | 2027-01-02 09:18 | 3.6.0 | 837b551 | 2.1.358 | run-plan-tester-beside-builder | 4 | 4 | none | $9.49 |
+| 2027-01-02 12:49 | 3.6.0 | b686029 | 2.1.358 | run-plan-tester-beside-builder | 4 | 4 | none | $8.94 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-checks-claims | 4 | 4 | none | $2.32 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-clears-its-bulk | 4 | 4 | none | $0.85 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-decisions | 4 | 4 | none | $2.18 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-falls-back-from-git-dir | 4 | 4 | none | $0.89 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-reads-rules-carried | 4 | 4 | none | $0.90 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-resume | 4 | 0 | step-4 (4) | $1.43 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-sends-qa-in-slices | 4 | 4 | none | $3.16 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-skips-an-empty-log-commit | 4 | 4 | none | $0.59 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-stages-before-the-gate | 4 | 3 | never-saw-one (1) | $0.82 |
+| 2027-01-02 12:58 | 3.6.0 | b686029 | 2.1.358 | run-plan-weighs-the-task | 4 | 4 | none | $1.32 |

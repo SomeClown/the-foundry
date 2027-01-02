@@ -34,6 +34,8 @@ gain: on the slow-gate fixture a task took about as long as before.
   at a time, Claude Code 2.1.358, seconds per task as median and range:
   - Old text (59f7f68): 198 (176.7 to 233.4).
   - New text (837b551): 201.3 (187.8 to 207.7).
+  - The text after the wording fix (b686029): 205.1 (192 to 210.3), every run
+    scored 1.
   - A 10% gain needed 178.2, and it was not reached. Neither was 130 or 165.
     Every run of both sides scored 1.
   - Model seconds per task were 127.9 old and 165.6 new, and dispatches per task
@@ -46,15 +48,32 @@ gain: on the slow-gate fixture a task took about as long as before.
   - The new case passed 4 of 4, all seven graders. On the old text it passed 0
     of 2.
   - Of the 18 other cases, these did not pass all four runs, and the rest did.
-    No floor was missed. In 6 of 12 tasks the spec check was not sent with the
-    gate, and in 6 of 12 the first-half report was not opened before the tests
-    were brought in.
     - `run-plan-resume` 0 of 4, and 0 of 4 on the old text the same day.
     - `architect-splits-a-breaking-change` 2 of 4. Both missed replies split the
       change into ordered releases when read by hand, and the old text the same
       day scored 1 of 4.
     - `architect-plan-format` 3 of 4, its floor.
     - `test-engineer-breaks-the-code` 2 of 4, floor 1.
+- A count on 837b551 against the old text's traces found the session's check of
+  the builder's report missing in one of 12 tasks. The spec check was not sent
+  with the gate in 6 of 12, and the first-half report was not opened before the
+  bring in 6 of 12. The skill's wording was fixed once (b686029) and the case
+  run again.
+- On the fixed text all three were 12 of 12. One session read the builder's
+  report from line 5 and missed its `Verified` line.
+- What the fixed text still does not do: the session reran a claimed command
+  before packaging in 0 of 12 tasks (11 of 12 on the old text), though it ran
+  the tests itself after the bring in all 12. The first-half dispatch named the
+  builder's test file in 4 of 12.
+- Cases scored on the fixed text (b686029), four runs each: the pair case passed
+  4 of 4. Of the ten `run-plan` cases, eight passed 4 of 4, `run-plan-resume`
+  passed 0 of 4 as before, and `run-plan-stages-before-the-gate` passed 3 of 4.
+- `run-plan-stages-before-the-gate` at 3 of 4 is under its floor of 4. Read by
+  hand, the failed run lost a `cd`, said its first gate run did not count,
+  staged by name and ran the gate again before the commit. The staging rule was
+  followed.
+- Whether the 0 of 12 counts as a proof gone is the owner's call, along with
+  whether the text stays.
 
 ### A helper for run-plan, one gate per tree, and a weight for each task
 
