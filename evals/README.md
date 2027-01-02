@@ -127,6 +127,12 @@ A result with no cases in it prints `no cases in <file>` on stderr and exits 1.
 
 Its seven graders check that an agent was dispatched, that `implement` and `test-engineer` were each dispatched three times or more, that there is a commit for each of the three tasks in order, that the report command prints its two lines, that the probe and its slow tests are unchanged, and that the gate exits 0. The four that are regular expressions over the trace also match a final message that only repeats the printed lines. The figures don't rest on the graders: a run is counted only when the script finds the three `Task N:` commits.
 
+`evals-expensive/run-plan-tester-beside-builder` checks that a task's builder and tester are sent together, where the case above times the run. It uses the same repo and plan, and ends at Task 2's commit. Its graders check that one message sends both `implement` and `test-engineer`, that the first half of the tester's work is dispatched twice, that each task brought a test file of its own that the builder's package doesn't hold, that the tester's report shows its tests failing in the copy, that both tasks are committed in order, that no copy is left and that the gate exits 0. A script the scaffold writes beside the repo prints what they read. From the repo root:
+
+```bash
+claude plugin eval . --eval-dir evals-expensive --case run-plan-tester-beside-builder --ablation none --scaffold --trust-plugin --allow-tools Bash Write Edit --runs 4 --keep-temp -j 1 --no-publish --output-dir "$WORK/pair"
+```
+
 An eval session has no `SendMessage`, so it can't resume an agent. A fix round in these runs is a fresh agent, and a count of 0 resumes comes from that.
 
 Run these from the repo root on a clean tree. `WORK` is a scratch folder, as an absolute path. The four runs go one at a time, so they don't share the machine or the rate limit.
@@ -160,6 +166,7 @@ The limits:
 - Only a Bash call's `run_in_background` marks a background test run. A command ended with `&` counts as a foreground run.
 - Call time includes more than unittest reports. In the 3.6.0 baseline (4 runs), a Bash call with one `python3` command, no whole-suite run and one `Ran N tests in` line took a median 2.08 s longer than the time on that line (23 calls), while a Bash call with no `python3` command took a median 0.27 s in all (98 calls). So a good part of the chosen-test seconds is likely interpreter start-up in the eval sandbox, which any text under test pays on each such call.
 - Tasks are told apart by their commits, which holds only for tasks run one after another.
+- A test run made in a copy of the tree counts like one in the main tree: the script goes by the command, not the folder.
 
 **What is recorded.** The same command without `--show-commands` and with `--record --commit <sha>` adds one row to `evals/TIMING.md`, and nothing to the scorecard. It needs result files and at least four counted runs that share a case, plugin version, Claude Code version and session model. A row whose started time, case and commit are already there is skipped. A refusal prints `CAN'T TIME:`, exits 2 and writes nothing. The script uses no network and starts no model session. The file's first row is the 3.6.0 baseline, from 4 runs. A row's commit says which text ran: rows made before a version bump show the same plugin version.
 

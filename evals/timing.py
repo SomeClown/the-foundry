@@ -21,6 +21,7 @@ Limits:
   out in the command. Its `gate` counts as a whole-suite run, `--read` with no receipt included, unless the call's
   output has a `gate exit=<n> (receipt, ...)` line, and then no helper `gate` in that call counts. Its
   `break-run --run` counts as a chosen-test run, whatever the command it is given.
+- A test run made in a copy of the tree counts like one in the main tree: the script goes by the command, not the folder.
 - An agent's stretch of work ends at its task_notification when that is later than its last event: a trace holds no
   event for the writing of an agent's final report.
 

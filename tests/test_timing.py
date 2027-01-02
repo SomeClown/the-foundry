@@ -126,6 +126,69 @@ def worked_example():
     return t
 
 
+def pair_trace():
+    """One task run as a pair: one message sends the builder and the tester, whose calls start in its copy; a fresh
+    second tester follows them."""
+    copy_run = "cd '/w/copies/task-1' && python3 -B -m unittest tests.test_units_edges -q"
+    t = Trace()
+    t.bash(5, 6, "cat task-1-brief.md")
+    sent = []
+    for kind in ("implement", "test-engineer"):
+        sent.append(t.use(10, "Agent", {"subagent_type": "the-foundry:" + kind, "prompt": "task 1"}))
+        t.events[-1]["message"]["id"] = "msg_1"
+    build, first = sent
+    t.told(11, "a1", build)
+    t.told(11, "a2", first)
+    t.bash(20, 30, copy_run, agent="a2", parent=first)
+    t.bash(21, 31, ONE_FILE, agent="a1", parent=build)
+    t.says(41, "a2", first)
+    t.result(41, first)
+    t.bash(41, 71, GATE, agent="a1", parent=build)
+    t.says(81, "a1", build)
+    t.result(81, build)
+    second = t.use(91, "Agent", {"subagent_type": "the-foundry:test-engineer", "prompt": "second half"})
+    t.told(92, "a3", second)
+    t.bash(102, 132, GATE, agent="a3", parent=second)
+    t.says(142, "a3", second)
+    t.result(142, second)
+    t.commit(152, 1)
+    t.says(160)
+    return t
+
+
+class PairTraceTest(unittest.TestCase):
+    """A builder and a tester at work at once, as run-plan sends them."""
+
+    def test_the_figures_of_one_task_run_as_a_pair(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "trace.jsonl"
+            path.write_text(pair_trace().text(), encoding="utf-8")
+            result = timing.measure(str(path), [timing.one_command(g, "--gate") for g in GATES],
+                                    [timing.one_command(TEST, "--test")], 1)
+        run = result["run"]
+        # Agents' stretches: a1 11 to 81 (70 s), a2 11 to 41 (30 s), a3 92 to 142 (50 s): 150 s of work while
+        # 120 s had an agent working (11 to 81 and 92 to 142).
+        self.assertEqual((run["worked"], run["busy"], run["at_once"]), (150, 120, 1.25))
+        self.assertEqual((run["dispatches"], run["resumes"]), (3, 0))
+        # The copy's run (a2, 10 s) and the builder's one-file run.
+        self.assertEqual((run["chosen_runs"], run["whole_runs"]), (2, 2))
+        self.assertEqual([(who, whole, order) for who, whole, order in run["who"]],
+                         [("session", 0, []),
+                          ("the-foundry:implement", 1, ["chosen", "whole"]),
+                          ("the-foundry:test-engineer", 0, ["chosen"]),
+                          ("the-foundry:test-engineer", 1, ["whole"])])
+        self.assertEqual(result["tasks"][0]["dispatches"], 3)
+
+    def test_the_docstring_and_the_readme_say_a_run_in_a_copy_counts(self):
+        sentence = ("A test run made in a copy of the tree counts like one in the main tree: "
+                    "the script goes by the command, not the folder.")
+        readme = (ROOT / "evals" / "README.md").read_text(encoding="utf-8")
+        for name, text in (("the docstring", timing.__doc__.split("Limits:")[1]),
+                           ("evals/README.md", readme.split("\nThe limits:\n")[1].split("\n## ")[0])):
+            with self.subTest(where=name):
+                self.assertIn(sentence, " ".join(text.split()))
+
+
 class TimingCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
