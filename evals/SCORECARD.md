@@ -365,3 +365,14 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-phone-batch | 4 | 4 | none | $0.56 |
 | 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-small-request | 4 | 4 | none | $0.39 |
 | 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-writes-design | 4 | 0 | design-contents (4) | $1.38 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-checks-claims | 4 | 4 | none | $2.20 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-clears-its-bulk | 4 | 4 | none | $0.79 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-decisions | 4 | 4 | none | $2.17 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-falls-back-from-git-dir | 4 | 4 | none | $0.88 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-reads-rules-carried | 4 | 4 | none | $0.89 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-resume | 4 | 1 | step-4 (3) | $1.48 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-sends-qa-in-slices | 4 | 4 | none | $3.25 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-skips-an-empty-log-commit | 4 | 4 | none | $0.55 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-stages-before-the-gate | 4 | 4 | none | $0.81 |
+| 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-weighs-the-task | 4 | 2 | item-d (2) | $1.12 |
+| 2027-01-02 05:11 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-weighs-the-task | 4 | 4 | none | $1.35 |
