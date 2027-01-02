@@ -380,6 +380,7 @@ class BriefStateTest(Helper):
         out = self.out("brief", "3")
         self.assertEqual(out, f"{self.work}/task-3-brief.md (3 lines)\n")
         self.assertEqual((self.work / "task-3-brief.md").read_text(), "### Task 3: Three\n\nbody\n")
+        self.assertTrue(self.state()["tasks"]["3"]["held"])
         self.assertEqual(self.events("open"), [("3", "build")])
 
     def test_no_plan_anywhere_exits_2(self):
@@ -615,7 +616,8 @@ class BeforeAfterTest(Helper):
         self.assertEqual((self.work / "task-3-before.txt").read_bytes(), shell.stdout)
         self.assertIn(b" gone\n", shell.stdout)
         self.assertEqual(out, f"before: {shell.stdout.count(b' ') - 1} files\n")
-        self.assertTrue(self.state()["tasks"]["3"]["held"])
+        # The hold starts at brief, not here (ruling R13).
+        self.assertFalse(self.state()["tasks"]["3"]["held"])
         self.assertEqual(self.events("open"), [("3", "test")])
 
     def test_after_prints_new_changed_and_back(self):
@@ -828,10 +830,12 @@ class GateMarksNewFilesTest(Helper):
         self.assertIn("(receipt,", out)
         self.assertNotIn("marked", out)
 
-    def test_read_marks_too_and_finds_the_receipt(self):
+    def test_read_marks_nothing_so_a_file_taken_out_of_the_index_has_no_receipt(self):
+        """R11: a read fingerprints the tree as it stands."""
         self.run_helper("gate")
         self.git("reset", "-q")
-        self.assertIn("(receipt,", self.out("gate", "--read"))
+        self.assertIn("no receipt for this tree", self.err("gate", "--read", code=1))
+        self.assertEqual(self.listed(), "")
 
     def test_fingerprint_before_and_after_mark_nothing(self):
         self.base_clean()
