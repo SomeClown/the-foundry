@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import test_structure  # noqa: E402
 
 SHELLS = ("bash", "zsh")
-DEV_DIRS = ("tests", "evals", "evals-expensive", "docs/plans", ".github")
+DEV_DIRS = ("tests", "evals", "evals-expensive", "docs/plans", ".github", "skills/run-plan/scripts")
 DEV_PREFIXES = tuple(d + "/" for d in DEV_DIRS)
 DEV_FILES = ("docs/design.md", "CHANGELOG.md", "docs/walkthrough.md", "docs/orchestrator.md")  # exact paths, not prefixes
 
@@ -155,6 +155,7 @@ def default_files(version="1.0.0"):
         "tests/test_a.py": "t\n", "evals/c/case.yaml": "c\n", "evals/README.md": "e\n",
         "evals-expensive/compare.py": "c\n", "docs/plans/p.md": "p\n",
         ".github/workflows/ci.yml": "c\n", ".github-old/notes.md": "n\n",
+        "skills/run-plan/scripts/foundry_run.py": "x\n", "skills/s/scripts/notes.md": "n\n",
     }
 
 
@@ -363,6 +364,8 @@ class ReleaseCommandsTest(unittest.TestCase):
             self.assertIn(".github-old/notes.md", self.dist_files(repo))
             for gone in DEV_FILES:
                 self.assertNotIn(gone, self.dist_files(repo))
+            self.assertNotIn("skills/run-plan/scripts/foundry_run.py", self.dist_files(repo))
+            self.assertIn("skills/s/scripts/notes.md", self.dist_files(repo))
             for kept in ("docs/design.md.txt", "docs/xdesign.md", "skills/s/docs/design.md", "docs/guide.md",
                          "docs/CHANGELOG.md", "skills/s/CHANGELOG.md", "CHANGELOG.md.txt",
                          "docs/walkthrough.md.txt", "skills/s/docs/orchestrator.md"):

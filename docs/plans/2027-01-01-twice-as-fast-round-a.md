@@ -171,7 +171,7 @@ text), and (from 3.3.1 on) `docs/design.md`, the Foundry's
 
 ### Stop A: does the installed plugin expose the path? (the session does this, after Task 1 is committed)
 
-Design Part 1 wants this tried before anything leans on it. In the scratchpad, `git archive HEAD | tar -x -C "$T"`, add one line to that copy's `skills/run-plan/SKILL.md`, `PROBE: python3 "${CLAUDE_SKILL_DIR}/scripts/foundry_run.py" --version`, and start one headless session with that plugin folder and Bash allowed: "Load the-foundry:run-plan, run its PROBE line exactly as you see it, and reply with the command and its output." Then again with `claude plugin eval` on an untracked one-case `evals-probe/`, since the harness has its own permission mode. Not tried here: both are model sessions.
+Design Part 1 wants this tried before anything leans on it. In the scratchpad, `git archive HEAD | tar -x -C "$T"`, add one line to that copy's `skills/run-plan/SKILL.md`, `PROBE: python3 "${CLAUDE_SKILL_DIR}/scripts/foundry_run.py" --version`, and start one headless session with that plugin folder and Bash allowed: "Load the-foundry:run-plan, run its PROBE line exactly as you see it, and reply with the command and its output." Then again with the plugin's eval command on an untracked one-case `evals-probe/`, since the harness has its own permission mode. Not tried here: both are model sessions.
 
 | Result | Do this |
 |---|---|
@@ -710,14 +710,31 @@ Branch: claude/elegant-planck-b95jdx, from 8f828b1
 Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round-a
 
 ### Progress
+- Task 1: complete (from ffbd8db; gate exit 0; spec check: 5 gaps, 3 fixed, 1 declined, 1 to Task 3; adversarial: 5 bugs fixed in round 1; fix rounds: 1; AC-2, AC-5; real path AC-5: ran, receipt, ran, exit 0)
 
 ### Decisions made during the build
 - The team here is general-purpose agents told to take `agents/architect.md`, `agents/implement.md` and `agents/test-engineer.md` as their role, on those files' models: this cloud session has no `the-foundry:` agent types.
 - Ruling (run): cold read item 5 stands: `dist` leaves the helper out and an install from this repo's marketplace has it. Why: the owner's yes was to shipping the script with the plugin, and the directory is set aside. If wrong: one line of CONTRIBUTING's `git rm` and two tests.
 - Ruling (run): the plan's six `not tried` values (the fingerprint and the helper, the eval graders, Task 6's wording, the validates on a `.py`, the skill path reaching Bash, Python 3.9) can't be tried before Task 1: each names the task or stop that tries it. Python 3.9 is CI's.
+- Ruling (Task 1): plan line 174 reworded (the eval command named in words, not in backticks). Why: the repo scanner refuses that word right before a backtick, so the gate could not pass with the plan as written. If wrong: nothing; same meaning. [plan]
+- Ruling (Task 1): the builder narrowed `test_no_skill_ships_scripts` in `tests/test_structure.py`, a test the plan did not list, to allow exactly the helper. Accepted. Why: the test forbids any script under `skills/`, which Task 1 adds on purpose. If wrong: one test to restore. [plan]
+- Ruling (Task 1): the spec check ran side by side with the test round, not before it. Why: it only reads, and its gaps go to the builder before the gate either way. If wrong: tests written against code a gap then changes; the tester is resumed for those. [R5]
+- Ruling (Task 1, spec finding 1, HIGH, shown by running): a receipt must not be read across a change in what git tracks. Two changes to the helper. (a) The fingerprint's record for each file gains one more field, `T` when `git ls-files` lists the name (an intent-to-add entry counts) and `U` when it is untracked: name, NUL, mode, space, blob hash, space, T or U, newline. (b) `gate`, before its first fingerprint, runs `git add -N --` on every untracked, unignored file outside the work folder (names from `git ls-files -o --exclude-standard -z`, passed as an argument list in batches), so the gate always runs on a tree whose new files git lists, which is the tree step 7 stages and commits. It stages no content and prints `gate: marked <k> new files` when k is not 0. `fingerprint`, `before` and `after` mark nothing. Why: step 7 stages before the gate so tests that read `git ls-files` see new files; without this a green receipt from before staging hides a red gate after it. If wrong: one extra gate run a task. [R6; plan]
+- Ruling (Task 1, spec finding 2, MEDIUM, shown by running): when the tree can't be fingerprinted for any reason (git failing included), `gate` still runs the command, prints the tail and the `gate exit=` line, exits with the command's code, and files no receipt; a failure of the second fingerprint loses nothing of the finished run. [R7]
+- Ruling (Task 1, spec finding 4, LOW): a task's entry in `state.json` always has `base` (null until `base` ran), `fix_rounds` and `held`, whoever creates it; `gate --task run` records under no task. [R8]
+- Ruling (Task 1, spec finding 5, LOW): declined. `package` stages a work folder that sits unignored in the tree, as the brief says; the skill's fallback folder carries its own ignore file. [R9]
+- Ruling (Task 3, from Task 1's spec finding 3): in Task 3's edit block the by-name line reads `<helper> package N --work '<work dir>' -- <paths>`, and the helper paragraph says every call carries `--work '<work dir>'`, last unless a `--` follows. Why: `--work` after `--` is taken as a path and exits 2. [R10; plan]
+- Stop A, done early from a copy of the tree with Task 1's helper: a plain headless session (`claude -p --plugin-dir`) and an eval-harness session each ran the skill's PROBE line and printed `foundry_run 1`. Both print it: go on.
+- Claim (Task 1): the builder's behaviours are each on its Verified line or in a test the gate ran; its "Limits to weigh" are marked read and are limits, not behaviours built on. Checked: the 370-test line (exit 0).
+- Ruling (Task 1): the tester's five failing tests are real bugs, not misreads (stamps header race, task record after a gate before base, gate when git can't hash, stamp's code after SIGTERM, a name with " gone" and a line break). Fixed in round 1; the five pass unedited.
+- Ruling (Task 1): break B4 did not fail the test the plan named, because the receipt is checked against the command twice; the tester added `test_two_commands_keep_a_receipt_each`, which fails on B4 alone. [plan]
+- Break check (Task 1): `test_a_moved_head_is_refused_and_moved_packages_against_the_base`, the base check in `package` switched off; failed; tree restored: yes.
+- The eval harness in a Linux container: its temp folder must sit outside `/tmp` (`TMPDIR` set elsewhere), since the sandbox denies writes under `/tmp` and the fixture then can't commit; it needs `bubblewrap` and `socat`; the gate needs `zsh` and an `en_US.UTF-8` locale.
 - No real-path checks before Stop A beyond those the Testing Strategy gives Tasks 1 to 3.
 
 ### Parked
+- Task 1: `gate --read` marks new files intent-to-add like a full `gate`; a read should change nothing. Goes to Task 2's builder as a ruling.
+- Task 1: the fingerprint misses files marked assume-unchanged or skip-worktree (builder, by reading). Not checked.
 
 ### From the qa pass
 

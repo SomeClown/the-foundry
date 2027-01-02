@@ -388,11 +388,11 @@ class SkillFilesTest(unittest.TestCase):
                 with self.subTest(skill=path.parent.name, ref=ref):
                     self.assertTrue(target.exists(), f"{ref} doesn't exist")
 
-    def test_no_skill_ships_scripts(self):
+    def test_the_only_script_a_skill_ships_is_run_plans_helper(self):
         # Tracked files only: a stray untracked __pycache__ or .DS_Store must not fail this.
         out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "skills"], capture_output=True, text=True, check=True)
         scripts = [f for f in out.stdout.splitlines() if re.match(r"skills/[^/]+/scripts/", f)]
-        self.assertEqual(scripts, [])
+        self.assertEqual(scripts, ["skills/run-plan/scripts/foundry_run.py"])
 
 
 class DebugPollutionProcedureTest(unittest.TestCase):
@@ -1529,7 +1529,7 @@ class EvalLibraryTest(unittest.TestCase):
 
 
 # The folders `dist` leaves out of `main`, and the one file besides; CONTRIBUTING's `git rm` line names the same ones.
-DEV_ONLY = ("tests/", "evals/", "evals-expensive/", "docs/plans/", ".github/")
+DEV_ONLY = ("tests/", "evals/", "evals-expensive/", "docs/plans/", ".github/", "skills/run-plan/scripts/")
 DEV_ONLY_FILES = ("docs/design.md", "CHANGELOG.md", "docs/walkthrough.md", "docs/orchestrator.md")  # exact paths, never prefixes
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
 SHIPPED_TEXT_LIMIT = 500 * 1024
@@ -1666,13 +1666,19 @@ class DirectoryFileRulesTest(unittest.TestCase):
         out = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True)
         self.assertEqual(self.refused(out.stdout.splitlines()), [])
 
+    def test_the_one_script_under_skills_and_agents_is_run_plans_helper(self):
+        out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "skills", "agents"],
+                             capture_output=True, text=True, check=True)
+        odd = [p for p in out.stdout.split("\0") if p and Path(p).suffix.lower() not in self.ALLOWED_SUFFIXES]
+        self.assertEqual(odd, ["skills/run-plan/scripts/foundry_run.py"])
+
     def test_refused_can_fail(self):
         got = self.refused(["skills/x/scripts/y", "agents/a.md", "tests/t.py", "x.sh"])
         self.assertEqual(got, ["skills/x/scripts/y", "x.sh"])
 
     def test_contributing_builds_dist_without_exactly_the_dev_only_folders_and_file(self):
         text = (ROOT / "CONTRIBUTING.md").read_text()
-        line = "git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github docs/design.md CHANGELOG.md docs/walkthrough.md docs/orchestrator.md"
+        line = "git rm -r -q -f --cached --ignore-unmatch tests evals evals-expensive docs/plans .github skills/run-plan/scripts docs/design.md CHANGELOG.md docs/walkthrough.md docs/orchestrator.md"
         self.assertIn(line, text.splitlines())
         names = line.split("--ignore-unmatch ", 1)[1].split()
         self.assertEqual(names, [d.rstrip("/") for d in self.DEV_ONLY] + list(self.DEV_ONLY_FILES))
