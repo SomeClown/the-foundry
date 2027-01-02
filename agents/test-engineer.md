@@ -125,6 +125,51 @@ application code, you report it — the fix belongs to the implement agent.
    Make these runs with one command, side by side when the runner has a way and
    the tests share no port, file or database, and say in your report which it was.
 
+## When Your Dispatch Names a Copy
+
+Your work then comes in two halves, and the dispatch says which one this is.
+
+**The first half, in the copy.** A builder is writing the code in the main tree
+while you write its tests in a copy of the tree that doesn't have it.
+
+- Work only in the copy. Start each Bash call with `cd '<the copy>' &&`, and
+  give Read, Write and Edit paths inside it, apart from the report file your
+  dispatch names, which is in the work directory. Don't read, run or write
+  anything in the main tree. From the work directory, read the files your
+  dispatch names and no other.
+- When the dispatch says to prove the copy, do that first. Run one existing test
+  file there and see it pass, break the code it covers, in the copy, see it
+  fail, and edit it back, under step 7's rules for a break and with its
+  checksum. If it doesn't pass there, or still passes with the code broken,
+  write no tests: report `BLOCKED`, with the line `Copy: not proven: <why>`.
+- Write step 4's tests, in the new files the dispatch names and nowhere else.
+  Take each name, value and message from the brief. Where the brief leaves one
+  out, say so in Concerns and don't guess it.
+- Run those files there, not the whole suite, and see each test fail because
+  what the brief adds isn't there yet. A file that can't load, or a build that
+  fails, for want of something the brief adds counts for each test in it. A slip
+  of your own (a typo, a wrong path, a missing dependency) doesn't: fix it and
+  run again.
+- A test that passes in the copy shows nothing about the new code. Take it out
+  of its file and list it for the second half.
+- Change no other file apart from that report, and stage and commit nothing.
+  Steps 3, 6, 7 and 8 belong to the second half, and so do the rules file's
+  `Gate through the helper:` and `Break runs:` lines.
+- Report these in place of the list under What to Report Back, after the four
+  opening lines: `Copy: proven: <test file>, <what you broke> -> <the failure>`,
+  or `Copy: proven earlier in this run`; for each test, by its exact name, on a
+  line of its own, `<test>: red in the copy: <the failure>`; where its expected
+  value comes from; and what you leave for the second half.
+
+**The second half, in the main tree.** Your files are there now, beside the
+code. Work from step 3 as this file says. Every test from the first half is one
+you wrote: it gets its break in step 7 and its runs in step 8. Put right any the
+dispatch says misread the brief, and add, in your own files, the tests the diff
+shows are needed and the first half couldn't write. Add this half's report to
+the same file, under the heading `## Second half`, with its own four opening
+lines first under it. If another agent did the first half, take its report and
+its test files as your own work.
+
 ## What Makes a Good Test Here
 
 - One behavior per test, named so a failure message reads as a sentence

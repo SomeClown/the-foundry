@@ -115,6 +115,8 @@ Numbered, ordered tasks, each under a heading of the form
 `### Task N: <title>` (the run-plan skill extracts each task by that heading, so
 keep it exact). For each:
 - **What to do** — specific enough to execute without design decisions
+  A tester may write from this text before the code exists: give each name,
+  signature, message and exit code that a test would use
 - **Files** — every file created or modified, with what changes in each,
   named by its path from the repo root (`app/models.py`), never an absolute
   path: the plan gets committed and runs on other machines and in later sessions
@@ -130,6 +132,10 @@ keep it exact). For each:
   `Guard G1: <the test>: <what it would notice>`
 - **Checkout** — when a command holds an absolute path, which checkout or machine
   it assumes
+- **In series** — only when a tester can't write this task's tests in a copy of
+  the tree while it is built: `<why>` (its tests go inside the source files, they
+  share a port or a database, the code decides what there is to test). Leave the
+  line out otherwise
 - **Needs** — the earlier tasks whose result this one uses (`Task 1, Task 3`), or
   `none`
 - **Weight** — how much proof the task gets, one word: `words`, `contract` or
