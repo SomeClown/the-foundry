@@ -138,7 +138,7 @@ class PairWalkTest(unittest.TestCase):
         if rebuilt and "fix" in second_half_events():
             self.helper("package", "1")
         if told and NEW in (self.work / "task-1-diff.txt").read_text(encoding="utf-8"):
-            # R5 (c): the claim is about item 2's package; for a rebuilt one the passage has to say otherwise
+            # R5 (c): the claim is about item 3's package; for a rebuilt one the passage has to say otherwise
             self.assertIn("A package rebuilt after a fix round holds the tester's files too: say that instead.",
                           skill_part("**The spec check, when the task had a copy.**", "**Run the task's real paths"))
 

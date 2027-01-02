@@ -46,10 +46,9 @@ gain: on the slow-gate fixture a task took about as long as before.
   - The new case passed 4 of 4, all seven graders. On the old text it passed 0
     of 2.
   - Of the 18 other cases, these did not pass all four runs, and the rest did.
-    No floor was missed. One task of 12 ran four repeat runs where five are
-    asked, counting the gate as the fifth. In 6 of 12 tasks the spec check was
-    not sent with the gate, and in 6 of 12 the first-half report was not opened
-    before the tests were brought in.
+    No floor was missed. In 6 of 12 tasks the spec check was not sent with the
+    gate, and in 6 of 12 the first-half report was not opened before the tests
+    were brought in.
     - `run-plan-resume` 0 of 4, and 0 of 4 on the old text the same day.
     - `architect-splits-a-breaking-change` 2 of 4. Both missed replies split the
       change into ordered releases when read by hand, and the old text the same

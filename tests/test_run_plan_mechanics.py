@@ -531,7 +531,8 @@ class BeforeTheGateTest(unittest.TestCase):
     def test_R6_a_missing_test_going_back_is_not_a_fix_round(self):
         self.assertIn("missing goes back to whoever was to write it, before the gate runs. That isn't a fix round.",
                       self.para)
-        self.assertTrue(self.para.rstrip().endswith("That isn't a fix round."))
+        staging = self.para.split("**The spec check, when the task had a copy.**")[0]
+        self.assertTrue(staging.rstrip().endswith("That isn't a fix round."))
 
     def test_R6_the_new_words_add_no_stop_or_ask(self):
         added = ("(when the rules say something is never committed, stage the rest by name), "

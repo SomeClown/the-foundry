@@ -203,7 +203,9 @@ the tree, and a submodule.
 
 The task runs in series, with no copy and the whole of step 5 after the build, when:
 
-- there is no helper, or `copy N` refused;
+- there is no helper, or `copy N` refused. A name it refuses (taken, planned,
+  ignored) is not a reason for series: pick another name and run it once more; any
+  other refusal, or a second one, is;
 - the plan's task has an **In series** line;
 - the project keeps its tests inside its source files;
 - the project has no passing test yet, or the task makes its test setup;
@@ -262,9 +264,10 @@ of the copy." The other goes to `the-foundry:test-engineer` and carries:
   proven earlier in this run."
 - the report file, `<work dir>/task-N-tests.md`, and step 5's short reply
 
-Say nothing of the builder's code to the tester. Keep both ids. Bring nothing into
-the main tree while either one is at work. `copy N` opens the recorder's
-`test-copy` step, and the bring or `drop N` closes it.
+Say nothing of the builder's code, or of the test files the builder writes or
+changes, to the tester. Keep both ids. Bring nothing into the main tree while either
+one is at work. `copy N` opens the recorder's `test-copy` step, and the bring or
+`drop N` closes it.
 
 **The recorder.** The helper times its own calls, and `brief`, `package`, `before`
 and `after` mark the build and the test round; `package` closes `fix` too, so a
@@ -392,25 +395,34 @@ the tests were written from the brief, so they don't hang on it.
 ### Step 5: Adversarial round
 
 **When the task has a copy, this step is the tester's second half.** With both
-reports in and the builder's claims checked:
+reports in:
 
-1. Read the first half's report. `Copy: not proven` means `<helper> drop N`, a log
+1. Check the builder's claims first, as "Check the claims before anything leans on
+   them" says: open `<work dir>/task-N-report.md`, read its `Verified` line, run the
+   check any unproven behaviour calls for, and log the `Claim` line or that every
+   behaviour was run by a listed command. The tester's tests are not this check:
+   they were written without the code. Nothing is packaged or brought before it.
+2. Read the first half's report: open `<work dir>/task-N-tests.md` itself (the
+   tester's short reply is not the report) and find the `red in the copy` line of
+   each test before the package. `Copy: not proven` means `<helper> drop N`, a log
    line, and this round from its start, in series. Otherwise each test in its files
    has a line `<test>: red in the copy: <the failure>`, and the failure is that what
    the brief adds isn't there. A test with no such line, or one that failed for
-   another reason, goes back once to be put right in the copy.
-2. Package the builder's diff (step 4) before the tester's files come over, so it
+   another reason, goes back once to be put right in the copy. A test sent back once
+   and still without its line is left to the second half's break to prove, and the
+   log says so.
+3. Package the builder's diff (step 4) before the tester's files come over, so it
    holds none of them. Then `<helper> before N`, and bring the files:
    `<helper> copy N --bring`. It brings the named files, lists anything else new
    that it left, and refuses when a file of the base was changed in the copy, since
    the tests were then seen failing on another tree. A refusal goes back to the
    tester once; after that, drop the copy and run this round in series. Once they
    are over: `<helper> drop N`.
-3. Run the brought tests in the main tree. One that fails is a bug or a misread,
+4. Run the brought tests in the main tree. One that fails is a bug or a misread,
    decided as below. Bugs go to step 6 now, so the breaks are made on the code that
    stays. After such a fix, run `<helper> before N` again: the fix is the builder's
    change, not the tester's. Misreads go into the next dispatch.
-4. Resume the same tester: "Second half, in the main tree." When it can't be
+5. Resume the same tester: "Second half, in the main tree." When it can't be
    resumed, dispatch a fresh one and add the first half's report and its test
    files. Its report goes under `## Second half` in the same file, below the first
    half's lines, which stay. Either way it gets what the dispatch below lists, and
@@ -522,6 +534,16 @@ gate runs. Then check that every test the brief names exists. One that's
 missing goes back to whoever was to write it, before the gate runs. That isn't
 a fix round.
 
+**The spec check, when the task had a copy.** Before you run the gate: when step 4
+calls for a spec check, send it now, in the same message as the gate's command.
+Send it the package made in item 3 above, which holds none of the tester's files,
+and tell qa that the tests are in the tree and not in its package, in place of step
+4's line that the tests come in step 5, and that the gate is being run, so it
+doesn't run it. A package rebuilt after a fix round holds the tester's files too:
+say that instead. Gaps go to step 6; after that fix the package is rebuilt, the
+tester breaks again the tests that read the changed code, and the real paths and
+the gate run again. Step 8 commits only with qa's report in and its gaps closed.
+
 Run it yourself and read the **real exit code**:
 
 ```
@@ -549,15 +571,6 @@ changed (an ignored file, a dependency, a service, the environment), run
 `<helper> gate --task N --fresh`, which runs the gate and replaces the receipt.
 A receipt also can't see a change git normalises away (line endings under
 `text=auto` or `autocrlf`). No `gate exit=` line means nothing was read.
-
-**The spec check, when the task had a copy.** If step 4 calls for one, send it in
-the same message as the gate. Send it the package made in item 2 above, which holds
-none of the tester's files, and tell qa that the tests are in the tree and not in
-its package, in place of step 4's line that the tests come in step 5, and that the
-gate is being run, so it doesn't run it. A package rebuilt after a fix round holds
-the tester's files too: say that instead. Gaps go to step 6, and the gate runs
-again on the fixed tree. Step 8 commits only with qa's report in and its gaps
-closed.
 
 **Run the task's real paths once the gate is green.** The architect's Testing
 Strategy gives an id's line one of these endings: `; real path at Task N (runs
@@ -1021,8 +1034,10 @@ Then:
   the second half is still owed, whatever the fix-round line says. Once neither is
   running: with the builder's report or the first half missing, `<helper> drop N`,
   and the task goes on in series. With both there and the tester's files not yet in
-  the tree, carry on from item 2 of step 5's second half. With the files in the
-  tree, `<helper> drop N` when the copy is still there, and carry on from item 3.
+  the tree, carry on from item 1 of step 5's second half, the claim check, not from
+  the bring; when the copy is gone and the files are not in the tree, the task goes
+  on in series. With the files in the tree, `<helper> drop N` when the copy is still
+  there, and carry on from item 4.
 - **The work directory holds a `held.md`:** its lines aren't in the build log yet.
   `<helper> log N --flush` writes them, before anything else.
 
