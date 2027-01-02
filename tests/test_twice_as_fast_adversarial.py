@@ -29,8 +29,8 @@ SCRIPT = ROOT / "skills" / "run-plan" / "scripts" / "foundry_run.py"
 ARCHITECT = ROOT / "agents" / "architect.md"
 
 # The order a run makes the calls in. A subcommand a later task adds goes last.
-ORDER = ("lint", "base", "brief", "stamp", "fingerprint", "package", "before", "after", "ruling", "log --note",
-         "log --progress", "log --flush", "gate", "log --complete", "break-run", "break-run --clear", "times")
+ORDER = ("lint", "base", "copy", "brief", "stamp", "fingerprint", "package", "before", "copy --bring", "drop", "after",
+         "ruling", "log --note", "log --progress", "log --flush", "gate", "log --complete", "break-run", "break-run --clear", "times")
 
 
 def flat(text):
@@ -59,6 +59,8 @@ def rank(line):
         key = next((k for k in ORDER if k.startswith("log ") and k.split()[1] in words), key)
     if "--clear" in words:
         key = "break-run --clear"
+    if key == "copy" and "--bring" in words:
+        key = "copy --bring"
     return ORDER.index(key) if key in ORDER else len(ORDER)
 
 
@@ -95,6 +97,7 @@ class HelperLinesRunTest(unittest.TestCase):
             ("<helper>", "%s %s" % (shlex.quote(sys.executable), shlex.quote(str(SCRIPT)))),
             ("<what goes after the gate's code>", "one test added"),
             ("<work dir>", str(self.work)), ("<plan>", "plan.md"), ("<paths>", "app.py"), ("<step>", step),
+            ("<test files>", "tests/test_new.py"),
             ("<line>", "a note"), ("<state>", "fix round 1/3 done"), ("<what>", "a ruling"), ("<command>", "echo 3"),
             ("<reason>", "a reason"), ("<cost>", "a cost"),
         ):
@@ -146,7 +149,7 @@ class HelperLinesRunTest(unittest.TestCase):
         shown = {line.split()[1] for line in lines}
         # guards the extraction itself: a run over nothing would pass
         self.assertLessEqual({"lint", "base", "brief", "stamp", "package", "before", "after", "gate", "ruling",
-                              "log", "break-run", "times"}, shown)
+                              "log", "break-run", "times", "copy", "drop"}, shown)
         rules = self.rules_file()
         for line in lines:
             words = line.split()
@@ -165,6 +168,11 @@ class HelperLinesRunTest(unittest.TestCase):
                     self.run_line(prefix + " --end")
                     continue
                 self.run_line(command, codes=(0, 1) if sub == "lint" else (0,))
+                if sub == "copy" and "--bring" not in words:
+                    # what the tester leaves in the copy, so the bring has something to bring
+                    new = self.work / "copies" / "task-1" / "tests" / "test_new.py"
+                    new.parent.mkdir(parents=True, exist_ok=True)
+                    new.write_text("x = 1\n", encoding="utf-8")
                 if sub == "brief":
                     (self.repo / "app.py").write_text("x = 2\n", encoding="utf-8")
                 if sub == "stamp":

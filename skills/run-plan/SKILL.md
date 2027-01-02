@@ -191,6 +191,32 @@ The brief is the task's requirements. Exact values (names, limits, messages,
 signatures) live in the brief and nowhere else; don't paraphrase them into the
 dispatch, where they'll drift.
 
+**Make the tester's copy.** A `contract` or `foundation` task has its tests
+written beside the build, by a tester in a copy of the tree that holds none of the
+builder's code. Pick the name of each new test file (one is usual) in the project's
+own pattern: no file has it, and no task's **Files** names it. Then, before any
+dispatch: `<helper> copy N --work '<work dir>' -- <test files>`. It prints the
+copy's path and keeps the names. It refuses a tree that isn't at the task's base, a
+name that is taken or that git ignores, a link out of the tree, and a submodule.
+
+The task runs in series, with no copy and the whole of step 5 after the build, when:
+
+- there is no helper, or `copy N` refused;
+- the plan's task has an **In series** line;
+- the project keeps its tests inside its source files;
+- the project has no passing test yet, or the task makes its test setup;
+- the tests use a port, a database or a fixed path that two runs at once would share;
+- the work directory is `.foundry-run/`, and the test runner or a linter in the
+  gate reads hidden folders: it would read the copy's tests;
+- a copy came back `not proven` earlier in this run.
+
+When one of these shows only after the copy is made, `<helper> drop N` and go on in
+series.
+
+Log it under Decisions, once when it holds for the whole run:
+`- In series (Task N): <why>.`
+`- In series (Task N on): the copy was not proven: <why>.`
+
 ### Step 3: Dispatch the builder
 
 `the-foundry:implement`, or `the-foundry:frontend` for UI work (with the
@@ -216,6 +242,27 @@ dispatch, where they'll drift.
   skills (a project's own design skill is fine)."
 
 Keep the agent's id from the result; fix rounds resume it.
+
+**The pair.** When the task has a copy, send two dispatches in one message. The
+builder's is the one above, with one line more: "A tester is writing <test files>
+from the same brief, in a copy of the tree. Don't create those files, and stay out
+of the copy." The other goes to `the-foundry:test-engineer` and carries:
+
+- "First half, in the copy at <path>. The code isn't there yet: write the tests the
+  brief calls for, see each one fail, and report."
+- the names of its test files, the only ones it writes
+- the brief, the rules file, the rulings file path with the line above, and the
+  plan's Testing Strategy section, by the plan's path inside the copy and its
+  heading; when the plan file isn't in the copy, paste the section
+- your resolution of anything ambiguous, in the words the builder gets, and what a
+  later task will add to what these tests read
+- "Prove the copy first.", with the run's first copy; after that, "The copy was
+  proven earlier in this run."
+- the report file, `<work dir>/task-N-tests.md`, and step 5's short reply
+
+Say nothing of the builder's code to the tester. Keep both ids. Bring nothing into
+the main tree while either one is at work. `copy N` opens the recorder's
+`test-copy` step, and the bring or `drop N` closes it.
 
 **The recorder.** The helper times its own calls, and `brief`, `package`, `before`
 and `after` mark the build and the test round; `package` closes `fix` too, so a
@@ -337,7 +384,39 @@ check happens in the final qa review of the whole branch.
 When the brief has a **Covers** line, tell qa the tests come in step 5,
 so it judges each id met or not and leaves tests to the final pass.
 
+When the task has a copy, this check goes out at step 7 instead, beside the gate:
+the tests were written from the brief, so they don't hang on it.
+
 ### Step 5: Adversarial round
+
+**When the task has a copy, this step is the tester's second half.** With both
+reports in and the builder's claims checked:
+
+1. Read the first half's report. `Copy: not proven` means `<helper> drop N`, a log
+   line, and this round from its start, in series. Otherwise each test in its files
+   has a line `<test>: red in the copy: <the failure>`, and the failure is that what
+   the brief adds isn't there. A test with no such line, or one that failed for
+   another reason, goes back once to be put right in the copy.
+2. Package the builder's diff (step 4) before the tester's files come over, so it
+   holds none of them. Then `<helper> before N`, and bring the files:
+   `<helper> copy N --bring`. It brings the named files, lists anything else new
+   that it left, and refuses when a file of the base was changed in the copy, since
+   the tests were then seen failing on another tree. A refusal goes back to the
+   tester once; after that, drop the copy and run this round in series. Once they
+   are over: `<helper> drop N`.
+3. Run the brought tests in the main tree. One that fails is a bug or a misread,
+   decided as below. Bugs go to step 6 now, so the breaks are made on the code that
+   stays. After such a fix, run `<helper> before N` again: the fix is the builder's
+   change, not the tester's. Misreads go into the next dispatch.
+4. Resume the same tester: "Second half, in the main tree." When it can't be
+   resumed, dispatch a fresh one and add the first half's report and its test
+   files. Its report goes under `## Second half` in the same file, below the first
+   half's lines, which stay. Either way it gets what the dispatch below lists, and
+   the files just brought don't count as a change to the tree when you give the
+   baseline line.
+
+The rest of this step holds as written: what the report gives for each test, the
+comparison, and the break you repeat yourself.
 
 **Check what the round touched.** The round may add or change test files only.
 From the repo's top folder, before the dispatch, run this with the sha noted at
@@ -469,6 +548,15 @@ changed (an ignored file, a dependency, a service, the environment), run
 A receipt also can't see a change git normalises away (line endings under
 `text=auto` or `autocrlf`). No `gate exit=` line means nothing was read.
 
+**The spec check, when the task had a copy.** If step 4 calls for one, send it in
+the same message as the gate. Send it the package made in item 2 above, which holds
+none of the tester's files, and tell qa that the tests are in the tree and not in
+its package, in place of step 4's line that the tests come in step 5, and that the
+gate is being run, so it doesn't run it. A package rebuilt after a fix round holds
+the tester's files too: say that instead. Gaps go to step 6, and the gate runs
+again on the fixed tree. Step 8 commits only with qa's report in and its gaps
+closed.
+
 **Run the task's real paths once the gate is green.** The architect's Testing
 Strategy gives an id's line one of these endings: `; real path at Task N (runs
 unattended): <command or steps>`, `; real path at Task N (needs the owner: <the
@@ -537,6 +625,8 @@ move the folder for it. The same goes after a fix batch's commit.
   agents (qa, architect) can run in parallel with each other. Even a scoped
   read by `investigate` starts readers 10 at a time, so run `investigate`
   dispatches one at a time, with nothing else that starts agents alongside.
+  The one pair that goes out together is a task's builder and its tester, while the
+  tester writes in its own copy (step 3). Two tasks are never built at once.
 - **Batch small same-shape work.** Five tasks that each add one config key, or
   one rename across eight files, go to one builder as one dispatch, with one
   adversarial round and one gate.
@@ -924,6 +1014,13 @@ Then:
   fresh dispatch. With the helper, `<helper> base N --plan '<plan>' --resume`
   then records the base of a task in progress. It refuses when a different base
   is already recorded.
+- **`task-N-tests.md` holds a first half and no `## Second half`, or the work
+  directory holds `copies/task-N`:** the tester went out beside the builder, and
+  the second half is still owed, whatever the fix-round line says. Once neither is
+  running: with the builder's report or the first half missing, `<helper> drop N`,
+  and the task goes on in series. With both there and the tester's files not yet in
+  the tree, carry on from item 2 of step 5's second half. With the files in the
+  tree, `<helper> drop N` when the copy is still there, and carry on from item 3.
 - **The work directory holds a `held.md`:** its lines aren't in the build log yet.
   `<helper> log N --flush` writes them, before anything else.
 
@@ -938,7 +1035,7 @@ Then:
 | "Should I keep going?" | Yes. Stop only for section 5. |
 | "One more fix round will do it" | Three is the cap. Stop and ask. |
 | "I'll paste the plan so the agent has context" | Brief path, rules path, cited sections. Not the plan. |
-| "test-engineer and implement can run together to save time" | One writer at a time. |
+| "test-engineer and implement can run together to save time" | Only as step 3's pair: one task, and the tester in its copy. One writer at a time in a tree. |
 | "That qa finding is wrong; I'll skip it" | Decline it in the build log, with the reason. |
 | "qa said so, so I'll brief the fix" | Look at its `Verified:` line. Only read? Check it first, whatever the check takes. |
 | "I'll push so CI can check it" | Pushing waits for the user. |

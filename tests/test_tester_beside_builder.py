@@ -1,9 +1,12 @@
-"""Task 2 of docs/plans/2027-01-02-twice-as-fast-round-b.md: the tester's two halves, and a plan two agents can build
-from.
+"""Tasks 2 and 3 of docs/plans/2027-01-02-twice-as-fast-round-b.md: the tester's two halves, a plan two agents can build
+from, and the loop that sends the builder and the tester as a pair.
 
 Covers:
-- AC-7 (round B): a break for every new test and the five runs are still owed: the second half takes every test of
-  the first, and a test that passes in the copy isn't counted as proof of the new code.
+- AC-6 (round B): for a contract task, builder and tester go out in one message, the tester's files are new files that
+  the builder's diff doesn't hold, and each brought test is shown failing in the copy.
+- AC-7 (round B): every proof run is still made: a break for every new test and the five runs are owed, the second
+  half takes every test of the first, a test that passes in the copy isn't counted as proof of the new code, and the
+  rest of step 5 holds as written.
 
 Each added passage stands once between its bounds. Nothing is written to the repo; no network; standard library only
 (Python 3.9 and later). No model session is started.
@@ -99,17 +102,125 @@ SECTIONS = (
 )
 
 
+def loop(label, start, end, *passages):
+    return (T.SKILL, label, start, end, passages)
+
+
+PAIR_SECTIONS = (
+    loop(
+        "make the copy", "### Step 2: Write the brief", "### Step 3: Dispatch the builder",
+        "**Make the tester's copy.** A `contract` or `foundation` task has its tests written beside the build, by "
+        "a tester in a copy of the tree that holds none of the builder's code. Pick the name of each new test file "
+        "(one is usual) in the project's own pattern: no file has it, and no task's **Files** names it. Then, "
+        "before any dispatch: `<helper> copy N --work '<work dir>' -- <test files>`. It prints the copy's path and "
+        "keeps the names. It refuses a tree that isn't at the task's base, a name that is taken or that git "
+        "ignores, a link out of the tree, and a submodule.",
+        "The task runs in series, with no copy and the whole of step 5 after the build, when:",
+        "- there is no helper, or `copy N` refused;",
+        "- the plan's task has an **In series** line;",
+        "- the project keeps its tests inside its source files;",
+        "- the project has no passing test yet, or the task makes its test setup;",
+        "- the tests use a port, a database or a fixed path that two runs at once would share;",
+        "- the work directory is `.foundry-run/`, and the test runner or a linter in the gate reads hidden "
+        "folders: it would read the copy's tests;",
+        "- a copy came back `not proven` earlier in this run.",
+        "When one of these shows only after the copy is made, `<helper> drop N` and go on in series.",
+        "Log it under Decisions, once when it holds for the whole run: `- In series (Task N): <why>.` `- In series "
+        "(Task N on): the copy was not proven: <why>.`",
+    ),
+    loop(
+        "the pair", "### Step 3: Dispatch the builder", "**The recorder.**",
+        "**The pair.** When the task has a copy, send two dispatches in one message. The builder's is the one "
+        "above, with one line more: \"A tester is writing <test files> from the same brief, in a copy of the tree. "
+        "Don't create those files, and stay out of the copy.\" The other goes to `the-foundry:test-engineer` and "
+        "carries:",
+        "- \"First half, in the copy at <path>. The code isn't there yet: write the tests the brief calls for, see "
+        "each one fail, and report.\"",
+        "- the names of its test files, the only ones it writes",
+        "- the brief, the rules file, the rulings file path with the line above, and the plan's Testing Strategy "
+        "section, by the plan's path inside the copy and its heading; when the plan file isn't in the copy, paste "
+        "the section",
+        "- your resolution of anything ambiguous, in the words the builder gets, and what a later task will add to "
+        "what these tests read",
+        "- \"Prove the copy first.\", with the run's first copy; after that, \"The copy was proven earlier in this "
+        "run.\"",
+        "- the report file, `<work dir>/task-N-tests.md`, and step 5's short reply",
+        "Say nothing of the builder's code to the tester. Keep both ids. Bring nothing into the main tree while "
+        "either one is at work. `copy N` opens the recorder's `test-copy` step, and the bring or `drop N` closes "
+        "it.",
+    ),
+    loop(
+        "the spec check leaves step 4", "### Step 4: Package the diff", "### Step 5: Adversarial round",
+        "When the task has a copy, this check goes out at step 7 instead, beside the gate: the tests were written "
+        "from the brief, so they don't hang on it.",
+    ),
+    loop(
+        "the second half", "### Step 5: Adversarial round", "**Check what the round touched.**",
+        "**When the task has a copy, this step is the tester's second half.** With both reports in and the "
+        "builder's claims checked:",
+        "1. Read the first half's report. `Copy: not proven` means `<helper> drop N`, a log line, and this round "
+        "from its start, in series. Otherwise each test in its files has a line `<test>: red in the copy: <the "
+        "failure>`, and the failure is that what the brief adds isn't there. A test with no such line, or one that "
+        "failed for another reason, goes back once to be put right in the copy. 2. Package the builder's diff "
+        "(step 4) before the tester's files come over, so it holds none of them. Then `<helper> before N`, and "
+        "bring the files: `<helper> copy N --bring`. It brings the named files, lists anything else new that it "
+        "left, and refuses when a file of the base was changed in the copy, since the tests were then seen failing "
+        "on another tree. A refusal goes back to the tester once; after that, drop the copy and run this round in "
+        "series. Once they are over: `<helper> drop N`. 3. Run the brought tests in the main tree. One that fails "
+        "is a bug or a misread, decided as below. Bugs go to step 6 now, so the breaks are made on the code that "
+        "stays. After such a fix, run `<helper> before N` again: the fix is the builder's change, not the "
+        "tester's. Misreads go into the next dispatch. 4. Resume the same tester: \"Second half, in the main "
+        "tree.\" When it can't be resumed, dispatch a fresh one and add the first half's report and its test "
+        "files. Its report goes under `## Second half` in the same file, below the first half's lines, which stay. "
+        "Either way it gets what the dispatch below lists, and the files just brought don't count as a change to "
+        "the tree when you give the baseline line.",
+        "The rest of this step holds as written: what the report gives for each test, the comparison, and the "
+        "break you repeat yourself.",
+    ),
+    loop(
+        "the spec check's new place", "### Step 7: Run the gate", "**Run the task's real paths once the gate is green.**",
+        "**The spec check, when the task had a copy.** If step 4 calls for one, send it in the same message as the "
+        "gate. Send it the package made in item 2 above, which holds none of the tester's files, and tell qa that "
+        "the tests are in the tree and not in its package, in place of step 4's line that the tests come in step "
+        "5, and that the gate is being run, so it doesn't run it. A package rebuilt after a fix round holds the "
+        "tester's files too: say that instead. Gaps go to step 6, and the gate runs again on the fixed tree. Step "
+        "8 commits only with qa's report in and its gaps closed.",
+    ),
+    loop(
+        "the one pair", "## 3. Shape rules", "- **Batch small same-shape work.**",
+        "The one pair that goes out together is a task's builder and its tester, while the tester writes in its "
+        "own copy (step 3). Two tasks are never built at once.",
+    ),
+    loop(
+        "resume", "**Resuming.**", "- **The work directory holds a `held.md`:**",
+        "- **`task-N-tests.md` holds a first half and no `## Second half`, or the work directory holds "
+        "`copies/task-N`:** the tester went out beside the builder, and the second half is still owed, whatever "
+        "the fix-round line says. Once neither is running: with the builder's report or the first half missing, "
+        "`<helper> drop N`, and the task goes on in series. With both there and the tester's files not yet in the "
+        "tree, carry on from item 2 of step 5's second half. With the files in the tree, `<helper> drop N` when "
+        "the copy is still there, and carry on from item 3.",
+    ),
+    loop(
+        "the red flag", "## Red flags", "| \"That qa finding is wrong",
+        "| \"test-engineer and implement can run together to save time\" | Only as step 3's pair: one task, and "
+        "the tester in its copy. One writer at a time in a tree. |",
+    ),
+)
+
+SECTIONS += PAIR_SECTIONS
+
+
 def texts():
-    return {name: T.read(name) for name in (T.TESTER, T.ARCHITECT)}
+    return {name: T.read(name) for name in (T.SKILL, T.TESTER, T.ARCHITECT)}
 
 
 class TwoHalvesTextTest(unittest.TestCase):
     def test_the_real_files_hold_each_added_passage_once_in_its_section(self):
-        """AC-7"""
+        """AC-6, AC-7"""
         self.assertEqual(T.problems(texts(), SECTIONS), [])
 
     def test_each_passage_taken_out_of_a_copy_is_noticed(self):
-        """AC-7"""
+        """AC-6, AC-7"""
         base = texts()
         for name, label, start, _, sentences in SECTIONS:
             for sentence in sentences:
