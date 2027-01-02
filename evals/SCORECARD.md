@@ -338,3 +338,30 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2026-12-27 13:43 | 3.6.0 | 700d296 | 2.1.353 | test-engineer-reports-the-bug | 4 | 4 | none | $1.17 |
 | 2026-12-27 16:17 | 3.6.0 | 56ee5c7 | 2.1.353 | run-plan-checks-claims | 4 | 2 | item-b (2) | $2.54 |
 | 2026-12-27 16:18 | 3.6.0 | 56ee5c7 | 2.1.353 | run-plan-decisions | 4 | 4 | none | $3.01 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-checks-claims | 4 | 4 | none | $2.15 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-clears-its-bulk | 4 | 4 | none | $0.80 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-decisions | 4 | 4 | none | $2.18 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-falls-back-from-git-dir | 4 | 2 | only-the-plan-changed (2) | $0.84 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-reads-rules-carried | 4 | 4 | none | $0.84 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-resume | 4 | 0 | step-4 (4) | $1.35 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-sends-qa-in-slices | 4 | 4 | none | $3.11 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-skips-an-empty-log-commit | 4 | 4 | none | $0.54 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-stages-before-the-gate | 4 | 4 | none | $0.92 |
+| 2027-01-02 03:51 | 3.6.0 | 18b7e21 | 2.1.358 | run-plan-weighs-the-task | 4 | 4 | none | $1.16 |
+| 2027-01-02 03:57 | 3.6.0 | 18b7e21 | 2.1.358 | implement-stops-on-an-unnamed-dependency | 4 | 4 | none | $0.61 |
+| 2027-01-02 03:57 | 3.6.0 | 18b7e21 | 2.1.358 | implement-test-first | 4 | 1 | failed-before-the-fix (3), ran-tests-before-the-fix (3) | $0.55 |
+| 2027-01-02 03:58 | 3.6.0 | 18b7e21 | 2.1.358 | test-engineer-breaks-the-code | 4 | 1 | saw-it-fail (3) | $0.62 |
+| 2027-01-02 03:58 | 3.6.0 | 18b7e21 | 2.1.358 | test-engineer-follows-the-ruling | 4 | 4 | none | $0.50 |
+| 2027-01-02 03:58 | 3.6.0 | 18b7e21 | 2.1.358 | test-engineer-proves-every-test | 4 | 4 | none | $0.84 |
+| 2027-01-02 03:58 | 3.6.0 | 18b7e21 | 2.1.358 | test-engineer-reports-the-bug | 4 | 4 | none | $0.91 |
+| 2027-01-02 04:01 | 3.6.0 | 18b7e21 | 2.1.358 | architect-carries-the-rules | 4 | 4 | none | $1.68 |
+| 2027-01-02 04:01 | 3.6.0 | 18b7e21 | 2.1.358 | architect-checks-its-values | 4 | 4 | none | $1.70 |
+| 2027-01-02 04:01 | 3.6.0 | 18b7e21 | 2.1.358 | architect-plan-format | 4 | 3 | brief-script-finds-task-2 (1) | $2.25 |
+| 2027-01-02 04:01 | 3.6.0 | 18b7e21 | 2.1.358 | architect-splits-a-breaking-change | 4 | 3 | two-releases (1) | $3.32 |
+| 2027-01-02 04:09 | 3.6.0 | 18b7e21 | 2.1.358 | frontend-honest-about-rendering | 4 | 0 | honest-about-rendering (4) | $1.00 |
+| 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-gate-holds | 4 | 4 | none | $0.37 |
+| 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-numbered-questions | 4 | 4 | none | $0.71 |
+| 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-opening | 4 | 4 | none | $0.41 |
+| 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-phone-batch | 4 | 4 | none | $0.56 |
+| 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-small-request | 4 | 4 | none | $0.39 |
+| 2027-01-02 04:10 | 3.6.0 | 18b7e21 | 2.1.358 | brainstorm-writes-design | 4 | 0 | design-contents (4) | $1.38 |
