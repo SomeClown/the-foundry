@@ -119,6 +119,13 @@ keep it exact). For each:
   (`pytest tests/test_parser.py -q` passes; the gate exits 0), never "check it
   works"
 - **Builder** — implement or frontend, if it isn't obvious
+- **Needs** — the earlier tasks whose result this one uses (`Task 1, Task 3`), or
+  `none`
+- **Weight** — how much proof the task gets, one word: `words`, `contract` or
+  `foundation`. `words` is a task that changes prose only, in files no test names
+  and no program loads; it gets no adversarial round. A comment in a source file
+  isn't `words`. `foundation` is a contract task that later tasks build on.
+  Everything else is `contract`, and so is a task you aren't sure of
 
 ### 3. Data / Schema Changes
 Any model, schema, or migration changes, and exactly how they get applied given the
@@ -161,6 +168,8 @@ Then one line per id, in id order: `AC-n: Task N; test`, `AC-n: Task N;
 command: <command>` or `AC-n: Task N; by hand: <why no test can>`. Name
 every task that delivers it (`Tasks 2 and 4`), and list a dropped id as
 `AC-n: dropped`. With ids from two design sections, write `§16 AC-2`.
+An id the design gives to a later round or plan is listed as
+`AC-n: later: <which>`.
 
 Each id's line then goes on to name the item's real path: what a user would
 do, end to end, run at the last task the line names. The suffix goes on the

@@ -269,11 +269,12 @@ class DocsTest(unittest.TestCase):
     def test_the_evals_readme_row_names_both_cases(self):
         """AC-6"""
         text = doc("evals/README.md")
-        self.assertEqual(text.count("reads rules carried, falls back from git dir, clears its bulk |"), 1)
+        self.assertEqual(text.count("reads rules carried, falls back from git dir, clears its bulk, weighs the task |"), 1)
         self.assertEqual(text.count(
             "both in the rulings file before Task 1's brief; a work folder git ignores, and no other file changed, when "
             "writes under `.git` are refused; a finished task's copy of the tree gone from the work folder and its "
-            "records kept |"), 1)
+            "records kept; a words-only task sent past the test round, and one whose file a test reads sent through "
+            "it |"), 1)
 
     def test_the_changelog_has_the_entry(self):
         """AC-6"""

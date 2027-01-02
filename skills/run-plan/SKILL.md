@@ -115,6 +115,19 @@ Narrate each step in one short line; the build log and git carry the detail.
 Don't stop between tasks to ask whether to continue. The user asked for the
 plan to run, so run it. Section 5 lists the only reasons to stop.
 
+**Weight.** A task's **Weight** line says how much proof it gets:
+
+- `contract`, or no line: every step below.
+- `foundation`: every step below, and step 4's spec check whatever its size.
+- `words`: steps 1 to 4 without the spec check, then steps 7 and 8. It has no
+  adversarial round. The builder can be `the-foundry:docs`.
+
+Before a `words` task goes to step 7, read the package's list of files. Search the
+tests for each file's name and its folder's. When a test names one, or a program
+loads one, the task is `contract` by ruling, and step 5 runs. A test that only
+scans every file in the repo doesn't count: the gate runs it. The qa pass reads
+the whole branch whatever the weights were.
+
 ### Step 1: Record the base
 
 Note `git rev-parse --short HEAD`: it's the base the build log names at step 8,

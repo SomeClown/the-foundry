@@ -713,6 +713,7 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Task 1: complete (from ffbd8db; gate exit 0; spec check: 5 gaps, 3 fixed, 1 declined, 1 to Task 3; adversarial: 5 bugs fixed in round 1; fix rounds: 1; AC-2, AC-5; real path AC-5: ran, receipt, ran, exit 0)
 - Task 2: complete (from 13e7c02; gate exit 0; spec check: 11 findings, 5 fixed in the helper, 3 to Task 3's text, 3 accepted or parked; adversarial: 3 bugs fixed in round 1; fix rounds: 1; AC-2, AC-4; real path AC-2: the sequence, each exit 0 (by the builder); real path AC-4: no faults, and 14 faults on the older plan)
 - Task 3: complete (from 4b00b31; gate exit 0; adversarial: 18 tests, no bug; fix rounds: 1; AC-3, AC-5, AC-11; real path AC-3: at Stop B, in a model session)
+- Task 4: complete (from 06b1286; gate exit 0; adversarial: no bug; fix rounds: 0; AC-9, AC-10; real path AC-10: new text 1.00, old text 0.25, four runs each)
 
 ### Decisions made during the build
 - The team here is general-purpose agents told to take `agents/architect.md`, `agents/implement.md` and `agents/test-engineer.md` as their role, on those files' models: this cloud session has no `the-foundry:` agent types.
@@ -752,9 +753,15 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Break check (Task 3): the pin on the qa sentence of R14, the sentence taken out of the skill; failed; tree restored: yes.
 - Task 3's session gate, first reading: `gate exit=0 (receipt, ...)`, the tester's closing run on the same tree, nothing run (its run took 162.4s). After fix round 1 changed the tree the gate ran: `gate exit=0 (ran, 164.9s)`.
 - No spec check on Task 3: weight `contract`, text only; the final pass reads it.
+- Claim (Task 4): the builder changed `tests/test_run_plan_work_folder.py`, outside its brief, because it pinned the README row the brief rewrites. Checked: read the diff; the two strings follow the new row; held. [plan]
+- Task 4's test round found no bug. Its session gate read the tester's receipt and ran nothing.
+- Break check (Task 4): the pins on the `words` line of the Weight paragraph, the line reworded to "all steps"; failed; tree restored: yes.
+- Real path AC-10, run early on a copy of the staged tree: `run-plan-weighs-the-task`, four runs a side, three judge votes an item. New text 1.00 in all four runs. Old text (ffbd8db, with the case copied in) 0.25 in all four: items a, b and d fail, c passes.
 - No real-path checks before Stop A beyond those the Testing Strategy gives Tasks 1 to 3.
 
 ### Parked
+- Task 4 (tester, ran): `lint` faults a `Weight` or `Needs` value written in backticks, and the architect's text shows the values in backticks. A follow-up: lint strips them.
+- Task 4 (tester, read): the report-to-user list and `agents/qa.md` know ids as met, not met or dropped, not `later`; the architect's real-path sentence follows the `later` sentence though a `later` id has none; the skill's description still says a test round per task.
 - Task 3: `evals/timing.py` counts a `gate --read` that finds no receipt as a whole-suite run, and a ran gate plus a receipt read in one Bash call as no suite run (builder and tester, by test). Limits of the measure; in its docstring.
 - Task 3: a fix batch's `gate` without `--task run` records under the last task (builder, read).
 - Task 2 (spec F9, F11): `lint` reports only the first machine path in a plan and misses `-I/home/...` and `file:///Users/...`; a second `brief N` after `package N` leaves `build` open in the table. Not fixed.

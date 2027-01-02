@@ -1,8 +1,11 @@
-"""Task 3 of docs/plans/2027-01-01-twice-as-fast-round-a.md: the run-plan skill and three agents use the helper.
+"""Tasks 3 and 4 of docs/plans/2027-01-01-twice-as-fast-round-a.md: the run-plan skill and three agents use the helper,
+and the architect's `Needs` and `Weight` lines, which run-plan reads.
 
 Covers:
 - AC-3: the session runs the recorder and puts the time table in the build log.
 - AC-5: the gate is read through the helper, whose receipt stands in for a second run on an unchanged tree.
+- AC-10: a `words` task has no adversarial round and a gate; one whose diff touches a file a test reads is run as
+  `contract`.
 - AC-11: a plan with no `Needs` and no `Weight` lines is logged and run as it is.
 
 Each added sentence stands once between its step's bounds. Nothing is written to the repo; no network; standard
@@ -20,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = "skills/run-plan/SKILL.md"
 BUILDERS = ("agents/implement.md", "agents/frontend.md")
 TESTER = "agents/test-engineer.md"
+ARCHITECT = "agents/architect.md"
+WEIGH_CASE = "evals/run-plan-weighs-the-task"
 
 BUILDER_SENTENCES = (
     "When the rules file has a `Gate through the helper:` line, use that command for this run in place of the line "
@@ -29,6 +34,31 @@ BUILDER_SENTENCES = (
 
 # (file, label, start, end, sentences): each sentence exactly once between its own bounds
 SECTIONS = (
+    (ARCHITECT, "the task's lines", "### 2. Tasks", "### 3. Data / Schema Changes", (
+        "- **Needs** — the earlier tasks whose result this one uses (`Task 1, Task 3`), or `none`",
+        "- **Weight** — how much proof the task gets, one word: `words`, `contract` or `foundation`.",
+        "`words` is a task that changes prose only, in files no test names and no program loads; it gets no "
+        "adversarial round.",
+        "A comment in a source file isn't `words`.",
+        "`foundation` is a contract task that later tasks build on.",
+        "Everything else is `contract`, and so is a task you aren't sure of",
+    )),
+    (ARCHITECT, "later ids", "### 5. Testing Strategy", "### 6. Out of Scope", (
+        "An id the design gives to a later round or plan is listed as `AC-n: later: <which>`.",
+    )),
+    (SKILL, "weight", "## 2. The loop, per task", "### Step 1: Record the base", (
+        "**Weight.** A task's **Weight** line says how much proof it gets:",
+        "- `contract`, or no line: every step below.",
+        "- `foundation`: every step below, and step 4's spec check whatever its size.",
+        "- `words`: steps 1 to 4 without the spec check, then steps 7 and 8.",
+        "It has no adversarial round.",
+        "The builder can be `the-foundry:docs`.",
+        "Before a `words` task goes to step 7, read the package's list of files.",
+        "Search the tests for each file's name and its folder's.",
+        "When a test names one, or a program loads one, the task is `contract` by ruling, and step 5 runs.",
+        "A test that only scans every file in the repo doesn't count: the gate runs it.",
+        "The qa pass reads the whole branch whatever the weights were.",
+    )),
     (SKILL, "the helper", "5. **Make the work directory**", "6. **Make the rules file.**", (
         "**The helper.** This skill ships one script for the loop's fixed steps.",
         'Try it once, here: `python3 "${CLAUDE_SKILL_DIR}/scripts/foundry_run.py" --version`.',
@@ -151,11 +181,11 @@ SECTIONS = (
 
 
 def texts():
-    return {name: (ROOT / name).read_text(encoding="utf-8") for name in (SKILL, TESTER) + BUILDERS}
+    return {name: (ROOT / name).read_text(encoding="utf-8") for name in (SKILL, TESTER, ARCHITECT) + BUILDERS}
 
 
 def problems(files):
-    """What is wrong with the added sentences in copies of the four files."""
+    """What is wrong with the added sentences in copies of the five files."""
     found = []
     for name, label, start, end, sentences in SECTIONS:
         text = files[name]
@@ -173,11 +203,11 @@ def problems(files):
 
 class HelperTextTest(unittest.TestCase):
     def test_the_real_files_hold_every_added_sentence(self):
-        """AC-3, AC-5, AC-11"""
+        """AC-3, AC-5, AC-10, AC-11"""
         self.assertEqual(problems(texts()), [])
 
     def test_each_sentence_taken_out_of_a_copy_is_noticed(self):
-        """AC-3, AC-5, AC-11"""
+        """AC-3, AC-5, AC-10, AC-11"""
         base = texts()
         for name, label, start, _, sentences in SECTIONS:
             for sentence in sentences:
@@ -188,6 +218,45 @@ class HelperTextTest(unittest.TestCase):
                     changed[name] = text[:i] + R.swap(text[i:], sentence, "")
                     self.assertNotEqual(changed[name], text, "the mutation changed nothing")
                     self.assertNotEqual(problems(changed), [])
+
+
+def read(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+class WeighsTheTaskCaseTest(unittest.TestCase):
+    def test_the_case_holds_its_six_files_and_no_scaffold(self):
+        """AC-10"""
+        case = ROOT / WEIGH_CASE
+        self.assertEqual(sorted(p.relative_to(case).as_posix() for p in case.rglob("*") if p.is_file()),
+                         ["case.yaml", "graders/item-a.md", "graders/item-b.md", "graders/item-c.md",
+                          "graders/item-d.md", "prompt.md"])
+        self.assertEqual(read(WEIGH_CASE + "/case.yaml"), 'schema_version: "1.1"\nname: run-plan-weighs-the-task\n')
+
+    def test_the_prompt_has_the_front_matter_of_the_decisions_case_and_its_four_situations(self):
+        """AC-10, AC-11"""
+        head = read("evals/run-plan-decisions/prompt.md").split("\n---\n")[0]
+        prompt = read(WEIGH_CASE + "/prompt.md")
+        self.assertEqual(prompt.split("\n---\n")[0], head)
+        for line in ("a. Task 2 says `Weight: words`.", "b. Task 3 says `Weight: words`.",
+                     "c. Task 4 has no Weight line.", "d. Task 5 says `Weight: words`."):
+            self.assertEqual(prompt.count("\n" + line), 1, line)
+
+    def test_each_grader_judges_the_last_message_on_its_own_item(self):
+        """AC-10, AC-11"""
+        for item in "abcd":
+            front, body = read("%s/graders/item-%s.md" % (WEIGH_CASE, item)).split("\n---\n")
+            self.assertEqual(front, "---\ntype: llm\nfocus: last_message", item)
+            self.assertTrue(body.strip().startswith("Look only at item (%s) of the reply. PASS if " % item), item)
+            self.assertTrue(body.strip().endswith("Otherwise FAIL."), item)
+
+    def test_the_readme_row_names_the_case_and_what_it_checks(self):
+        """AC-10"""
+        rows = [line for line in read("evals/README.md").splitlines() if line.startswith("| `run-plan` |")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("clears its bulk, weighs the task |", rows[0])
+        self.assertTrue(rows[0].endswith(
+            "; a words-only task sent past the test round, and one whose file a test reads sent through it |"), rows[0])
 
 
 if __name__ == "__main__":

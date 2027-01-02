@@ -4,6 +4,8 @@
   real helper. The oracle for "is this a usage error" is the helper's own argument parser (exit 2, "usage:").
 - AC-5: each agent's added sentence sits in its numbered step, after the command it replaces.
 - The loader-token allowance takes out one exact string and nothing near it.
+- AC-10 (Task 4): the weight words and the forms agents/architect.md shows are the ones the skill and the helper's
+  `lint` take; the step numbers in the Weight paragraph name the steps it means.
 
 No sentence, line or helper-mention count is pinned. Everything runs in scratch folders: git, bash and the
 standard library, no network, no model session.
@@ -24,6 +26,7 @@ import test_skill_loader_tokens as loader  # noqa: E402
 
 SKILL = ROOT / "skills" / "run-plan" / "SKILL.md"
 SCRIPT = ROOT / "skills" / "run-plan" / "scripts" / "foundry_run.py"
+ARCHITECT = ROOT / "agents" / "architect.md"
 
 # The order a run makes the calls in. A subcommand a later task adds goes last.
 ORDER = ("lint", "base", "brief", "stamp", "fingerprint", "package", "before", "after", "ruling", "log --note",
@@ -284,6 +287,103 @@ class LoaderAllowanceNearMissTest(unittest.TestCase):
 
     def test_taking_the_string_out_does_not_join_its_neighbours_into_a_hidden_token(self):
         self.assertEqual(loader.hits("$ARGU%sMENTS" % loader.HELPER_PATH), ["text:1:$ARGUMENTS"])
+
+
+class WeightWordsAgreeTest(unittest.TestCase):
+    """AC-10: the architect writes the weights, the helper lints them and run-plan acts on them."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="foundry-weights-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp),
+                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+        subprocess.run(["git", "init", "-q"], cwd=str(self.tmp), env=self.env, check=True, capture_output=True)
+
+    def lint(self, plan):
+        (self.tmp / "plan.md").write_text(plan, encoding="utf-8")
+        done = subprocess.run([sys.executable, str(SCRIPT), "lint", "plan.md", "--work", str(self.tmp / "work")],
+                              cwd=str(self.tmp), env=self.env, capture_output=True, text=True, timeout=120)
+        self.assertIn(done.returncode, (0, 1), done.stderr)
+        return done.stdout.splitlines()
+
+    def plan(self, needs="none", weight="contract", head="", strategy="", covers=""):
+        task = "### Task %d: t\n\n- **Files:** `a`\n- **Verify:** v\n- **Needs:** %s\n- **Weight:** %s\n%s\n"
+        return ("# P\n\n" + head + task % (1, "none", "contract", covers) + task % (2, "none", "contract", covers)
+                + task % (3, "none", "contract", covers) + task % (4, needs, weight, covers)
+                + "### 5. Testing Strategy\n\n" + strategy + "\n### 7. Checked Values\n")
+
+    def bullet(self, name):
+        """The architect's description of one task line, flattened."""
+        text = ARCHITECT.read_text(encoding="utf-8")
+        found = re.search(r"(?ms)^- \*\*%s\*\* — (.*?)(?=^- \*\*|^###)" % name, text)
+        self.assertIsNotNone(found, name)
+        return flat(found.group(1))
+
+    def test_the_architects_weights_are_the_skills_and_the_only_ones_lint_takes(self):
+        """AC-10: words read from agents/architect.md and the skill's Weight list; lint is the helper's own."""
+        sentence = re.search(r"one word: (.*?)\.", self.bullet("Weight")).group(1)
+        words = re.findall(r"`([a-z]+)`", sentence)
+        listed = re.findall(r"(?m)^- `([a-z]+)`[:,]", weight_block())
+        self.assertEqual(sorted(words), sorted(listed))
+        self.assertEqual(len(words), 3, words)
+        for word in words:
+            with self.subTest(taken=word):
+                self.assertEqual(self.lint(self.plan(weight=word)), ["no design named: ids not checked",
+                                                                    "lint: no faults"])
+        for word in [w.capitalize() for w in words] + ["docs"]:
+            with self.subTest(refused=word):
+                self.assertIn("Task 4: Weight is %s, not words, contract or foundation" % word,
+                              self.lint(self.plan(weight=word)))
+
+    def test_the_architects_needs_examples_pass_lint(self):
+        """AC-10: both values the Needs line shows, as written."""
+        examples = re.findall(r"`([^`]+)`", self.bullet("Needs"))
+        self.assertIn("none", examples)
+        self.assertGreater(len(examples), 1, examples)
+        for value in examples:
+            with self.subTest(value=value):
+                self.assertEqual(self.lint(self.plan(needs=value))[-1], "lint: no faults")
+
+    def test_the_architects_later_form_accounts_for_an_id_no_task_covers(self):
+        """AC-10: the form is read from agents/architect.md; lint would otherwise say the id is on no Covers line."""
+        found = re.search(r"later round or plan is listed as `([^`]+)`", flat(ARCHITECT.read_text(encoding="utf-8")))
+        self.assertIsNotNone(found)
+        (self.tmp / "design.md").write_text("## 1. D\n\n### Done when\n\n- AC-1: now\n- AC-2: then\n",
+                                            encoding="utf-8")
+        plan = dict(head="- **Source of truth:** `design.md` §1\n\n", covers="- **Covers:** AC-1\n")
+        self.assertIn("AC-2: on no Covers line", self.lint(self.plan(**plan)))
+        line = found.group(1).replace("AC-n", "AC-2").replace("<which>", "round B")
+        self.assertEqual(self.lint(self.plan(strategy=line + "\n", **plan)), ["lint: no faults"])
+
+
+def weight_block():
+    text = SKILL.read_text(encoding="utf-8")
+    start = text.index("\n**Weight.**")
+    return text[start:text.index("\n### Step 1:", start)]
+
+
+class WeightStepNumbersTest(unittest.TestCase):
+    """AC-10: the Weight paragraph speaks of steps by number; the numbers are checked against the headings."""
+
+    def test_the_numbers_name_the_steps_the_paragraph_means(self):
+        """AC-10: a `words` task leaves out the adversarial round and its fix rounds, and keeps gate and commit."""
+        titles = {int(n): t for n, t in
+                  re.findall(r"(?m)^### Step ([0-9]+): (.+)$", SKILL.read_text(encoding="utf-8"))}
+        block = flat(weight_block())
+        found = re.search(r"`words`: steps ([0-9]) to ([0-9]) without the spec check, then steps ([0-9]) and "
+                          r"([0-9])\.", block)
+        self.assertIsNotNone(found, block)
+        first, last, gate, commit = map(int, found.groups())
+        run = set(range(first, last + 1)) | {gate, commit}
+        self.assertEqual([titles[n].split(" (")[0] for n in sorted(set(titles) - run)],
+                         ["Adversarial round", "Fix rounds"])
+        self.assertEqual((first, titles[gate], titles[commit]), (1, "Run the gate", "Commit and log"))
+        for pattern, word in ((r"step ([0-9])'s spec check", "spec-check"), (r"goes to step ([0-9])", "gate"),
+                              (r"and step ([0-9]) runs", "Adversarial")):
+            with self.subTest(pattern=pattern):
+                number = re.search(pattern, block)
+                self.assertIsNotNone(number, block)
+                self.assertIn(word, titles[int(number.group(1))])
 
 
 if __name__ == "__main__":
