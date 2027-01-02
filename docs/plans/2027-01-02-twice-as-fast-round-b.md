@@ -628,6 +628,7 @@ Work dir: <written by the session>
 - Stop B, what it means: over 0.9 of X, so under 10%. The rounds end by the owner's rule and round C is not started. Why, from the traces: writing the tests is 25 seconds of a test round of about 90; the proving still waits for the code, and the second dispatch costs about what the overlap saves. Whether the text stays is the owner's call.
 - Stop B, a correction to the floors line: 14 of the 18 cases passed all four runs, not 15; the four under 4 of 4 are the ones that line names. With the pair case, 15 of 19.
 - Parked (Task 5): `docs/walkthrough.md` step 2 still shows the spec check before the test round; with a copy it goes out beside the gate. The two added sentences in the changelog entry sit between a sentence and the list it introduces.
+- Stop B, the proofs against the old text (the same count on the old text's 12 tasks, found in the final qa pass): the session checked the builder's report in 12 of 12 old tasks and 11 of 12 new (one new task packaged without opening the report or rerunning a claim, read by hand); the session itself reran a claim in 11 of 12 old and 7 of 12 new; five repeat runs 12 of 12 old, 11 of 12 new. That is a proof run gone under the stop table, so "no floor missed" above is withdrawn: one wording fix by an `implement` dispatch and the case again, and if it is still missed the text comes out.
 
 ### Parked
 
