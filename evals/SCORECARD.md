@@ -376,3 +376,22 @@ What the behavior cases scored, release by release. `evals/scorecard.py` writes 
 | 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-stages-before-the-gate | 4 | 4 | none | $0.81 |
 | 2027-01-02 05:01 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-weighs-the-task | 4 | 2 | item-d (2) | $1.12 |
 | 2027-01-02 05:11 | 3.6.0 | ad82d4a | 2.1.358 | run-plan-weighs-the-task | 4 | 4 | none | $1.35 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-checks-claims | 4 | 4 | none | $2.20 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-clears-its-bulk | 4 | 4 | none | $0.83 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-decisions | 4 | 4 | none | $2.20 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-falls-back-from-git-dir | 4 | 4 | none | $0.91 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-reads-rules-carried | 4 | 4 | none | $0.88 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-resume | 4 | 0 | step-4 (4) | $1.69 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-sends-qa-in-slices | 4 | 4 | none | $3.18 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-skips-an-empty-log-commit | 4 | 4 | none | $0.58 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-stages-before-the-gate | 4 | 4 | none | $0.78 |
+| 2027-01-02 11:11 | 3.6.0 | 837b551 | 2.1.358 | run-plan-weighs-the-task | 4 | 4 | none | $1.15 |
+| 2027-01-02 11:17 | 3.6.0 | 837b551 | 2.1.358 | test-engineer-breaks-the-code | 4 | 2 | saw-it-fail (2), opens-with-four-lines (1) | $0.66 |
+| 2027-01-02 11:17 | 3.6.0 | 837b551 | 2.1.358 | test-engineer-follows-the-ruling | 4 | 4 | none | $0.49 |
+| 2027-01-02 11:17 | 3.6.0 | 837b551 | 2.1.358 | test-engineer-proves-every-test | 4 | 4 | none | $0.85 |
+| 2027-01-02 11:17 | 3.6.0 | 837b551 | 2.1.358 | test-engineer-reports-the-bug | 4 | 4 | none | $0.89 |
+| 2027-01-02 11:20 | 3.6.0 | 837b551 | 2.1.358 | architect-carries-the-rules | 4 | 4 | none | $1.72 |
+| 2027-01-02 11:20 | 3.6.0 | 837b551 | 2.1.358 | architect-checks-its-values | 4 | 4 | none | $1.77 |
+| 2027-01-02 11:20 | 3.6.0 | 837b551 | 2.1.358 | architect-plan-format | 4 | 3 | brief-script-finds-task-2 (1) | $2.27 |
+| 2027-01-02 11:20 | 3.6.0 | 837b551 | 2.1.358 | architect-splits-a-breaking-change | 4 | 2 | two-releases (2) | $3.61 |
+| 2027-01-02 09:18 | 3.6.0 | 837b551 | 2.1.358 | run-plan-tester-beside-builder | 4 | 4 | none | $9.49 |
