@@ -52,6 +52,15 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    that `git status --short` shows nothing new. Copy over anything already
    written, make the header's `Work dir:` line name the new folder, log the
    move under Decisions, and give any agent you resume the new paths.
+   **The helper.** This skill ships one script for the loop's fixed steps. Try it
+   once, here: `python3 "${CLAUDE_SKILL_DIR}/scripts/foundry_run.py" --version`.
+   When that prints a version, `<helper>` below stands for `python3` and that path
+   in quotes, as you see it here, and every call carries `--work '<work dir>'`,
+   last unless a `--` follows.
+   Where a step gives a `<helper>` line, run it in place of the shell block
+   beside it. When it prints no version (no Python, or an install without the
+   script), or a later call can't run, use the shell blocks: the run goes on
+   without receipts, the lint and the time table, and the build log says so.
 6. **Make the rules file.** Copy the plan's global rules verbatim (hard rules,
    tripwires, "no new dependencies", voice rules, files nobody may read) into
    `<work dir>/rules.md`, then the gate from step 4 with any failures it's
@@ -67,6 +76,13 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    the build log's Decisions goes into this file in the same words, at the same
    time. Every dispatch points at it too, with this line: "Where the brief and a
    ruling disagree, the ruling wins."
+   With the helper, the rules file also holds these lines, each opening a line of
+   its own, with every path written out:
+   `Gate: <the whole gate on one line, several commands joined with &&>`, which is
+   where the helper reads it;
+   `Gate through the helper: <helper> gate --work '<work dir>'`; and
+   `Break runs: <helper> break-run --work '<work dir>'`. On a compiled project the
+   last one goes on: `with {build} in the command where the build folder goes`.
 7. **Check task sizes once.** Every task should be one implement or frontend
    dispatch that leaves the gate green. Split a task that isn't; merge a run
    of tiny same-shape tasks (section 3). Record either as a ruling.
@@ -86,6 +102,11 @@ The brief command in step 2 of the loop copies Task N out of the plan into
    ruling names the task and gives the rule or the function in full.
    A plan with no such section came from an older architect: say so in the
    build log and go on.
+   Then lint the plan: `<helper> lint '<plan>'`, with `--git <path>` when this
+   session needs another git than the one on the `PATH`. What it prints goes in
+   the build log. Each fault is fixed by ruling, or goes back to the architect,
+   before a brief is cut. A plan with no **Needs** and no **Weight** lines came
+   from an older architect: log the output and run it as it is.
 8. **Start or resume the build log** (section 6).
 
 ## 2. The loop, per task
@@ -104,7 +125,13 @@ the last task wasn't committed, or the user is editing too; ask which before
 going on. Changes the build log does explain are a task in progress: see
 "Resuming" in section 6.
 
+With the helper: `<helper> base N --plan '<plan>'` makes both checks and records
+the base. Give it `--git <path>` when this session needs another git than the one
+on the `PATH`.
+
 ### Step 2: Write the brief
+
+With the helper: `<helper> brief N`. It cuts the same bytes as the command below.
 
 Three shell variables go in: `PLAN` (the plan file), `N` (the task number),
 and `OUT` (the work dir). Bash state doesn't carry from one call to the next,
@@ -172,6 +199,15 @@ dispatch, where they'll drift.
 
 Keep the agent's id from the result; fix rounds resume it.
 
+**The recorder.** The helper times its own calls, and `brief`, `package`, `before`
+and `after` mark the build and the test round; `package` closes `fix` too, so a
+fix round needs `stamp --open fix` only. For any other dispatch send
+`<helper> stamp --open <step> --task N` in the same message as the dispatch, and
+`--close` with your first command once the report is in. The steps are
+`spec-check`, `fix`, `qa`, `docs`, and `owner` for time spent on the user's answer.
+A line that belongs to no task takes `--task run` for a stamp (`qa`, `docs`) and
+`ruling run` for a ruling (the lint's).
+
 Handle the status:
 - **DONE**: go on.
 - **DONE_WITH_CONCERNS**: read the concerns. Correctness or scope concerns get
@@ -214,6 +250,9 @@ untracked file elsewhere:
 { git diff HEAD --binary --no-ext-diff; git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do printf '%s\n' "$f"; git hash-object -- "$f"; done; } | git hash-object --stdin
 ```
 
+With the helper: `<helper> fingerprint`. Its value isn't the one the command above
+prints, so take both readings of a pair the same way.
+
 Then resume the builder. It takes its change out by editing (not git), runs
 each new test and quotes the failure, puts the change back, and runs them
 again. Run the fingerprint again: it must match. If it doesn't, resume the
@@ -250,6 +289,14 @@ output, or anything the plan's rules say never to commit get staged by name
 instead (`git add <paths>`), and the build log notes that the project needs a
 `.gitignore` line. Rebuild the package after each fix round.
 
+With the helper: `<helper> package N`, or
+`<helper> package N --work '<work dir>' -- <paths>` to stage by name. It lists
+the files in the package. It refuses when `HEAD` has moved: note that in the build
+log and run it again with `--moved`.
+
+With the helper, give qa the rules file too: its `Gate through the helper:` line
+reads the builder's result for this tree, so a reviewer needn't run the gate again.
+
 Before packaging, check that `git rev-parse --short HEAD` is the sha noted at
 step 1. If it isn't, a builder committed against its contract, and
 `git diff --cached` would leave that work out of the package. Note it in the
@@ -283,6 +330,8 @@ step 1 written in as a literal (`abc1234` here) and keep the output as the
 { git diff --name-only --no-renames -z abc1234; git ls-files -z --others --exclude-standard; } | while IFS= read -r -d '' f; do printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo gone)"; done
 ```
 
+With the helper: `<helper> before N` keeps that list.
+
 Dispatch `the-foundry:test-engineer` with the brief, the builder's report, the
 diff package, the rules file, and the plan's Testing Strategy section by
 heading (the brief holds only the task's own section). Give it the rulings
@@ -315,6 +364,7 @@ Anything that differs and isn't a test file, test configuration or the report
 goes back to test-engineer once to put back before the gate; if it can't
 restore it, you do, by editing, from the diff package. Files git ignores aren't
 seen. A second test round takes its own "before" list.
+With the helper: `<helper> after N` makes the second list and prints only what differs.
 
 A failing test is either a bug in the code or a test that misread the brief.
 You decide which, against the brief, and record each call as a ruling in the
@@ -389,6 +439,11 @@ re-run the gate, and note it in the log line. Long gates can run
 in the background; don't start the next task's builder until this one's gate
 is green.
 
+With the helper: `<helper> gate --task N`. Its last line is the gate's own code,
+`gate exit=<n>`. When the tester's closing run was this command on this same tree,
+it prints that run's receipt and runs nothing, and that code is the gate's. After
+any edit it runs. No `gate exit=` line means nothing was read.
+
 **Run the task's real paths once the gate is green.** The architect's Testing
 Strategy gives an id's line one of these endings: `; real path at Task N (runs
 unattended): <command or steps>`, `; real path at Task N (needs the owner: <the
@@ -421,6 +476,14 @@ with its ids (`; AC-1, AC-3`). When step 7 ran a real path, the line gains
 The log line names the base, not the new commit (a commit can't
 contain its own SHA); the subject is how to find the commit later. Local
 commits only: pushing waits for the user.
+
+With the helper: `<helper> log N --complete '<what goes after the gate's code>'`
+writes the line with the base and the code it read, refuses when no gate was read
+on this tree, and says whether the plan file changed. It writes the code it read,
+green or red: read the gate's line yourself first. The cleanup below leaves the
+helper's own files (`break-build`, `stamps.tsv`, `state.json`, `counts.md`,
+`receipts`) where they are; after the run's last commit, when a break run made
+one, `<helper> break-run --clear` removes the build folder.
 
 **Check that a build-log edit changed something.** This holds for every
 commit that carries the build log: a task's, a fix batch's, the docs commit.
@@ -547,6 +610,10 @@ decide goes into the final report as a question, not into a fix batch.
 A finding on an id (`AC-2 NOT MET`, `AC-2 UNTESTED`) keeps the id in its
 batch's brief and its log line.
 
+With the helper, a fix batch after the last task uses the shell blocks for its
+package and its log line, and the helper for `gate`, `ruling run`,
+`log run --note` and stamps.
+
 ### Retro
 
 Add a `### Retro` section to the build log: one line for each time the team
@@ -587,6 +654,9 @@ each time:
 - implement [missed]: left a second caller of the old signature; should have searched for callers (qa pass, finding 2)
 - implement [didnt-hold]: the fix for the expiry bug broke on a daylight-saving date; should have tested a date across the change (Task 5, fix batch 1)
 ```
+
+One more kind is for this skill alone: a step the helper's `times` lists as slow
+becomes `- <agent or skill> [slow]: <step> took <s> seconds; the median of the run's other tasks is <m> (Task N)`.
 
 Write what happened, not theories, and no code, file contents, or secrets.
 Nothing needed correcting: write `- none` in the build log, so the log shows
@@ -648,6 +718,11 @@ Never edit an agent or skill file yourself, here or in the plugin's install
 folder: a fix goes through the user and the repo's own review.
 
 ### Docs
+
+With the helper, first run `<helper> times --write`. It puts the table under
+`### Where the time went` in the build log: where each task's time was spent, and
+its fix rounds, plan rulings and misread tests. Quote its median and those counts
+in the report to the user.
 
 Dispatch `the-foundry:docs` with the design section, the plan, the build
 log, and the rulings file path. It updates the project's CLAUDE.md, README, and runbooks, and adds an
@@ -757,6 +832,19 @@ Work dir: <path>
 - ...
 ```
 
+**With the helper, it writes these lines.** `<helper> ruling N '<what>. Why:
+<reason>. If wrong: <cost>.'` puts a ruling in the build log and in `rulings.md`
+in the same words. Add `--rule` when it binds every later task, `--replaces K`
+when it overturns ruling K, `--plan-fix` when it corrects the plan, and
+`--misread` when a test misread the brief. `<helper> log N --note '<line>'` writes
+any other Decisions line, and `<helper> log N --progress '<state>'` the progress
+line. Text with a single quote in it goes in on standard input: give `-` and a
+quoted heredoc. From `brief N` to the complete line, the helper keeps the build
+log's copy, progress lines too, in `<work dir>/held.md`, so the tree the tester's
+closing run was read on is still the tree at step 7. Write nothing into the plan
+file by hand in that stretch. A task that ends `BLOCKED` takes `<helper> log N
+--flush`.
+
 **A ruling that changes what a user sees** (output text, accepted input such
 as a grammar or a flag, a default, an error message, an exit code) is tried
 before it's logged: run the case by hand, or read the reference the design
@@ -803,6 +891,8 @@ Then:
   that the earlier report is lost and the working-tree diff is the record of
   what was tried. The builder's agent id is gone too, so the next round is a
   fresh dispatch.
+- **The work directory holds a `held.md`:** its lines aren't in the build log yet.
+  `<helper> log N --flush` writes them, before anything else.
 
 ---
 

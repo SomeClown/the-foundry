@@ -230,6 +230,122 @@ class ShellReaderTest(unittest.TestCase):
         self.assertEqual(self.classes("/opt/x/python3.12 -m unittest discover"), ["whole"])
 
 
+HELPER = "python3 /opt/foundry/skills/run-plan/scripts/foundry_run.py"
+RECEIPT = "Ran 3 tests\nOK\ngate exit=0 (receipt, 2026-01-02T03:04:05Z)"
+
+
+class HelperCommandTest(TimingCase):
+    """The run-plan helper's `gate` and `break-run --run`, as a trace holds them."""
+
+    def run_of(self, command, output):
+        t = Trace()
+        t.bash(10, 40, command, content=output)
+        return self.measure(t)["run"]
+
+    def test_a_gate_that_ran_is_a_whole_suite_run(self):
+        """AC-5"""
+        for command in (HELPER + " gate --task 1 --work /w", "cd r && " + HELPER + " gate --work /w | tail -3",
+                        "python3 -B /x/foundry_run.py gate --work /w"):
+            with self.subTest(command=command):
+                run = self.run_of(command, "OK\ngate exit=0 (ran, 30.0s)")
+                self.assertEqual((run["whole_runs"], run["chosen_runs"], run["seconds"]["whole"]), (1, 0, 30))
+
+    def test_a_receipt_that_was_read_is_neither_kind(self):
+        """AC-5"""
+        run = self.run_of(HELPER + " gate --task 1 --work /w", RECEIPT)
+        self.assertEqual((run["whole_runs"], run["chosen_runs"]), (0, 0))
+        self.assertEqual((run["seconds"]["whole"], run["seconds"]["chosen"], run["seconds"]["other"]), (0, 0, 30))
+
+    def test_a_break_run_with_run_is_a_chosen_test_run(self):
+        command = HELPER + " break-run --work /w --run 'python3 -m unittest tests.test_units -q'"
+        run = self.run_of(command, "break-run exit=1")
+        self.assertEqual((run["whole_runs"], run["chosen_runs"], run["seconds"]["chosen"]), (0, 1, 30))
+
+    def test_the_helpers_other_calls_run_no_tests(self):
+        for command in (HELPER + " break-run --work /w --start a.py", HELPER + " break-run --work /w --end",
+                        HELPER + " package 1 --work /w", "python3 /x/other.py gate", "cat /x/foundry_run.py gate"):
+            with self.subTest(command=command):
+                run = self.run_of(command, "")
+                self.assertEqual((run["whole_runs"], run["chosen_runs"]), (0, 0))
+
+
+class HelperCommandAdversarialTest(TimingCase):
+    """Task 3's sentence for timing.py: Python, a first argument ending /foundry_run.py, then `gate` is a whole-suite
+    run unless the output has a `gate exit=<n> (receipt, ...)` line; `break-run` with `--run` is a chosen-test run."""
+
+    RAN = "gate exit=0 (ran, 30.0s)"
+
+    def counts(self, command, output, **more):
+        t = Trace()
+        t.bash(10, 40, command, content=output, **more)
+        run = self.measure(t)["run"]
+        return run["whole_runs"], run["chosen_runs"]
+
+    def test_a_helper_path_with_spaces_or_quote_marks_is_still_seen(self):
+        """AC-5"""
+        for command in ('python3 "/Users/a b/plug in/scripts/foundry_run.py" gate --work \'/w d\'',
+                        "python3 '/Users/a b/scripts/foundry_run.py' gate --work /w",
+                        'python3 "/Users/o\'brien/scripts/foundry_run.py" gate --work /w',
+                        "python3 /Users/a\\ b/scripts/foundry_run.py gate --work /w",
+                        "cd r && timeout 600 /usr/bin/python3.9 /p/scripts/foundry_run.py gate --work /w 2>&1"):
+            with self.subTest(command=command):
+                self.assertEqual(self.counts(command, self.RAN), (1, 0))
+
+    def test_another_script_or_program_with_the_same_words_is_not_seen(self):
+        for command in ("python3 /x/my_foundry_run.py gate", "python3 /x/foundry_run.py.bak gate",
+                        "echo python3 /x/foundry_run.py gate", "python3 /x/tool.py /x/foundry_run.py gate",
+                        "git log -- /x/foundry_run.py gate"):
+            with self.subTest(command=command):
+                self.assertEqual(self.counts(command, self.RAN), (0, 0))
+
+    def test_gate_with_read_or_fresh(self):
+        """AC-5: a receipt line makes it neither; any other output, by the brief's rule, a whole-suite run."""
+        for flag, output, whole in (
+            ("--fresh", self.RAN, 1),
+            ("--read", "gate exit=0 (receipt, 2026-01-02T03:04:05Z)", 0),
+            ("--read", "no receipt for this tree", 1),  # the docstring's stated limit
+        ):
+            with self.subTest(flag=flag, output=output):
+                self.assertEqual(self.counts(HELPER + " gate %s --work /w" % flag, output), (whole, 0))
+
+    def test_a_receipt_line_among_stderr_or_in_a_red_result_is_read(self):
+        """AC-5: a trace's result holds both streams, and a red receipt comes back as an error."""
+        line = "gate exit=%d (receipt, 2026-01-02T03:04:05Z)"
+        for output, error in (
+            ("warning: something on stderr\n" + line % 0, False),
+            (line % 0 + "\nwarning: something on stderr", False),
+            (line % 0 + "\r\n", False),
+            ([{"type": "text", "text": "FAILED"}, {"type": "text", "text": line % 1}], True),
+            ("Exit code 1\nFAILED (failures=1)\n" + line % 1, True),
+        ):
+            with self.subTest(output=output):
+                self.assertEqual(self.counts(HELPER + " gate --work /w", output, error=error), (0, 0))
+
+    def test_a_receipt_quoted_inside_another_line_does_not_hide_a_run(self):
+        """AC-5: the rule is a line of its own."""
+        for output in ('AssertionError: "gate exit=0 (receipt, x)" != ""\n' + self.RAN,
+                       "gate exit=0 (receipt, x) was expected\n" + self.RAN):
+            with self.subTest(output=output):
+                self.assertEqual(self.counts(HELPER + " gate --work /w", output), (1, 0))
+
+    def test_two_gate_calls_in_one_command_count_as_two_suite_commands_do(self):
+        """AC-5: held against what two plain whole-suite commands in one call give."""
+        two = HELPER + " gate --fresh --work /w; " + HELPER + " gate --fresh --work /w"
+        self.assertEqual(self.counts(two, self.RAN + "\n" + self.RAN), self.counts(GATE + "; " + GATE, "OK"))
+        self.assertNotEqual(self.counts(two, self.RAN), (0, 0))
+
+    def test_two_gate_calls_where_one_read_a_receipt_are_neither_kind(self):
+        """AC-5: the brief's rule is per call's output, and the docstring says so: the run that did happen is lost."""
+        two = HELPER + " gate --work /w && " + HELPER + " gate --work /w"
+        self.assertEqual(self.counts(two, self.RAN + "\ngate exit=0 (receipt, 2026-01-02T03:04:05Z)"), (0, 0))
+
+    def test_break_run_with_a_whole_suite_command_is_a_chosen_run_only(self):
+        for form in ("--run %s", "--run=%s", "--timeout 60 --run %s"):
+            with self.subTest(form=form):
+                command = HELPER + " break-run --work /w " + form % shlex.quote(GATE)
+                self.assertEqual(self.counts(command, "break exit=1"), (0, 1))
+
+
 class WorkedExampleTest(TimingCase):
     """AC-11: the measures of design section 8, Part 4, for the run and for each task."""
 

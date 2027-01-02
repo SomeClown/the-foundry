@@ -17,6 +17,10 @@ Limits:
 - Only a Bash call's run_in_background marks a background test run. A command ended with & counts as a foreground run.
 - Tasks are told apart by their commits, which holds only for tasks run one after another.
 - A call with no result adds no time of its own.
+- The run-plan helper is seen only when Python is given a path that ends /foundry_run.py as its first argument, written
+  out in the command. Its `gate` counts as a whole-suite run, `--read` with no receipt included, unless the call's
+  output has a `gate exit=<n> (receipt, ...)` line, and then no helper `gate` in that call counts. Its
+  `break-run --run` counts as a chosen-test run, whatever the command it is given.
 - An agent's stretch of work ends at its task_notification when that is later than its last event: a trace holds no
   event for the writing of an agent's final report.
 
@@ -45,6 +49,8 @@ DROPPED = {"-q", "-v", "-b", "-f", "-B", "--quiet", "--verbose", "--buffer", "--
 PYTHON = re.compile(r"python(\d+(\.\d+)*)?")
 EVENTS_WITH_TIME = ("assistant", "user")
 IGNORED = ("task_progress", "tool_progress", "rate_limit_event")
+# The line the helper's `gate` ends with when it read a receipt and ran nothing.
+RECEIPT = re.compile(r"(?m)^gate exit=[0-9]+ \(receipt, [^)\n]*\)[ \t\r]*$")
 # When calls overlap, the time goes to the first of these that covers it. "neither" is the session inside an Agent call.
 PRIORITY = ("whole", "chosen", "other", "neither")
 
@@ -212,8 +218,20 @@ def one_command(value, flag):
     return normalize(found[0])
 
 
-def classify(commands, gates, tests):
-    """(kind, words) for each command that runs tests, in order; kind is "whole" or "chosen"."""
+def helper_kind(plain, output):
+    """The kind of a normalized command that calls run-plan's helper, or None when it runs no tests."""
+    if len(plain) < 3 or plain[0] != "python" or not plain[1].endswith("/foundry_run.py"):
+        return None
+    if plain[2] == "gate":
+        return None if RECEIPT.search(output) else "whole"
+    if plain[2] == "break-run" and any(w == "--run" or w.startswith("--run=") for w in plain[3:]):
+        return "chosen"
+    return None
+
+
+def classify(commands, gates, tests, output=""):
+    """(kind, words) for each command that runs tests, in order; kind is "whole" or "chosen". output is what the call
+    printed, which says whether the helper's gate ran or read a receipt."""
     out = []
     for words in commands:
         plain = normalize(words)
@@ -221,6 +239,8 @@ def classify(commands, gates, tests):
             out.append(("whole", words))
         elif any(plain[:len(t)] == t for t in tests):
             out.append(("chosen", words))
+        elif helper_kind(plain, output):
+            out.append((helper_kind(plain, output), words))
     return out
 
 
@@ -300,7 +320,7 @@ class Call:
         command = self.data.get("command")
         if self.name == "Bash" and isinstance(command, str):
             self.commands = commands_run(command)
-            self.tests = classify(self.commands, gates, tests)
+            self.tests = classify(self.commands, gates, tests, self.output)
 
     @property
     def category(self):

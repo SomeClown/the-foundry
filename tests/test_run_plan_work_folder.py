@@ -37,7 +37,7 @@ EXPIRING = "2026-11-12-expiring"
 RECAP = "2026-11-01-weekly-recap"
 EXPIRING_PLAN = "docs/plans/%s.md" % EXPIRING
 RECORDS = {"task-N-brief.md", "rules.md", "rulings.md", "task-N-report.md", "task-N-diff.txt", "task-N-tests.md",
-           "branch-diff.txt"}
+           "branch-diff.txt", "held.md"}
 
 # (file, label, start, end, sentences): each sentence exactly once between its own bounds
 SECTIONS = (

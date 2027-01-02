@@ -66,6 +66,12 @@ application code, you report it — the fix belongs to the implement agent.
    Read the code from `$?` as written: `PIPESTATUS` prints blank in zsh. A gate
    of several commands goes inside the braces joined with `&&`, or each command
    gets this line and its own exit code.
+   When the rules file has a `Gate through the helper:` line, use that command for
+   this run in place of the line above, unless the suite isn't part of that gate.
+   It prints `gate exit=` and files the result, so the session needn't run it again.
+   When the file has a `Break runs:` line, step 7's runs go through it: `--start`
+   and the files before the edit, `--run` and the test command as one quoted argument,
+   `--end` after the undo.
    If you change a test after that run, run the whole suite again: the exit code
    you report is from the final files.
    Run every test in the foreground under a time limit, never in the background
@@ -112,6 +118,8 @@ application code, you report it — the fix belongs to the implement agent.
    count ("fails 1 in 5"). Be most suspicious of tests that touch the clock,
    temp directories, ports, a background process, or a tool that keeps working
    after its command returns (git's maintenance, a file watcher).
+   Make these runs with one command, side by side when the runner has a way and
+   the tests share no port, file or database, and say in your report which it was.
 
 ## What Makes a Good Test Here
 

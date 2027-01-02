@@ -78,6 +78,9 @@ density.
    Read the code from `$?` as written: `PIPESTATUS` prints blank in zsh. A gate
    of several commands goes inside the braces joined with `&&`, or each command
    gets this line and its own exit code.
+   When the rules file has a `Gate through the helper:` line, use that command for
+   this run in place of the line above. It prints the same `gate exit=` line and
+   files the result, so the next reader of this tree needn't run it again.
    If it fails, fix that, check the fix with the failing tests alone, then run
    the whole gate once more. If that run fails too, report the failure as it
    stands. A failure the rules file marks as expected is not yours to fix.

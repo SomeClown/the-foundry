@@ -712,6 +712,7 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 ### Progress
 - Task 1: complete (from ffbd8db; gate exit 0; spec check: 5 gaps, 3 fixed, 1 declined, 1 to Task 3; adversarial: 5 bugs fixed in round 1; fix rounds: 1; AC-2, AC-5; real path AC-5: ran, receipt, ran, exit 0)
 - Task 2: complete (from 13e7c02; gate exit 0; spec check: 11 findings, 5 fixed in the helper, 3 to Task 3's text, 3 accepted or parked; adversarial: 3 bugs fixed in round 1; fix rounds: 1; AC-2, AC-4; real path AC-2: the sequence, each exit 0 (by the builder); real path AC-4: no faults, and 14 faults on the older plan)
+- Task 3: complete (from 4b00b31; gate exit 0; adversarial: 18 tests, no bug; fix rounds: 1; AC-3, AC-5, AC-11; real path AC-3: at Stop B, in a model session)
 
 ### Decisions made during the build
 - The team here is general-purpose agents told to take `agents/architect.md`, `agents/implement.md` and `agents/test-engineer.md` as their role, on those files' models: this cloud session has no `the-foundry:` agent types.
@@ -745,9 +746,17 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Ruling (Task 2): the tester's three failing tests are real bugs (a held line for a task not yet briefed written over its complete line; a live item that mentions "(dropped ...)" read as dropped; `times` reading fix rounds out of free text). Fixed in round 1; the three pass unedited.
 - Break check (Task 2): the bad-weight lint test, the Weight check switched off; failed; tree restored: yes.
 - Task 2's gate was run through the helper (`gate exit=0 (ran, 156.6s)`), and a `gate --read` after it printed the receipt. The builder had run the same gate by hand minutes before on the same tree: with the helper line in its rules that run would have been the receipt.
+- Ruling (Task 3): the lint sentence in "Before Task 1" gains the git path, since `lint` is the first helper call that needs git: "Then lint the plan: `<helper> lint '<plan>'`, with `--git <path>` when this session needs another git than the one on the `PATH`." The `base` sentence keeps its own. [R21; plan]
+- Claim (Task 3): every `<helper>` line in the skill text is accepted by the helper as built. Checked: the tester's test that pulls each line from the text and runs it (in the gate, exit 0); held.
+- Task 3's test round found no bug. One wording gap went back as fix round 1 with R21: `break-run --run` takes the test command as one quoted argument.
+- Break check (Task 3): the pin on the qa sentence of R14, the sentence taken out of the skill; failed; tree restored: yes.
+- Task 3's session gate, first reading: `gate exit=0 (receipt, ...)`, the tester's closing run on the same tree, nothing run (its run took 162.4s). After fix round 1 changed the tree the gate ran: `gate exit=0 (ran, 164.9s)`.
+- No spec check on Task 3: weight `contract`, text only; the final pass reads it.
 - No real-path checks before Stop A beyond those the Testing Strategy gives Tasks 1 to 3.
 
 ### Parked
+- Task 3: `evals/timing.py` counts a `gate --read` that finds no receipt as a whole-suite run, and a ran gate plus a receipt read in one Bash call as no suite run (builder and tester, by test). Limits of the measure; in its docstring.
+- Task 3: a fix batch's `gate` without `--task run` records under the last task (builder, read).
 - Task 2 (spec F9, F11): `lint` reports only the first machine path in a plan and misses `-I/home/...` and `file:///Users/...`; a second `brief N` after `package N` leaves `build` open in the table. Not fixed.
 - Task 2: `lint` on another plan in a live work folder replaces the run's recorded plan until the next `base` (builder, from R15). Not fixed.
 - Fix batches after the last task have no helper path for `package` and the log line (R20). A follow-up.

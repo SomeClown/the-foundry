@@ -22,6 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 RUN_PLAN = SKILLS / "run-plan" / "SKILL.md"
+# The one brace form a skill may hold: the path of run-plan's helper, which the loader is meant to swap.
+HELPER_PATH = '"${CLAUDE_SKILL_DIR}/scripts/foundry_run.py"'
 
 LOADER_TOKENS = re.compile(
     r"\$\{?[0-9]|\$ARGUMENTS|\$\{CLAUDE_[A-Z0-9_]+\}|\\\$|!`|^[ \t]*`{3,}!"
@@ -56,7 +58,7 @@ def hits(text, name="text"):
     """Return 'name:line:token' for every match of the pattern in text."""
     found = []
     for number, line in enumerate(text.splitlines(), 1):
-        for match in LOADER_TOKENS.finditer(line):
+        for match in LOADER_TOKENS.finditer(line.replace(HELPER_PATH, "")):
             found.append(f"{name}:{number}:{match.group()}")
     return found
 
@@ -146,6 +148,19 @@ class LoaderTokensTest(unittest.TestCase):
             hits(text, "skills/x/SKILL.md"),
             ["skills/x/SKILL.md:2:$1", "skills/x/SKILL.md:2:${CLAUDE_SESSION_ID}"],
         )
+
+    def test_the_helper_path_in_quotes_is_the_only_form_let_through(self):
+        """The exact string gives no hit; without its quotes, with another file name, or beside a second token it does."""
+        self.assertEqual(hits("run `python3 %s --version`." % HELPER_PATH), [])
+        token = "${CLAUDE_SKILL_DIR}"
+        for line, expected in (
+            (HELPER_PATH.strip('"'), [token]),
+            (HELPER_PATH.replace("foundry_run.py", "other.py"), [token]),
+            (HELPER_PATH + " " + token, [token]),
+            (HELPER_PATH + " $1", ["$1"]),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(hits(line), ["text:1:" + t for t in expected])
 
     def test_the_listed_safe_strings_are_not_caught(self):
         """AC-3: each must-not-catch string, put into a copy of run-plan's text, gives no hit."""
