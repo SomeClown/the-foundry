@@ -418,6 +418,9 @@ class ChangelogTest(unittest.TestCase):
 # README.md and PRIVACY.md
 
 class ScriptListsTest(unittest.TestCase):
+    # run-plan's helper is not one of the eval scripts the counts below are about.
+    HELPER = "skills/run-plan/scripts/foundry_run.py"
+
     def readme_section(self):
         t = raw("README.md")
         return t[t.index("## What it runs, sends, and fetches"):]
@@ -425,7 +428,7 @@ class ScriptListsTest(unittest.TestCase):
     def readme_scripts(self):
         t = self.readme_section()
         t = t[: t.index("\n## ", 5)] if "\n## " in t[5:] else t
-        return set(re.findall(r"\b([a-z][a-z_]+)\.py\b", t))
+        return set(re.findall(r"\b([a-z][a-z_]+)\.py\b", t.replace(self.HELPER, "")))
 
     def privacy_scripts(self):
         return set(re.findall(r"evals(?:-expensive)?/([a-z][a-z_]+)\.py", fold(raw("PRIVACY.md"))))
@@ -438,6 +441,13 @@ class ScriptListsTest(unittest.TestCase):
         for name in self.readme_scripts():
             with self.subTest(script=name):
                 self.assertTrue((EXPENSIVE / (name + ".py")).is_file() or (ROOT / "evals" / (name + ".py")).is_file())
+
+    def test_the_readme_and_privacy_both_name_run_plans_helper_by_its_path(self):
+        self.assertTrue((ROOT / self.HELPER).is_file())
+        section = self.readme_section()
+        section = section[: section.index("\n## ", 5)] if "\n## " in section[5:] else section
+        self.assertIn(self.HELPER, section)
+        self.assertIn(self.HELPER, raw("PRIVACY.md"))
 
     def test_the_readme_and_privacy_name_the_same_scripts(self):
         self.assertEqual(self.readme_scripts(), self.privacy_scripts())

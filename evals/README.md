@@ -123,7 +123,7 @@ A result with no cases in it prints `no cases in <file>` on stderr and exits 1.
 
 ## Timing a plan run
 
-`evals/timing.py` reads the traces the harness keeps and says how long a `run-plan` run took and where the time went. The case it was built for is `evals-expensive/run-plan-slow-gate`: a made-up repo whose gate takes about 30 seconds, with a plan of three small tasks of which the first two are independent. The loop runs with real agents and ends at Task 3's commit, with no qa pass, retro or docs. One run may take up to an hour, which is why the case sits in `evals-expensive/`.
+`evals/timing.py` reads the traces the harness keeps and says how long a `run-plan` run took and where the time went. It sees a gate run through the helper. The case it was built for is `evals-expensive/run-plan-slow-gate`: a made-up repo whose gate takes about 30 seconds, with a plan of three small tasks of which the first two are independent. The loop runs with real agents and ends at Task 3's commit, with no qa pass, retro or docs. One run may take up to an hour, which is why the case sits in `evals-expensive/`.
 
 Its seven graders check that an agent was dispatched, that `implement` and `test-engineer` were each dispatched three times or more, that there is a commit for each of the three tasks in order, that the report command prints its two lines, that the probe and its slow tests are unchanged, and that the gate exits 0. The four that are regular expressions over the trace also match a final message that only repeats the printed lines. The figures don't rest on the graders: a run is counted only when the script finds the three `Task N:` commits.
 

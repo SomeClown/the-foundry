@@ -6,6 +6,57 @@ All notable changes to The Foundry. Format loosely follows
 
 ## [Unreleased]
 
+### A helper for run-plan, one gate per tree, and a weight for each task
+
+More work on how long a `run-plan` run takes. On the slow-gate
+fixture a task got faster; the target of 165 seconds or under was not reached.
+
+- `skills/run-plan/scripts/foundry_run.py` (new): the loop's fixed steps, one
+  subcommand each (briefs, diff packages, the touched-files lists, the gate,
+  break runs, rulings and the build log, counts, times and a plan lint). Its
+  `gate` files a receipt for the tree it ran on, and the next call on the same
+  tree and command reads it and runs nothing.
+- `run-plan`: it uses the helper when the helper prints its version, and the
+  shell blocks otherwise. It lints the plan before Task 1, reads each task's
+  **Weight** (a `words` task has no adversarial round, unless a test names one
+  of its files or a program loads one), keeps the build log's lines aside from
+  a task's brief to its complete line, and counts a figure before it writes it.
+- `architect`: a plan's tasks carry **Needs** and **Weight**, and name breaks,
+  guards and the checkout a command assumes; a break, a guard, what a function
+  receives and word-for-word text are checked values; an id can be `later`.
+- `test-engineer`: each expected value comes from the brief, a sum or a
+  reference outside the code, and the report says which. It runs the gate and
+  its breaks through the helper when the rules file says to, and makes its five
+  runs with one command.
+- `implement` and `frontend`: with the helper's line in the rules file, they
+  read the gate through it.
+- `brainstorm`: for a change judged by eye, it shows the output before and
+  after.
+- `evals/timing.py`: it sees a gate and a break run made through the helper.
+- `evals/run-plan-weighs-the-task` (new case) and `evals/README.md`.
+- `CONTRIBUTING.md`: `dist` leaves the helper out, so the plugin directory's
+  install uses the shell blocks. `README.md` and `PRIVACY.md` name the script.
+- Measured on `run-plan-slow-gate`, four runs a side, old and new alternating,
+  the same day on the same machine (a Linux cloud container, Claude Code
+  2.1.358, session `claude-opus-5-5`), seconds per task as median and range:
+  - Old text, just before this round (ffbd8db): 260 (241.9 to 268.1).
+  - New text (18b7e21): 199.4 (193.9 to 203.9), a median 23% lower. The ranges
+    don't overlap. All eight runs scored 1.00.
+  - Model seconds were 129.6 old and 132.8 new. Whole-suite seconds went from
+    122.5 to 45.8, and whole-suite runs per task from 4 to 1.5.
+- Receipts read: the session's three gates were receipts in 4 of 4 new-text
+  runs (12 of 12). The helper ran in none of the old-text runs.
+- Cases scored: 27 on the new text, four runs each. 19 passed 4 of 4.
+  `architect-plan-format` passed 3 of 4, its floor.
+  `architect-splits-a-breaking-change` passed 3 of 4 by the grader and 4 of 4
+  read by hand: the missed plan was split into releases the grader's pattern
+  doesn't read. Six cases scored under their floor on both the old and the new
+  text on that machine: `brainstorm-writes-design`,
+  `frontend-honest-about-rendering`, `run-plan-resume`, `implement-test-first`,
+  `test-engineer-breaks-the-code` and `run-plan-falls-back-from-git-dir`.
+  `run-plan-weighs-the-task` passed 4 of 4 on the new text, and on the text
+  before the weight was added each run passed 1 of 4 graders.
+
 ### Builders run the whole gate once, and the last review goes out in slices
 
 The second round of work on how long a `run-plan` run takes. No speed gain was

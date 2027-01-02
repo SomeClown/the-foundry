@@ -13,6 +13,7 @@ Covers:
 Each added sentence stands once between its step's bounds. Nothing is written to the repo; no network; standard
 library only (Python 3.9 and later). No model session is started.
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -356,6 +357,20 @@ class WeighsTheTaskCaseTest(unittest.TestCase):
         self.assertIn("clears its bulk, weighs the task |", rows[0])
         self.assertTrue(rows[0].endswith(
             "; a words-only task sent past the test round, and one whose file a test reads sent through it |"), rows[0])
+
+HELPER_ENTRY = "### A helper for run-plan, one gate per tree, and a weight for each task"
+HELPER_ENTRY_NAMES = ("`run-plan`", "`architect`", "`test-engineer`", "`brainstorm`",
+                      "`skills/run-plan/scripts/foundry_run.py`")
+
+
+class ChangelogEntryTest(unittest.TestCase):
+    def test_the_entry_is_there_and_names_what_changed(self):
+        """The entry is found by its heading, under whatever version it ends up in."""
+        found = re.search(r"(?ms)^%s\n.*?(?=^##|\Z)" % re.escape(HELPER_ENTRY), read("CHANGELOG.md"))
+        self.assertIsNotNone(found, "the entry is not there")
+        for name in HELPER_ENTRY_NAMES:
+            with self.subTest(name=name):
+                self.assertIn(name, found.group(0))
 
 
 if __name__ == "__main__":

@@ -715,6 +715,7 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Task 3: complete (from 4b00b31; gate exit 0; adversarial: 18 tests, no bug; fix rounds: 1; AC-3, AC-5, AC-11; real path AC-3: at Stop B, in a model session)
 - Task 4: complete (from 06b1286; gate exit 0; adversarial: no bug; fix rounds: 0; AC-9, AC-10; real path AC-10: new text 1.00, old text 0.25, four runs each)
 - Task 5: complete (from d226a56; gate exit 0; adversarial: no bug; fix rounds: 0; AC-12, AC-13)
+- Task 6: complete (from 7249963; gate exit 0, then a receipt for the same tree; adversarial: 12 tests, no bug; fix rounds: 0; AC-12; the session's repeat of break B6 failed 2 tests and passed restored)
 
 ### Decisions made during the build
 - The team here is general-purpose agents told to take `agents/architect.md`, `agents/implement.md` and `agents/test-engineer.md` as their role, on those files' models: this cloud session has no `the-foundry:` agent types.
@@ -771,8 +772,10 @@ Work dir: /home/user/the-foundry/.git/foundry-run/2027-01-01-twice-as-fast-round
 - Stop B, step 4 (AC-10): `run-plan-weighs-the-task` scored 4 of 4 on the new text twice (after Task 4, and again in step 3) and 1 of 4 graders a run on the text before Task 4 (items a, b and d missed in 4 of 4).
 - Stop B, error counts for this build's Tasks 1 to 5, counted by hand because the run began before the helper existed and `times` has no plan recorded: fix rounds 1, 1, 1, 0, 0; misread tests 0; rulings that corrected the plan 11 (line 174, the structure test, R6, R10, R13, R14, R15, R20, R21, R22, break B4); qa findings: after the qa pass. There is no earlier build with these counts to compare against; this is the first line of that record.
 - Stop B, not done: the notes the design hopes the helper closes (26, 52, 53, 57, 60, 81) were not checked against the owner's list, which isn't in this repo.
+- Claim (Task 6): README and PRIVACY say the helper deletes only inside the work folder "apart from its own temporary file when a write to the plan fails", more than the brief's wording. Accepted: the tester read the source and it is so. AC-12's second half is not shown met for the six cases under their floor on both texts; the changelog says so.
 
 ### Parked
+- Task 6 (tester, read): PRIVACY.md still says "The one thing it stores is a file on your own machine", the retro file, while a run's work folder holds receipts with the end of the gate's output. Two tests pin the sentence. For the owner.
 - Task 5 (tester, read): in run-plan step 5, "Its report gives..." now follows the sentence about a later task, so "Its" is loose; `count` has no standard-input form though the paragraph above offers one for quoted text; the text pins can't notice a contradicting sentence added beside a pinned one.
 - Task 4 (tester, ran): `lint` faults a `Weight` or `Needs` value written in backticks, and the architect's text shows the values in backticks. A follow-up: lint strips them.
 - Task 4 (tester, read): the report-to-user list and `agents/qa.md` know ids as met, not met or dropped, not `later`; the architect's real-path sentence follows the `later` sentence though a `later` id has none; the skill's description still says a test round per task.

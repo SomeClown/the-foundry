@@ -3,7 +3,8 @@
 The Foundry doesn't collect or send any data. The one thing it stores is a
 file on your own machine, described below. There's no server, no
 account, no analytics, and no telemetry; nothing in the plugin reports back to
-me or to anyone else. It's Markdown instructions for Claude Code. The repository's `main` branch also
+me or to anyone else. It's Markdown instructions for Claude Code, and one
+Python script that `run-plan` runs. The repository's `main` branch also
 holds its tests and eval cases, which run only when you run them.
 
 What it does do, it does inside your own Claude Code session, under the
@@ -42,8 +43,17 @@ Code session; the plugin adds no other destination.
 [Anthropic's own privacy policy](https://www.anthropic.com/legal/privacy)
 covers that part.
 
-The skills ship no scripts: `run-plan` and `debug` give your session commands
-that run through its own Bash. On the `main` branch, `evals-expensive/compare.py`,
+`run-plan` and `debug` give your session commands that run through its own
+Bash. On an install from this repo's marketplace, `run-plan` also runs
+`skills/run-plan/scripts/foundry_run.py`: it cuts briefs, packages diffs, runs
+your project's gate and the commands your session gives it, writes to the
+plan's build log and stages files. It never commits, pushes or uses the network
+itself, and it deletes only inside the run's work folder, apart from its own
+temporary file when a write to the plan fails. Its receipts hold the last lines
+of the gate's output, in that work folder on your machine. The plugin
+directory's install doesn't have the script and uses shell commands.
+
+On the `main` branch, `evals-expensive/compare.py`,
 `evals-expensive/sync_case.py`, `evals-expensive/sync_big_sweep.py`,
 `evals-expensive/measure_reply.py`, `evals-expensive/check_parts.py` and
 `evals-expensive/save_parts.py` run

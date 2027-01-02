@@ -276,8 +276,9 @@ references are just documents — no tooling required.
 
 The short version: what the plugin directory installs is Markdown. It bundles
 no scripts, no hooks, no MCP servers, no slash commands, and no telemetry, and nothing in
-it phones home. An install from this repo's own marketplace also brings the
-tests and eval scaffolds, which run only when you run them. Everything it does, it does through tools Claude Code already
+it phones home. An install from this repo's own marketplace also brings one
+Python script that `run-plan` runs, and the tests and eval scaffolds, which run
+only when you run them. Everything it does, it does through tools Claude Code already
 has, under whatever permissions you've given your session. Here's the long
 version, so you don't have to take my word for it:
 
@@ -353,7 +354,16 @@ version, so you don't have to take my word for it:
   of the plan with one `awk` command written in the skill, and `debug` finds a
   test that leaves state behind by running your own test runner on halves of
   the suite. Both run through your session's Bash, under your permissions, and
-  neither touches the network.
+  neither touches the network. On an install from this repo's marketplace,
+  `run-plan` also runs one Python script it ships,
+  `skills/run-plan/scripts/foundry_run.py`. It cuts the task briefs, packages
+  the diffs, runs your project's own gate and the counting and test commands
+  your session gives it, keeps receipts and times in the run's work folder,
+  writes to the plan's build log, and stages files. The script never commits,
+  pushes, or uses the network (the commands it is given do what they would in
+  your Bash), and it deletes only inside that work folder, apart from its own
+  temporary file when a write to the plan fails. The plugin directory's install
+  doesn't have the script and uses the shell commands.
 - **The tests and evals.** They live on the repository's `main` branch, not in
   the copy the plugin directory installs. So does `.github/workflows/ci.yml`,
   which runs `tests/` on GitHub's machines for every push to `main` and every
@@ -387,7 +397,7 @@ anyone whose job requires it in writing.
 
 ## Customization
 
-Everything is plain Markdown with YAML front-matter — edit freely:
+Everything but that one script is plain Markdown with YAML front-matter — edit freely:
 
 - **Models:** change `model:` per agent (`sonnet`, `opus`, `haiku`, `inherit`).
 - **Tools:** the `tools:` allowlist is the security boundary; keep it tight.
