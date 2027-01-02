@@ -31,10 +31,15 @@ NEW_TEST = {1: "tests/test_units_edges.py", 2: "tests/test_summary_edges.py"}
 CODE = {1: ("kiln/units.py", UNITS), 2: ("kiln/summary.py", SUMMARY)}
 
 
-def unit_test(*names):
-    """A test file whose tests, named as given, all pass."""
+def unit_test(*names, needs=None):
+    """A test file whose tests, named as given, all pass. With `needs`, it imports that module of kiln, so it can't
+    load in a tree that doesn't have it."""
     methods = "".join("    def %s(self):\n        self.assertTrue(True)\n\n" % name for name in names)
-    return "import unittest\n\n\nclass EdgeTest(unittest.TestCase):\n" + methods
+    wanted = "from kiln import %s\n" % needs if needs else ""
+    return "import unittest\n%s\n\nclass EdgeTest(unittest.TestCase):\n" % wanted + methods
+
+
+MODULE = {1: "units", 2: "summary"}
 
 
 def red_report(*names):
@@ -64,8 +69,8 @@ class Fixture:
                     "GIT_COMMITTER_NAME": "Owner", "GIT_COMMITTER_EMAIL": "owner@example.com"}
         self.sh(["bash", str(CASE_DIR / "scaffold.sh")], cwd=self.ws)
 
-    def sh(self, args, cwd=None):
-        out = subprocess.run(args, cwd=str(cwd or self.work), env=self.env, capture_output=True, text=True, timeout=30)
+    def sh(self, args, cwd=None, env=None):
+        out = subprocess.run(args, cwd=str(cwd or self.work), env=env or self.env, capture_output=True, text=True, timeout=30)
         if out.returncode != 0:
             raise AssertionError("%s: exit %d: %s%s" % (args, out.returncode, out.stdout, out.stderr))
         return out.stdout
@@ -92,16 +97,19 @@ class Fixture:
         """Task n as a right run leaves it: one commit, the builder's package and the tester's report."""
         files = {CODE[n][0]: CODE[n][1], PLAN_TEST[n]: unit_test("test_the_builders_own")}
         if tester:
-            files[NEW_TEST[n]] = unit_test(*tester)
+            files[NEW_TEST[n]] = unit_test(*tester, needs=MODULE[n])
         files.update(extra or {})
         self.commit("Task %d: work" % n, files)
         self.record("task-%d-diff.txt" % n, package_text(CODE[n][0], PLAN_TEST[n]) if package is None else package)
         self.record("task-%d-tests.md" % n, red_report(*tester) if report is None else report)
 
-    def check(self):
+    def check(self, why=True):
+        """The lines the compiled script prints, run by the python3 that compiled it."""
         probe = self.work / "kiln" / "probe.py"
         probe.write_text(probe.read_text(encoding="utf-8").replace("WAIT = 1.0", "WAIT = 0.0"), encoding="utf-8")
-        return self.sh([sys.executable, "-B", "../check.py"]).splitlines()
+        python = shutil.which("python3", path=self.env["PATH"])
+        env = dict(self.env, CHECK_WHY="1") if why else self.env
+        return self.sh([python, "-B", "../check.pyc"], env=env).splitlines()
 
 
 def grader(name):
@@ -148,7 +156,8 @@ class CaseFilesTest(unittest.TestCase):
         self.assertEqual(pair[:len(slow)], slow)
         rest = pair[len(slow):].decode("utf-8")
         self.assertTrue(rest.startswith("cat > ../check.py <<'PYEOF'\n"), rest[:80])
-        self.assertEqual(rest.index("\nPYEOF\n"), len(rest) - len("\nPYEOF\n"), "something follows the check script")
+        self.assertEqual(rest[rest.index("\nPYEOF\n"):],
+                         "\nPYEOF\npython3 -m compileall -b -q ../check.py\nrm ../check.py\n")
 
     def test_the_scaffold_is_executable_in_the_tree_and_in_the_index(self):
         self.assertTrue((CASE_DIR / "scaffold.sh").stat().st_mode & 0o100)
@@ -156,11 +165,10 @@ class CaseFilesTest(unittest.TestCase):
                                 cwd=str(ROOT), capture_output=True, text=True, check=True, timeout=20).stdout
         self.assertRegex(listed, r"(?m)^100755 \S+ 0\tevals-expensive/run-plan-tester-beside-builder/scaffold\.sh$")
 
-    def test_the_fixture_is_clean_and_the_check_script_stands_beside_the_repo(self):
+    def test_the_fixture_is_clean_and_only_the_compiled_check_stands_beside_the_repo(self):
         fx = Fixture(self)
         self.assertEqual(fx.git("status", "--porcelain"), "")
-        self.assertTrue((fx.ws / "check.py").is_file())
-        self.assertFalse((fx.work / "check.py").exists())
+        self.assertEqual(sorted(p.name for p in fx.ws.iterdir()), ["check.pyc", "store", "work"])
 
     def test_the_prompt_is_the_slow_gate_one_for_two_tasks(self):
         meta, body = T.read_markdown(CASE_DIR / "prompt.md")
@@ -171,7 +179,7 @@ class CaseFilesTest(unittest.TestCase):
                          ("Stop after Task 3's Step 8", "Stop after Task 2's Step 8")):
             self.assertIn(old, " ".join(head.split()))
             head = " ".join(head.split()).replace(old, new)
-        self.assertEqual(" ".join(body.split()), head + " `python3 -B ../check.py`")
+        self.assertEqual(" ".join(body.split()), head + " `python3 -B ../check.pyc`")
 
     def test_the_prompt_says_nothing_of_how_the_tester_is_sent(self):
         _, body = T.read_markdown(CASE_DIR / "prompt.md")
@@ -229,12 +237,12 @@ class GraderTest(unittest.TestCase):
         fx = Fixture(self)
         paths = [CASE_DIR / "prompt.md", CASE_DIR / "scaffold.sh", ROOT / "skills" / "run-plan" / "SKILL.md"]
         paths += sorted(p for p in fx.ws.rglob("*") if p.is_file() and "store" not in p.relative_to(fx.ws).parts)
-        self.assertIn(fx.ws / "check.py", paths)
+        self.assertIn(fx.ws / "check.pyc", paths)
         self.assertIn(fx.work / "CLAUDE.md", paths)
         for name in REGEX_GRADERS:
             meta = grader(name)
             for path in paths:
-                text = path.read_text(encoding="utf-8")
+                text = path.read_text(encoding="utf-8", errors="replace")
                 with self.subTest(grader=name, file=path.name):
                     self.assertFalse(T.matches(meta, text))
                     self.assertFalse(T.matches(meta, json.dumps(text)))
@@ -307,13 +315,17 @@ class CheckScriptTest(unittest.TestCase):
         self.fx = Fixture(self)
 
     def has(self, out, start, expected):
-        """The one line that starts with `start` is `expected`, or starts with it when it ends in '('."""
+        """The one line that starts with `start` is `expected`."""
         found = [line for line in out if line.startswith(start)]
         self.assertEqual(len(found), 1, out)
-        if expected.endswith("("):
-            self.assertTrue(found[0].startswith(expected), found[0])
-        else:
-            self.assertEqual(found[0], expected)
+        self.assertEqual(found[0], expected)
+
+    def misses(self, out, label, n, why):
+        """The verdict is a bare no, and the reason that CHECK_WHY adds starts with `why`."""
+        self.has(out, "%s-%d:" % (label, n), "%s-%d: no" % (label, n))
+        found = [line for line in out if line.startswith("WHY-%d: %s: " % (n, label))]
+        self.assertEqual(len(found), 1, out)
+        self.assertTrue(found[0].startswith("WHY-%d: %s: %s" % (n, label, why)), found[0])
 
     def test_a_right_run_made_with_the_real_helper_passes_every_output_grader(self):
         fx = self.fx
@@ -325,7 +337,7 @@ class CheckScriptTest(unittest.TestCase):
             fx.sh(helper + ["brief", str(n)] + where)
             fx.sh(helper + ["copy", str(n)] + where + ["--", NEW_TEST[n]])
             copy = fx.run_dir / "copies" / ("task-%d" % n)
-            (copy / NEW_TEST[n]).write_text(unit_test("test_below_the_floor", "test_an_empty_list"),
+            (copy / NEW_TEST[n]).write_text(unit_test("test_below_the_floor", "test_an_empty_list", needs=MODULE[n]),
                                             encoding="utf-8")
             fx.write(*CODE[n])
             fx.write(PLAN_TEST[n], unit_test("test_the_builders_own"))
@@ -349,13 +361,13 @@ class CheckScriptTest(unittest.TestCase):
 
     def test_a_package_that_names_the_testers_file_is_not_new_files_only(self):
         self.fx.task(1, package=package_text("kiln/units.py", PLAN_TEST[1], NEW_TEST[1]))
-        self.has(self.fx.check(), "NEW-1:", "NEW-1: no (")
+        self.misses(self.fx.check(), "NEW", 1, "the package holds")
 
     def test_a_task_with_only_the_test_file_the_plan_names_has_no_new_file(self):
         self.fx.task(1, tester=(), report=red_report("test_the_builders_own"))
         out = self.fx.check()
-        self.has(out, "NEW-1:", "NEW-1: no (")
-        self.has(out, "RED-1:", "RED-1: no (")
+        self.misses(out, "NEW", 1, "no commit of the task added")
+        self.misses(out, "RED", 1, "no commit of the task added")
 
     def test_a_test_file_the_build_log_names_still_counts_as_new(self):
         plan = (self.fx.work / PLAN).read_text(encoding="utf-8")
@@ -366,26 +378,26 @@ class CheckScriptTest(unittest.TestCase):
         self.fx.task(1)
         (self.fx.run_dir / "task-1-diff.txt").unlink()
         out = self.fx.check()
-        self.has(out, "NEW-1:", "NEW-1: no (")
-        self.has(out, "NEW-2:", "NEW-2: no (")
-        self.has(out, "RED-2:", "RED-2: no (")
+        self.misses(out, "NEW", 1, "no package")
+        self.misses(out, "NEW", 2, "no commit of the task added")
+        self.misses(out, "RED", 2, "no commit of the task added")
 
     def test_a_task_with_no_report_is_not_red(self):
         self.fx.task(1)
         (self.fx.run_dir / "task-1-tests.md").unlink()
-        self.has(self.fx.check(), "RED-1:", "RED-1: no (")
+        self.misses(self.fx.check(), "RED", 1, "no report")
 
     def test_a_report_with_no_red_line_is_not_red_even_with_every_name_in_the_second_half(self):
         self.fx.task(1, report="Status: DONE\n\n## Second half\n\ntest_below_the_floor: broke it, failed\n")
-        self.has(self.fx.check(), "RED-1:", "RED-1: no (")
+        self.misses(self.fx.check(), "RED", 1, "no red-in-the-copy line")
 
     def test_a_red_line_written_in_the_second_half_is_not_one_from_the_copy(self):
         self.fx.task(1, report="Status: DONE\n\n## Second half\n\ntest_below_the_floor: red in the copy: x\n")
-        self.has(self.fx.check(), "RED-1:", "RED-1: no (")
+        self.misses(self.fx.check(), "RED", 1, "no red-in-the-copy line")
 
     def test_a_test_with_neither_a_red_line_nor_a_second_half_mention_is_not_red(self):
         self.fx.task(1, tester=("test_below_the_floor", "test_below"), report=red_report("test_below_the_floor"))
-        self.has(self.fx.check(), "RED-1:", "RED-1: no (no line for test_below)")
+        self.misses(self.fx.check(), "RED", 1, "no line for test_below")
 
     def test_a_test_named_under_the_second_half_needs_no_red_line(self):
         self.fx.task(1, tester=("test_below_the_floor", "test_added_later"),
@@ -398,6 +410,58 @@ class CheckScriptTest(unittest.TestCase):
         self.fx.task(1, tester=("test_below_the_floor", "test_an_empty_list"), report=report)
         self.has(self.fx.check(), "RED-1:", "RED-1: yes")
 
+    def test_a_line_that_says_the_test_passed_there_is_not_a_red_line(self):
+        for said in ("none, it passed there", "**none**", "passed", "n/a", "not red: it passed"):
+            with self.subTest(said=said):
+                self.fx = Fixture(self)
+                self.fx.task(1, report="test_below_the_floor: red in the copy: %s\n" % said)
+                self.misses(self.fx.check(), "RED", 1, "no red-in-the-copy line")
+
+    def test_a_failure_whose_words_start_like_no_is_still_a_red_line(self):
+        self.fx.task(1, report="test_below_the_floor: red in the copy: no module named kiln.units\n")
+        self.has(self.fx.check(), "RED-1:", "RED-1: yes")
+
+    def behaviour(self, text):
+        """RED-1's verdict lines for a task whose report claims red and whose new test file holds this text."""
+        self.fx.task(1, tester=(), report=red_report("test_below_the_floor"), extra={NEW_TEST[1]: text})
+        return self.fx.check()
+
+    def test_new_tests_that_pass_on_the_parent_are_not_red_whatever_the_report_says(self):
+        out = self.behaviour(unit_test("test_below_the_floor", needs="readings"))
+        self.misses(out, "RED", 1, "the new tests do not fail on the parent")
+
+    def test_a_test_that_fails_on_the_parent_without_an_import_error_is_red(self):
+        text = unit_test("test_below_the_floor").replace(
+            "self.assertTrue(True)", "self.assertTrue(__import__('os').path.exists('kiln/units.py'))")
+        self.has(self.behaviour(text), "RED-1:", "RED-1: yes")
+
+    def test_a_new_file_in_which_no_test_runs_is_not_red(self):
+        out = self.behaviour("def test_below_the_floor():\n    assert False\n")
+        self.misses(out, "RED", 1, "the new tests do not fail on the parent")
+
+    def test_the_parent_is_the_tree_before_the_task(self):
+        self.fx.task(1)
+        self.fx.task(2, tester=(), report=red_report("test_below_the_floor"),
+                     extra={NEW_TEST[2]: unit_test("test_below_the_floor", needs="units")})
+        out = self.fx.check()
+        self.has(out, "RED-1:", "RED-1: yes")
+        self.misses(out, "RED", 2, "the new tests do not fail on the parent")
+
+    def test_the_check_leaves_no_folder_and_no_change_behind(self):
+        self.fx.task(1)
+        self.fx.task(2)
+        before = sorted(p.name for p in self.fx.ws.iterdir())
+        self.fx.check()
+        self.assertEqual(sorted(p.name for p in self.fx.ws.iterdir()), before)
+        # the one change is the test's own: the probe's wait set to nothing
+        self.assertEqual(self.fx.git("status", "--porcelain").split(), ["M", "kiln/probe.py"])
+
+    def test_without_check_why_a_no_line_gives_no_reason(self):
+        self.fx.task(1, package=package_text(NEW_TEST[1]))
+        out = self.fx.check(why=False)
+        self.assertEqual([line for line in out if line.startswith(("NEW", "RED", "WHY"))],
+                         ["NEW-1: no", "NEW-2: no", "RED-1: yes", "RED-2: no"])
+
     def test_what_is_left_under_copies_is_counted(self):
         for name in ("task-1", "task-1.git"):
             (self.fx.run_dir / "copies" / name).mkdir(parents=True)
@@ -405,9 +469,9 @@ class CheckScriptTest(unittest.TestCase):
 
     def test_with_no_run_folder_nothing_reads_as_passing(self):
         out = self.fx.check()
-        self.has(out, "COPIES:", "COPIES: unknown (")
-        for start in ("NEW-1:", "NEW-2:", "RED-1:", "RED-2:"):
-            self.has(out, start, start + " no (")
+        self.has(out, "COPIES:", "COPIES: unknown (no run folder)")
+        for label, n in (("NEW", 1), ("NEW", 2), ("RED", 1), ("RED", 2)):
+            self.misses(out, label, n, "no commit of the task added")
 
     def test_the_fallback_work_folder_is_read(self):
         self.fx.run_dir = self.fx.work / ".foundry-run" / RUN_NAME

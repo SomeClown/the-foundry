@@ -4,6 +4,7 @@ so most of these are refusals: what must not get into the copy, and what must no
 
 Standard library and git. No network.
 """
+import json
 import os
 import subprocess
 import sys
@@ -358,6 +359,93 @@ class CopyRefusalTest(Copy):
         self.assertGreaterEqual(len(calls), 5)
         for call in calls:
             self.assertTrue(call.startswith(f"--git-dir {self.gitdir} --work-tree {self.copy} "), call)
+
+
+class PlanFilesTest(Copy):
+    """A test file the plan gives a builder is not the tester's to have (R6)."""
+
+    def planned(self, *tasks):
+        """A committed plan with these task bodies, numbered from 3, and the base moved to it."""
+        text = "# Plan\n\n" + "".join("### Task %d: T\n\n%s\n\n" % (n, body) for n, body in enumerate(tasks, 3))
+        self.committed("plan.md", text)
+
+    def refused_for(self, name, task, files=None):
+        said = "copy: %s is named by the plan's Files (Task %d): pick a new name" % (name, task)
+        self.refused(said, files=files or (name,))
+
+    def test_a_name_on_the_tasks_own_files_line(self):
+        self.planned("- **Files:** kiln/units.py, " + NEW)
+        self.refused_for(NEW, 3)
+
+    def test_a_name_on_another_tasks_files_line(self):
+        self.planned("- **Files:** a.py", "- **Files:** " + NEW)
+        self.refused_for(NEW, 4)
+
+    def test_one_planned_name_among_new_ones_makes_nothing(self):
+        self.planned("- **Files:** `%s`" % NEW)
+        self.refused_for(NEW, 3, files=("tests/test_other.py", NEW))
+
+    def test_the_ways_plans_write_a_name(self):
+        for line in ("- **Files:** `kiln/units.py` (new); `%s` (new)", "- **Files:** `%s`(new)",
+                     "**Files**: %s (new), a.py", "- Files: a.py; ./%s.", "- **Files:** `%s:1-20`",
+                     "- **Files:** new `a.py`,\n  and `%s`", "- **Files:**\n  - `%s` (new)"):
+            with self.subTest(line=line):
+                self.planned(line % NEW)
+                self.refused_for(NEW, 3)
+
+    def test_a_plan_that_does_not_name_it_still_copies(self):
+        self.planned("- **What to do:** write `{0}`.\n- **Files:** `x/{0}`; `{0}.bak`; `tests/test_new_edges.py`; "
+                     "`test_new.py`\n- **Verify:** `python3 -m unittest {0}`\n\n```\n- **Files:** {0}\n```"
+                     .format(NEW))
+        self.make()
+        self.assertTrue(self.copy.is_dir())
+
+    # the shape of docs/plans/2026-11-25-agent-security-rules.md:83
+    SECURITY_RULES = (
+        "**Files:**\n\n- Bullets A, directly above `## What NOT to Do`: `agents/frontend.md`.\n"
+        "- `agents/investigate.md`:\n  - Bullets A and C only.\n\n    Skip credential files too.\n\n"
+        "    ```\n    <listing> | awk\n    ```\n\n    Count them under the skip reason.\n"
+        "  - In `### Reading a Part`, the parenthetical changes.\n- `{0}`: in the PINS entry, add a word.\n"
+        "- `README.md`:\n  - The web.")
+
+    # the shape of docs/plans/2026-11-26-report-opening-and-builder-checks.md:56
+    REPORT_OPENING = (
+        "````\nnot a failed check.\n````\n\n**Files:**\n\n- `agents/architect.md`: the section goes before it.\n"
+        "- `agents/implement.md`: the section.\n  - At the end of step 6: run the linter.\n"
+        "- `{0}`: the row.\n\nThe builder doesn't write `tests/test_report.py`; the tester does.\n\n"
+        "**Verify:** `grep -c x tests/test_verify.py` prints 1.")
+
+    def test_a_list_after_a_blank_line_as_real_plans_write_it(self):
+        for label, body in (("security rules", self.SECURITY_RULES), ("report opening", self.REPORT_OPENING)):
+            with self.subTest(plan=label):
+                self.planned(body.replace("{0}", NEW))
+                self.refused_for(NEW, 3)
+
+    def test_the_other_ways_a_files_list_follows_its_line(self):
+        for body in ("**Files:**\n- `a.py`\n- `{0}`", "* **Files:**\n\n  * `{0}`", "* **Files:** `{0}`",
+                     "- **Files:**\n\n- `a.py`\n\n- `{0}`\n- **Verify:** x",
+                     "**Files:**\n\n1. `{0}` (new)", "- **Files:** `a.py`,\n`{0}`",
+                     "**Files:**\n\n- `a.py`,\n`{0}`"):
+            with self.subTest(body=body):
+                self.planned(body.replace("{0}", NEW))
+                self.refused_for(NEW, 3)
+
+    def test_what_comes_after_the_files_list_is_not_part_of_it(self):
+        for after in ("\n\nThe tester writes `{0}`.", "\n\n**Verify:** `{0}`", "\n- **What to do:** `{0}`",
+                      "\n- Verify: `{0}`", "\n\n#### Notes\n\n- `{0}`",
+                      "\n\n**Breaks and guards:**\n- `{0}`", "\n#### Notes\n- `{0}`"):
+            with self.subTest(after=after):
+                self.planned("**Files:**\n\n- `a.py`" + after.replace("{0}", NEW))
+                self.make()
+                self.drop()
+
+    def test_with_no_plan_recorded_it_still_copies(self):
+        self.planned("- **Files:** " + NEW)
+        state = self.state()
+        state["plan"] = None
+        (self.work / "state.json").write_text(json.dumps(state))
+        self.make()
+        self.assertTrue(self.copy.is_dir())
 
 
 class CopyCommandLineTest(Copy):

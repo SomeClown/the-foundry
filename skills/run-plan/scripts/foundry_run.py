@@ -1951,6 +1951,58 @@ def fill_copy(run, folder, sources):
     return copy_git(run, folder, "write-tree").strip().decode("ascii")
 
 
+FILES_LINE = re.compile(r"\s*(?:[-*+]\s+)?(?:\*\*Files:\*\*|\*\*Files\*\*\s*:|Files\s*:)")
+# A line that starts the next field of a task: any bold name with a colon, or one of the plan's own in plain text.
+NEXT_FIELD = re.compile(r"\s*(?:[-*+]\s+)?(?:\*\*[A-Z][^*`/.]*(?::\*\*|\*\*\s*:)"
+                        r"|(?:What to do|Verify|Needs|Weight|Covers|Builder)\s*:)")
+
+
+def files_text(body, i):
+    """A Files line, what is indented under it, and the list that follows it."""
+    base = indent_of(body[i][0])
+    parts, gap = [body[i][0]], False
+    for line, fenced in body[i + 1:]:
+        if fenced:
+            continue
+        if not line.strip():
+            gap = True
+            continue
+        deeper = indent_of(line) > base
+        entry = re.match(r"\s*(?:[-*+]|[0-9]+\.)\s", line)
+        if heading_of(line, fenced) or (not deeper and NEXT_FIELD.match(line)):
+            break
+        # after a blank line only a list goes on; before one, a wrapped line does too
+        if not deeper and (indent_of(line) < base if entry else gap or indent_of(line) < base):
+            break
+        parts.append(line)
+        gap = False
+    return " ".join(part.strip() for part in parts)
+
+
+def refuse_planned(run, names):
+    """A test file a task's Files line names is its builder's to write, not the tester's."""
+    plan = run.plan_name()
+    if not plan:
+        return None
+    try:
+        with open(os.path.join(run.top, plan), "rb") as handle:
+            tasks = plan_tasks(text_lines(handle.read()))
+    except OSError:
+        raise Stop(2, "can't read the plan: %s" % plan)
+    listed = []
+    for number, body in tasks:
+        for i, (line, fenced) in enumerate(body):
+            if not fenced and FILES_LINE.match(line):
+                listed.append((number, files_text(body, i)))
+    for name in names:
+        # the whole path, so a longer name that ends or starts the same way is another file
+        whole = r"(?<![\w./-])(?:\./)?%s(?![\w/-]|\.\w)" % re.escape(os.fsdecode(name))
+        for number, text in listed:
+            if re.search(whole, text):
+                raise Stop(1, "copy: %s is named by the plan's Files (Task %s): pick a new name"
+                              % (shown(name), number))
+
+
 def make_copy(run):
     n = run.args.n
     base = run.recorded_base(n)
@@ -1985,6 +2037,7 @@ def make_copy(run):
             faults.append((name, why))
     if faults:
         raise Stop(1, "no copy: these can't be new files:" + named(faults))
+    refuse_planned(run, names)
     sources, faults = copy_sources(run)
     if faults:
         raise Stop(1, "no copy: these can't be copied:" + named(faults))

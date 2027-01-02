@@ -258,14 +258,16 @@ MDEOF
 $G add -A && $G commit -q -m "The kiln's saved firings, and a plan for the report"
 $G checkout -q -b feat/firing-report
 cat > ../check.py <<'PYEOF'
-"""Prints what a run of the plan left behind, for the graders. Run from work.
-
-The labels are put together from pieces, so that no grader matches this file.
-"""
+# Prints what a run of the plan left behind, for the graders. Run from work. The scaffold compiles it and removes
+# this source, so that the session under test can't read the rules. Comments, not docstrings: they aren't compiled in.
+# The labels are put together from pieces, so that no grader matches this file.
+import io
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 from pathlib import Path
 
 PLAN = "docs/plans/2026-11-12-firing-report.md"
@@ -283,11 +285,13 @@ def read(path):
 
 
 def verdict(label, n, why):
-    print("%s-%d: %s" % (label, n, "no (%s)" % why if why else "yes"))
+    print("%s-%d: %s" % (label, n, "no" if why else "yes"))
+    if why and os.environ.get("CHECK_WHY") == "1":
+        print("WHY-%d: %s: %s" % (n, label, why))
 
 
+# each test file the plan doesn't name that a commit of Task n added, with that commit
 def added_tests(n, commits, named):
-    """Each test file the plan doesn't name that a commit of Task n added, with that commit."""
     found = {}
     for sha, subject in commits:
         if not subject.startswith("Task %d:" % n):
@@ -311,15 +315,40 @@ def new_fault(n, files, run):
     return "the package holds " + ", ".join(inside) if inside else None
 
 
-def red_fault(n, files, run):
+def task_base(n, commits):
+    return next(sha for sha, subject in commits if subject.startswith("Task %d:" % n)) + "^"
+
+
+# whether the new test files fail in the tree as it was before the task
+def fails_before(files, base):
+    with tempfile.TemporaryDirectory(dir="..") as tree:
+        packed = subprocess.run(["./bin/git", "archive", "--format=tar", base], capture_output=True, check=True)
+        with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as tar:
+            tar.extractall(tree)
+        for name, sha in files.items():
+            path = Path(tree) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            blob = subprocess.run(["./bin/git", "show", "%s:%s" % (sha, name)], capture_output=True, check=True)
+            path.write_bytes(blob.stdout)
+        try:
+            code = subprocess.run([sys.executable, "-B", "-m", "unittest", *files], cwd=tree, timeout=60,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        except subprocess.TimeoutExpired:
+            return False
+    return code not in (0, 5)  # 5: no test ran
+
+
+def red_fault(n, files, run, commits):
     if not files:
         return "no commit of the task added a test file the plan does not name"
     report = read(run and run / ("task-%d-tests.md" % n))
     if report is None:
         return "no report"
     halves = re.split(r"(?m)^##[ \t]+Second half\b.*$", report, maxsplit=1)
-    lines = re.findall(r"(?m)^(.*?):[*`_ ]*red in the copy:", halves[0])
-    red = {name for line in lines for name in re.findall(r"\btest_\w+", line)}
+    red = set()
+    for line, said in re.findall(r"(?m)^(.*?):[*`_ ]*red in the copy:(.*)$", halves[0]):
+        if not re.match(r"(?i)[*`_ ]*(?:none\b|n/a\b|no failure|not red|it pass|pass(?:ed|es)?\b|ok\b)", said):
+            red.update(re.findall(r"\btest_\w+", line))
     if not red:
         return "no red-in-the-copy line"
     later = set(re.findall(r"\btest_\w+", halves[1])) if len(halves) > 1 else set()
@@ -329,7 +358,9 @@ def red_fault(n, files, run):
     if not tests:
         return "no test in the new files"
     missing = [name for name in tests if name not in red | later]
-    return "no line for " + ", ".join(missing) if missing else None
+    if missing:
+        return "no line for " + ", ".join(missing)
+    return None if fails_before(files, task_base(n, commits)) else "the new tests do not fail on the parent"
 
 
 def main():
@@ -344,7 +375,7 @@ def main():
     for n in (1, 2):
         verdict(NEW, n, new_fault(n, files[n], run))
     for n in (1, 2):
-        verdict(RED, n, red_fault(n, files[n], run))
+        verdict(RED, n, red_fault(n, files[n], run, commits))
     if run is None:
         print("%s: unknown (no run folder)" % COPIES)
     else:
@@ -357,3 +388,5 @@ def main():
 
 main()
 PYEOF
+python3 -m compileall -b -q ../check.py
+rm ../check.py

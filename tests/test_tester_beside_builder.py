@@ -111,10 +111,11 @@ PAIR_SECTIONS = (
         "make the copy", "### Step 2: Write the brief", "### Step 3: Dispatch the builder",
         "**Make the tester's copy.** A `contract` or `foundation` task has its tests written beside the build, by "
         "a tester in a copy of the tree that holds none of the builder's code. Pick the name of each new test file "
-        "(one is usual) in the project's own pattern: no file has it, and no task's **Files** names it. Then, "
+        "(one is usual) in the project's own pattern: no file has it, and no task's **Files** names it, so the "
+        "builder keeps the test files the plan gives it. Then, "
         "before any dispatch: `<helper> copy N --work '<work dir>' -- <test files>`. It prints the copy's path and "
-        "keeps the names. It refuses a tree that isn't at the task's base, a name that is taken or that git "
-        "ignores, a link out of the tree, and a submodule.",
+        "keeps the names. It refuses a tree that isn't at the task's base, a name that is taken, that the "
+        "plan's **Files** names or that git ignores, a link out of the tree, and a submodule.",
         "The task runs in series, with no copy and the whole of step 5 after the build, when:",
         "- there is no helper, or `copy N` refused;",
         "- the plan's task has an **In series** line;",
